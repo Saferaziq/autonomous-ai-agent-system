@@ -38,9 +38,23 @@ async function resolveProviderKey(c, ownerId, envName, vaultKeyNames) {
   return null;
 }
 
+async function fetchPriorityMemory(c, ownerId) {
+  try {
+    const rows = await adminFetch(
+      c,
+      `ujang_memory?owner_id=eq.${encodeURIComponent(ownerId)}&is_expired=eq.false&category=in.("SYSTEM_SOP","CRITICAL","Owner Direct")&order=created_at.desc&limit=15&select=category,content`
+    );
+    if (!Array.isArray(rows) || !rows.length) return '';
+    const lines = rows.map(r => `- [${r.category}] ${String(r.content || '').trim()}`);
+    return `\n\nMEMORI PRIORITAS & SOP OWNER (WAJIB DIPATUHI):\n${lines.join('\n')}`;
+  } catch (_) {
+    return '';
+  }
+}
+
 async function callSingleMentor(c, ownerId, mentorKey, prompt, systemInstruction) {
   const startMs = Date.now();
-  const keyLower = String(mentorKey || 'gemini-2.5-pro').toLowerCase();
+  const keyLower = String(mentorKey || 'gemini-2.5-flash').toLowerCase();
 
   if (keyLower.startsWith('gpt')) {
     const apiKey = await resolveProviderKey(c, ownerId, 'OPENAI_API_KEY', ['OPENAI_API_KEY', 'openai']);
@@ -127,9 +141,42 @@ async function callSingleMentor(c, ownerId, mentorKey, prompt, systemInstruction
     };
   }
 
+  if (keyLower.includes('/') || keyLower.startsWith('deepseek')) {
+    const apiKey = await resolveProviderKey(c, ownerId, 'OPENROUTER_API_KEY', ['OPENROUTER_API_KEY', 'openrouter']);
+    if (!apiKey) throw new Error('OPENROUTER_API_KEY belum terpasang di env maupun ujang_secrets_vault.');
+    const modelId = keyLower.includes('/') ? mentorKey : 'deepseek/deepseek-chat-v3-0324:free';
+    const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+        'HTTP-Referer': process.env.APP_BASE_URL || 'https://autonomous-ai-agent-system.vercel.app',
+        'X-Title': 'UJANG Command Center'
+      },
+      body: JSON.stringify({
+        model: modelId,
+        messages: [
+          { role: 'system', content: systemInstruction },
+          { role: 'user', content: prompt }
+        ]
+      })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error?.message || `OpenRouter HTTP ${r.status}`);
+    return {
+      provider: 'openrouter',
+      model: modelId,
+      mentor: `OpenRouter (${modelId})`,
+      text: d.choices?.[0]?.message?.content || '',
+      promptTokens: d.usage?.prompt_tokens || 0,
+      completionTokens: d.usage?.completion_tokens || 0,
+      latencyMs: Date.now() - startMs
+    };
+  }
+
   const apiKey = await resolveProviderKey(c, ownerId, 'GEMINI_API_KEY', ['GEMINI_API_KEY', 'gemini']);
   if (!apiKey) throw new Error('GEMINI_API_KEY belum terpasang di env maupun ujang_secrets_vault.');
-  const modelId = keyLower.startsWith('gemini') ? mentorKey : 'gemini-2.5-pro';
+  const modelId = keyLower.startsWith('gemini') ? mentorKey : 'gemini-2.5-flash';
   const r = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(apiKey)}`,
     {
@@ -154,14 +201,27 @@ async function callSingleMentor(c, ownerId, mentorKey, prompt, systemInstruction
   };
 }
 
+async function callWithAutoFallback(c, ownerId, candidateModels, prompt, systemInstruction) {
+  const errors = [];
+  for (let i = 0; i < candidateModels.length; i++) {
+    const mKey = candidateModels[i];
+    try {
+      const res = await callSingleMentor(c, ownerId, mKey, prompt, systemInstruction);
+      if (!res.text || !String(res.text).trim()) throw new Error('Respons teks kosong');
+      return { ...res, fallbackUsed: i > 0, attemptIndex: i };
+    } catch (err) {
+      errors.push(`${mKey}: ${err.message}`);
+    }
+  }
+  throw new Error(`Semua provider fallback gagal -> ${errors.join(' | ')}`);
+}
+
 async function handleMultiMentor(req, res, c, user, body) {
   const {
-    conversation_id = null,
     prompt,
     mode = 'SINGLE',
-    mentors = ['gemini-2.5-pro'],
-    attachments = [],
-    idempotency_key = null
+    mentors = ['gemini-2.5-flash'],
+    attachments = []
   } = body;
 
   if (!prompt || !String(prompt).trim()) {
@@ -179,12 +239,14 @@ async function handleMultiMentor(req, res, c, user, body) {
   } catch (_) {}
 
   try {
+    const priorityMem = await fetchPriorityMemory(c, user.id);
     const attContext = Array.isArray(attachments) && attachments.length
       ? '\n\nKonteks Lampiran:\n' + attachments.map(a => `--- ${a.name} ---\n${String(a.content || '').slice(0, 6000)}`).join('\n')
       : '';
     const fullPrompt = `${String(prompt).slice(0, 24000)}${attContext}`;
-    const sysPrompt = 'Anda adalah mentor arsitek UJANG. Jawab akurat, implementable, dan patuhi aturan anti-simulasi: jangan pernah mengklaim status VERIFIED atau FINAL tanpa bukti nyata.';
-    const activeList = mode === 'SINGLE' ? [mentors[0] || 'gemini-2.5-pro'] : mentors.slice(0, 3);
+    const sysPrompt = `Anda adalah mentor arsitek UJANG. Jawab akurat, implementable, dan patuhi aturan anti-simulasi: jangan pernah mengklaim status VERIFIED atau FINAL tanpa bukti nyata.${priorityMem}`;
+    const activeList = mode === 'SINGLE' ? [mentors[0] || 'gemini-2.5-flash'] : mentors.slice(0, 3);
+    const fallbackChain = ['gemini-2.5-flash', 'llama-3.3-70b-versatile', 'deepseek/deepseek-chat-v3-0324:free'];
 
     const results = [];
     for (let i = 0; i < activeList.length; i++) {
@@ -200,54 +262,36 @@ async function handleMultiMentor(req, res, c, user, body) {
           ? `Lakukan Cross-Review kritis atas proposal berikut dan tunjukkan celah keamanan/arsitekturnya:\n${results[0].text}\n\nPermintaan awal: ${fullPrompt}`
           : fullPrompt;
 
-      const reply = await callSingleMentor(c, user.id, activeList[i], effectivePrompt, sysPrompt);
+      const chain = mode === 'SINGLE'
+        ? [activeList[i], ...fallbackChain.filter(x => x !== activeList[i])]
+        : [activeList[i]];
+
+      const reply = await callWithAutoFallback(c, user.id, chain, effectivePrompt, sysPrompt);
       results.push({
         mentor: reply.mentor,
         role: roleLabel,
         text: reply.text,
         tokens: reply.promptTokens + reply.completionTokens,
-        latencyMs: reply.latencyMs
+        latencyMs: reply.latencyMs,
+        fallbackUsed: reply.fallbackUsed
       });
 
       adminFetch(c, 'ujang_provider_usage', {
         method: 'POST',
         body: JSON.stringify({
           owner_id: user.id,
-          conversation_id,
           provider: reply.provider,
-          model_id: reply.model,
+          model: reply.model,
           prompt_tokens: reply.promptTokens,
           completion_tokens: reply.completionTokens,
-          latency_ms: reply.latencyMs,
-          status: 'COMPLETED'
+          latency_ms: reply.latencyMs
         })
       }).catch(() => {});
     }
 
-    let consensus = null;
-    if (mode === 'DEBATE' && results.length > 1) {
-      const synthPrompt = `Rangkum keputusan konsensus teknis yang objektif dan implementable dari argumen berikut:\n\n` +
-        results.map(r => `[${r.mentor}]: ${r.text}`).join('\n\n');
-      const synthReply = await callSingleMentor(c, user.id, 'gemini-2.5-pro', synthPrompt, sysPrompt);
-      consensus = synthReply.text;
-    }
-
-    if (conversation_id) {
-      adminFetch(c, 'ujang_messages', {
-        method: 'POST',
-        body: JSON.stringify({
-          owner_id: user.id,
-          conversation_id,
-          role: 'assistant',
-          chat_mode: mode,
-          workflow_stage: 'PRD DRAFT',
-          stage_status: 'COMPLETED',
-          mentors_output: results,
-          consensus_text: consensus,
-          idempotency_key
-        })
-      }).catch(() => {});
-    }
+    const consensus = results.length > 1
+      ? results.map(r => `[${r.role} - ${r.mentor}]\n${r.text}`).join('\n\n---\n\n')
+      : (results[0]?.text || '');
 
     await audit(c, user.id, 'MULTI_MENTOR_CHAT', mode, 'SUCCESS');
     return send(res, 200, {
@@ -301,77 +345,47 @@ export default async function handler(req, res) {
     return send(res, 413, { ok: false, status: 'FAILED', reason: 'Context exceeds 30,000 characters' });
   }
 
-  const provider = String(process.env.UJANG_AI_PROVIDER || 'groq').toLowerCase();
-  const model = process.env.UJANG_AI_MODEL || '';
-  let url, key, payload, headers = { 'Content-Type': 'application/json' };
+  const priorityMem = await fetchPriorityMemory(c, user.id);
+  const sysParts = clean.filter(m => m.role === 'system').map(m => m.content);
+  const sysInstruction = `Anda adalah UJANG Autonomous AI Agent. Patuhi fakta terverifikasi dan larangan simulasi.${priorityMem}${sysParts.length ? '\n\n' + sysParts.join('\n') : ''}`;
+  const convoText = clean
+    .filter(m => m.role !== 'system')
+    .map(m => `${m.role.toUpperCase()}: ${m.content}`)
+    .join('\n\n');
 
-  if (provider === 'gemini') {
-    key = process.env.GEMINI_API_KEY;
-    if (!key) return send(res, 503, { ok: false, status: 'NEEDS_CONFIGURATION', required: ['GEMINI_API_KEY'] });
-    const chosen = model || 'gemini-2.5-flash';
-    const prompt = clean.map(m => `${m.role.toUpperCase()}: ${m.content}`).join('\n\n');
-    url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(chosen)}:generateContent?key=${encodeURIComponent(key)}`;
-    payload = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.4, maxOutputTokens: 2048 } };
-  } else {
-    if (provider === 'groq') {
-      key = process.env.GROQ_API_KEY;
-      url = 'https://api.groq.com/openai/v1/chat/completions';
-    } else if (provider === 'openrouter') {
-      key = process.env.OPENROUTER_API_KEY;
-      url = 'https://openrouter.ai/api/v1/chat/completions';
-      headers['HTTP-Referer'] = process.env.APP_BASE_URL || 'https://vercel.app';
-      headers['X-Title'] = 'UJANG Command Center';
-    } else {
-      return send(res, 400, { ok: false, status: 'BLOCKED', reason: 'Unsupported provider. Use gemini, groq, or openrouter.' });
-    }
-    if (!key) {
-      return send(res, 503, {
-        ok: false,
-        status: 'NEEDS_CONFIGURATION',
-        required: [provider === 'groq' ? 'GROQ_API_KEY' : 'OPENROUTER_API_KEY']
-      });
-    }
-    payload = {
-      model: model || (provider === 'groq' ? 'llama-3.3-70b-versatile' : 'openai/gpt-4o-mini'),
-      messages: clean,
-      temperature: 0.4,
-      max_tokens: 2048
-    };
-    headers.Authorization = `Bearer ${key}`;
-  }
+  const preferred = String(body.model || process.env.UJANG_AI_MODEL || '').trim();
+  const baseChain = ['gemini-2.5-flash', 'llama-3.3-70b-versatile', 'deepseek/deepseek-chat-v3-0324:free'];
+  const candidateModels = preferred ? [preferred, ...baseChain.filter(m => m !== preferred)] : baseChain;
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 30000);
   try {
-    const r = await fetch(url, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(payload),
-      signal: controller.signal,
-      redirect: 'error'
-    });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) {
-      await audit(c, user.id, 'AI_COMPLETION', provider, 'FAILED', `http=${r.status}`);
-      return send(res, 502, { ok: false, status: 'FAILED', reason: 'AI provider returned an error', provider, httpStatus: r.status });
-    }
-    const text = provider === 'gemini'
-      ? (d.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('\n')
-      : d.choices?.[0]?.message?.content || '';
-    if (!text) return send(res, 502, { ok: false, status: 'FAILED', reason: 'Provider response contained no text', provider });
-    await audit(c, user.id, 'AI_COMPLETION', provider, 'SUCCESS');
+    const reply = await callWithAutoFallback(c, user.id, candidateModels, convoText, sysInstruction);
+    await audit(
+      c,
+      user.id,
+      reply.fallbackUsed ? 'AI_FAILOVER_SUCCESS' : 'AI_COMPLETION',
+      `${reply.provider}/${reply.model}`,
+      'SUCCESS'
+    );
     return send(res, 200, {
       ok: true,
       status: 'UNVERIFIED',
-      provider,
-      model: model || null,
-      text,
-      usage: d.usageMetadata || d.usage || null,
+      provider: reply.provider,
+      model: reply.model,
+      fallbackUsed: reply.fallbackUsed,
+      text: reply.text,
+      usage: {
+        promptTokens: reply.promptTokens,
+        completionTokens: reply.completionTokens,
+        latencyMs: reply.latencyMs
+      },
       note: 'AI output is a proposal, not authorization to execute external actions.'
     });
-  } catch (_) {
-    return send(res, 502, { ok: false, status: 'FAILED', reason: 'AI provider request failed or timed out' });
-  } finally {
-    clearTimeout(timer);
+  } catch (err) {
+    await audit(c, user.id, 'AI_COMPLETION', 'ALL_PROVIDERS_FAILED', 'FAILED', String(err.message || '').slice(0, 200));
+    return send(res, 502, {
+      ok: false,
+      status: 'FAILED',
+      reason: err.message || 'Semua provider AI gagal merespons.'
+    });
   }
 }
