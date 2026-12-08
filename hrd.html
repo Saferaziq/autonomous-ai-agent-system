@@ -1,0 +1,2007 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NexaFlow HRD — PT Adi Sanggoro (ASNET)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'] },
+          colors: { brand: { 50: '#eef4ff', 100: '#d8e6ff', 500: '#1a73e8', 600: '#1557b0', 700: '#0f4496' } }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', ui-sans-serif', system-ui, sans-serif; background: #f3f6fb; color: #0f172a; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen">
+  <!-- Toast -->
+  <div id="toastBox" class="fixed bottom-4 right-4 z-50 space-y-2 pointer-events-none"></div>
+
+  <!-- Modal Detail & Edit Karyawan -->
+  <div id="empModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <span id="mEmpNik" class="text-[11px] font-bold text-brand-500">EMP-001</span>
+          <h3 id="mEmpName" class="text-base font-extrabold text-slate-900">Nama Karyawan</h3>
+        </div>
+        <button id="closeEmpModal" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-100" aria-label="Tutup detail karyawan">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="mEmpBody" class="space-y-3 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- Modal Edit Karyawan (Terpisah agar tidak bentrok klik) -->
+  <div id="editEmpModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <span id="edModalNik" class="text-[11px] font-bold text-brand-600 uppercase tracking-wider">EDIT KARYAWAN</span>
+          <h3 class="text-base font-extrabold text-slate-900">Ubah Data Karyawan</h3>
+        </div>
+        <button id="closeEditEmpModal" type="button" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-100" aria-label="Tutup form edit karyawan">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <input id="edEmpIdHidden" type="hidden" />
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="col-span-2">
+            <label for="edEmpName" class="block font-semibold text-slate-700 mb-1">Nama Lengkap *</label>
+            <input id="edEmpName" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
+          </div>
+          <div>
+            <label for="edEmpEmail" class="block font-semibold text-slate-700 mb-1">Email *</label>
+            <input id="edEmpEmail" type="email" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
+          </div>
+          <div>
+            <label for="edEmpPhone" class="block font-semibold text-slate-700 mb-1">No. Telepon</label>
+            <input id="edEmpPhone" type="tel" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
+          </div>
+          <div>
+            <label for="edEmpDivision" class="block font-semibold text-slate-700 mb-1">Divisi ISP</label>
+            <select id="edEmpDivision" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white"></select>
+          </div>
+          <div>
+            <label for="edEmpRole" class="block font-semibold text-slate-700 mb-1">Bagian / Jabatan</label>
+            <select id="edEmpRole" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white"></select>
+          </div>
+          <div>
+            <label for="edEmpSalary" class="block font-semibold text-slate-700 mb-1">Gaji Pokok (Rp)</label>
+            <input id="edEmpSalary" type="number" min="0" step="50000" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
+          </div>
+          <div>
+            <label for="edEmpAppRole" class="block font-semibold text-slate-700 mb-1">Role Portal</label>
+            <select id="edEmpAppRole" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white">
+              <option value="employee">Karyawan (APK)</option>
+              <option value="hrd">Admin HRD</option>
+            </select>
+          </div>
+          <div>
+            <label for="edEmpBank" class="block font-semibold text-slate-700 mb-1">Bank</label>
+            <select id="edEmpBank" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white">
+              <option value="BCA">BCA</option>
+              <option value="Mandiri">Mandiri</option>
+              <option value="BRI">BRI</option>
+              <option value="BNI">BNI</option>
+              <option value="BSI">BSI</option>
+              <option value="Dana / OVO">Dana / OVO</option>
+            </select>
+          </div>
+          <div>
+            <label for="edEmpBankAcc" class="block font-semibold text-slate-700 mb-1">No. Rekening</label>
+            <input id="edEmpBankAcc" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono" />
+          </div>
+          <div>
+            <label for="edEmpStatus" class="block font-semibold text-slate-700 mb-1">Status Kerja</label>
+            <select id="edEmpStatus" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white">
+              <option value="Kontrak (PKWT)">Kontrak (PKWT)</option>
+              <option value="Tetap (PKWTT)">Tetap (PKWTT)</option>
+            </select>
+          </div>
+          <div>
+            <label for="edEmpContractEnd" class="block font-semibold text-slate-700 mb-1">Akhir Kontrak</label>
+            <input id="edEmpContractEnd" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="cancelEditEmpBtn" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 font-semibold hover:bg-slate-50">Batal</button>
+          <button type="button" id="saveEditEmpBtn" class="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-bold">Simpan Perubahan</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Tambah Karyawan -->
+  <div id="addEmpModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <span class="text-[11px] font-bold text-brand-600 uppercase tracking-wider">PT Adi Sanggoro (ASNET) · Provisioning APK</span>
+          <h3 class="text-base font-extrabold text-slate-900">Tambah Karyawan Baru</h3>
+        </div>
+        <button id="closeAddEmpModal" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-100" aria-label="Tutup form tambah karyawan">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="addEmpForm" class="space-y-3 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="sm:col-span-2">
+            <label for="newEmpName" class="block font-semibold text-slate-700 mb-1">Nama Lengkap *</label>
+            <input id="newEmpName" type="text" required placeholder="Contoh: Hendra Wijaya" class="w-full rounded-xl border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none" />
+          </div>
+          <div>
+            <label for="newEmpEmail" class="block font-semibold text-slate-700 mb-1">Email (Google / Login APK) *</label>
+            <input id="newEmpEmail" type="email" required placeholder="hendra@asnet.co.id" class="w-full rounded-xl border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none" />
+          </div>
+          <div>
+            <label for="newEmpPhone" class="block font-semibold text-slate-700 mb-1">No. Telepon / WhatsApp *</label>
+            <input id="newEmpPhone" type="tel" required placeholder="0812-xxxx-xxxx" class="w-full rounded-xl border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none" />
+          </div>
+          <div>
+            <label for="newEmpSalary" class="block font-semibold text-slate-700 mb-1">Gaji Pokok (Rp) *</label>
+            <input id="newEmpSalary" type="number" min="0" step="50000" required placeholder="5500000" class="w-full rounded-xl border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none" />
+          </div>
+          <div>
+            <label for="newEmpPassword" class="block font-semibold text-slate-700 mb-1">Password Awal APK *</label>
+            <input id="newEmpPassword" type="text" required value="Asnet123!" class="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono focus:border-brand-500 focus:outline-none" />
+          </div>
+          <div>
+            <label for="newEmpBank" class="block font-semibold text-slate-700 mb-1">Bank / E-Wallet</label>
+            <select id="newEmpBank" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white focus:border-brand-500 focus:outline-none">
+              <option value="BCA">BCA</option>
+              <option value="Mandiri">Mandiri</option>
+              <option value="BRI">BRI</option>
+              <option value="BNI">BNI</option>
+              <option value="BSI">BSI</option>
+              <option value="Dana / OVO">Dana / OVO</option>
+            </select>
+          </div>
+          <div>
+            <label for="newEmpBankAcc" class="block font-semibold text-slate-700 mb-1">No. Rekening (Gaji &amp; Reimburse) *</label>
+            <input id="newEmpBankAcc" type="text" required placeholder="7380123456" class="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono focus:border-brand-500 focus:outline-none" />
+          </div>
+          <div>
+            <label for="newEmpDivision" class="block font-semibold text-slate-700 mb-1">Divisi ISP</label>
+            <select id="newEmpDivision" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white focus:border-brand-500 focus:outline-none">
+              <option value="NOC">NOC (Network Operations Center)</option>
+              <option value="Teknisi IKR / FTTH">Teknisi IKR / FTTH</option>
+              <option value="Maintenance & Gangguan">Maintenance &amp; Gangguan</option>
+              <option value="Sales & Marketing">Sales &amp; Marketing</option>
+              <option value="CS & Billing">Customer Service &amp; Billing</option>
+              <option value="Finance & Logistik">Finance &amp; Logistik</option>
+              <option value="OB & Messenger">OB &amp; Messenger</option>
+              <option value="Security">Security</option>
+              <option value="HRD & GA">HRD &amp; GA</option>
+            </select>
+          </div>
+          <div>
+            <label for="newEmpRole" class="block font-semibold text-slate-700 mb-1">Jabatan / Bagian</label>
+            <select id="newEmpRole" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white focus:border-brand-500 focus:outline-none"></select>
+          </div>
+          <div>
+            <label for="newEmpStatus" class="block font-semibold text-slate-700 mb-1">Status Kerja</label>
+            <select id="newEmpStatus" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white focus:border-brand-500 focus:outline-none">
+              <option value="Kontrak (PKWT)">Kontrak (PKWT)</option>
+              <option value="Tetap (PKWTT)">Tetap (PKWTT)</option>
+            </select>
+          </div>
+          <div>
+            <label for="newEmpContractEnd" class="block font-semibold text-slate-700 mb-1">Akhir Kontrak (jika PKWT)</label>
+            <input id="newEmpContractEnd" type="text" placeholder="30 Nov 2027" class="w-full rounded-xl border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none" />
+          </div>
+        </div>
+        <div class="p-3 rounded-xl bg-blue-50 border border-blue-200 text-[11px] text-brand-700 leading-relaxed">
+          <b>Akses Otomatis ke APK:</b> Karyawan dapat langsung masuk ke APK menggunakan <b>Masuk dengan Google</b> (sesuai email di atas) atau daftar/masuk dengan <b>Email + Password</b>.
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="cancelAddEmpBtn" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 font-semibold hover:bg-slate-50">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-bold">Simpan ke Supabase</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Alasan Penolakan -->
+  <div id="rejectModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <span class="text-[11px] font-bold text-rose-600 uppercase tracking-wider">Konfirmasi Penolakan</span>
+          <h3 id="rejectTargetTitle" class="text-base font-extrabold text-slate-900">Tolak Pengajuan</h3>
+        </div>
+        <button id="closeRejectModal" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-100" aria-label="Tutup modal penolakan">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <p id="rejectTargetMeta" class="text-xs text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-200"></p>
+      <div class="space-y-2 text-xs">
+        <span class="block font-semibold text-slate-700">Pilih cepat atau tulis alasan penolakan *</span>
+        <div id="rejectQuickChips" class="flex flex-wrap gap-1.5">
+          <button type="button" data-reason="Foto struk / bukti transaksi tidak jelas" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-rose-50 hover:text-rose-700 text-[11px] font-medium text-slate-700">Struk tidak jelas</button>
+          <button type="button" data-reason="Jam lembur belum disetujui kepala divisi / atasan" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-rose-50 hover:text-rose-700 text-[11px] font-medium text-slate-700">Belum ACC atasan</button>
+          <button type="button" data-reason="Nominal klaim melebihi batas plafon" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-rose-50 hover:text-rose-700 text-[11px] font-medium text-slate-700">Melebihi plafon</button>
+          <button type="button" data-reason="Bukan pengeluaran operasional jaringan / kantor" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-rose-50 hover:text-rose-700 text-[11px] font-medium text-slate-700">Non-operasional</button>
+        </div>
+        <textarea id="rejectReasonInput" rows="3" placeholder="Tuliskan alasan penolakan agar karyawan bisa melihatnya di APK..." class="w-full rounded-xl border border-slate-300 px-3 py-2 focus:border-rose-500 focus:outline-none"></textarea>
+        <p id="rejectErrorMsg" class="hidden text-[11px] font-semibold text-rose-600">Alasan penolakan wajib diisi.</p>
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" id="cancelRejectBtn" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-600 hover:bg-slate-50">Batal</button>
+        <button type="button" id="confirmRejectBtn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">Tolak &amp; Kirim Alasan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Rekap Transfer Jumat -->
+  <div id="fridayBatchModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <span id="fridayModalSub" class="text-[11px] font-bold text-emerald-600 uppercase tracking-wider">Jadwal Transfer Jumat</span>
+          <h3 class="text-base font-extrabold text-slate-900">Rekap Transfer Reimbursement per Karyawan</h3>
+        </div>
+        <button id="closeFridayModal" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-100" aria-label="Tutup rekap transfer Jumat">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="fridayBatchBody" class="space-y-2.5 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- Modal Tambah Alat Teknisi -->
+  <div id="assetModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <span class="text-[11px] font-bold text-brand-600 uppercase tracking-wider">Inventaris Lapangan ASNET</span>
+          <h3 class="text-base font-extrabold text-slate-900">Tambah / Tugaskan Alat</h3>
+        </div>
+        <button id="closeAssetModal" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-100" aria-label="Tutup modal alat">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="assetForm" class="space-y-3 text-xs">
+        <input id="astEditId" type="hidden" />
+        <div>
+          <label for="astName" class="block font-semibold text-slate-700 mb-1">Nama Alat / Aset *</label>
+          <input id="astName" type="text" required placeholder="Contoh: Fusion Splicer Fujikura 90S" class="w-full rounded-xl border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="astCategory" class="block font-semibold text-slate-700 mb-1">Kategori</label>
+            <select id="astCategory" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white">
+              <option value="Splicer / OTDR">Splicer / OTDR</option>
+              <option value="Tangga & Toolkit">Tangga &amp; Toolkit</option>
+              <option value="Modem / ONT / Router">Modem / ONT / Router</option>
+              <option value="Kendaraan Operasional">Kendaraan Operasional</option>
+              <option value="Laptop / HP Dinas">Laptop / HP Dinas</option>
+            </select>
+          </div>
+          <div>
+            <label for="astSerial" class="block font-semibold text-slate-700 mb-1">No. Seri / Plat *</label>
+            <input id="astSerial" type="text" required placeholder="SN-2026-001" class="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono focus:border-brand-500 focus:outline-none" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="astHolder" class="block font-semibold text-slate-700 mb-1">Pemegang Saat Ini</label>
+            <select id="astHolder" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white"></select>
+          </div>
+          <div>
+            <label for="astCondition" class="block font-semibold text-slate-700 mb-1">Kondisi</label>
+            <select id="astCondition" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white">
+              <option value="Baik">Baik</option>
+              <option value="Perlu Servis">Perlu Servis</option>
+              <option value="Di Gudang">Di Gudang</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="astNotes" class="block font-semibold text-slate-700 mb-1">Catatan</label>
+          <input id="astNotes" type="text" placeholder="Kelengkapan tas, baterai, dll." class="w-full rounded-xl border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="cancelAssetBtn" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 font-semibold hover:bg-slate-50">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-bold">Simpan Aset</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Terbitkan Slip Gaji -->
+  <div id="payslipModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <span class="text-[11px] font-bold text-brand-600 uppercase tracking-wider">Payroll Bulanan ASNET</span>
+          <h3 class="text-base font-extrabold text-slate-900">Terbitkan Slip Gaji</h3>
+        </div>
+        <button id="closePayslipModal" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-100" aria-label="Tutup modal slip gaji">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="payslipForm" class="space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-3">
+          <div class="col-span-2">
+            <label for="psEmpSelect" class="block font-semibold text-slate-700 mb-1">Pilih Karyawan *</label>
+            <select id="psEmpSelect" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white"></select>
+          </div>
+          <div>
+            <label for="psFormMonth" class="block font-semibold text-slate-700 mb-1">Periode Bulan *</label>
+            <input id="psFormMonth" type="month" required class="w-full rounded-xl border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none" />
+          </div>
+          <div>
+            <label for="psAllowance" class="block font-semibold text-slate-700 mb-1">Tunjangan / Bonus (Rp)</label>
+            <input id="psAllowance" type="number" min="0" step="50000" value="0" class="w-full rounded-xl border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none" />
+          </div>
+          <div>
+            <label for="psDeduction" class="block font-semibold text-slate-700 mb-1">Potongan / Kasbon (Rp)</label>
+            <input id="psDeduction" type="number" min="0" step="50000" value="0" class="w-full rounded-xl border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none" />
+          </div>
+          <div>
+            <label for="psNotes" class="block font-semibold text-slate-700 mb-1">Catatan Slip</label>
+            <input id="psNotes" type="text" placeholder="Opsional" class="w-full rounded-xl border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none" />
+          </div>
+        </div>
+        <div class="p-3 rounded-xl bg-blue-50 border border-blue-200 text-[11px] text-brand-700">
+          Gaji Pokok diambil otomatis dari Data Karyawan dan <b>Lembur Disetujui</b> dihitung otomatis untuk periode bulan terpilih.
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="cancelPayslipBtn" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 font-semibold hover:bg-slate-50">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-bold">Terbitkan Slip Gaji</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Login Screen HRD -->
+  <div id="hrdLoginView" class="flex min-h-screen items-center justify-center p-4 bg-slate-100">
+    <div class="bg-white border border-slate-200 rounded-3xl max-w-md w-full p-7 shadow-xl space-y-5">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-slate-900 text-white grid place-items-center font-extrabold text-base">AS</div>
+        <div>
+          <h2 class="text-base font-extrabold text-slate-900">Login Portal HRD ASNET</h2>
+          <p class="text-xs text-slate-500">PT Adi Sanggoro · Akses Khusus Role HRD</p>
+        </div>
+      </div>
+      <div id="loginAlertBox" class="hidden rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700 font-medium"></div>
+      <button type="button" id="googleHrdLoginBtn" class="w-full flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-800 transition">
+        <span class="w-4 h-4 rounded-full bg-brand-500 text-white grid place-items-center text-[10px] font-extrabold">G</span>
+        Masuk dengan Google (Akun HRD)
+      </button>
+      <div class="flex items-center gap-3 text-[11px] text-slate-400">
+        <div class="h-px bg-slate-200 flex-1"></div>
+        <span>atau gunakan email &amp; password</span>
+        <div class="h-px bg-slate-200 flex-1"></div>
+      </div>
+      <form id="hrdLoginForm" class="space-y-3 text-xs">
+        <div>
+          <label for="loginHrdEmail" class="block font-semibold text-slate-700 mb-1">Email HRD</label>
+          <input id="loginHrdEmail" type="email" required placeholder="hrd@asnet.co.id" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 focus:border-brand-500 focus:outline-none" />
+        </div>
+        <div>
+          <label for="loginHrdPass" class="block font-semibold text-slate-700 mb-1">Password</label>
+          <input id="loginHrdPass" type="password" required placeholder="••••••••" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 focus:border-brand-500 focus:outline-none" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-bold transition">Masuk ke Dashboard HRD</button>
+      </form>
+      <p class="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-xl p-3">
+        Hanya akun dengan <code>app_role = 'hrd'</code> di tabel <code>employees</code> Supabase yang dapat mengakses portal ini.
+      </p>
+    </div>
+  </div>
+
+  <!-- App Shell -->
+  <div id="hrdAppShell" class="hidden max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+    <!-- Top Bar -->
+    <header class="bg-white border border-slate-200/90 rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-4 shadow-xs">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-slate-900 text-white grid place-items-center font-extrabold text-base">AS</div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 id="headerBrandTitle" class="text-base font-extrabold text-slate-900">NexaFlow HRD · PT Adi Sanggoro (ASNET)</h1>
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">LIVE SUPABASE</span>
+          </div>
+          <p class="text-xs text-slate-500">Portal HRD Operasional ISP &amp; Jaringan · Terintegrasi APK Karyawan</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <button id="refreshDataBtn" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          Refresh
+        </button>
+        <button id="exportHrdXlsxBtn" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          Export Rekap HRD (.xlsx)
+        </button>
+        <div class="flex items-center gap-2 pl-2 border-l border-slate-200">
+          <div class="text-right hidden sm:block">
+            <div id="headerAdminName" class="text-xs font-bold text-slate-800">Admin HRD</div>
+            <div id="headerAdminEmail" class="text-[10px] text-slate-500">hrd@asnet.co.id</div>
+          </div>
+          <button id="logoutHrdBtn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 text-slate-600 text-xs font-bold transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+            Keluar
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Layout -->
+    <div class="grid grid-cols-1 md:grid-cols-[210px_1fr] gap-5">
+      <!-- Sidebar -->
+      <aside class="bg-white border border-slate-200/90 rounded-2xl p-3 h-fit shadow-xs">
+        <p class="hidden md:block px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">Menu HRD</p>
+        <nav id="hrdNav" class="flex flex-wrap md:flex-col gap-1">
+          <button data-screen="overview" class="nav-btn flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold bg-brand-50 text-brand-600 whitespace-nowrap">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+            Ringkasan Eksekutif
+          </button>
+          <button data-screen="employees" class="nav-btn flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-50 whitespace-nowrap">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            Data Karyawan
+          </button>
+          <button data-screen="finance" class="nav-btn flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-50 whitespace-nowrap">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span>Kas &amp; Lemburan</span>
+            <span id="navBadgeFinance" class="hidden ml-auto px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">0</span>
+          </button>
+          <button data-screen="payslips" class="nav-btn flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-50 whitespace-nowrap">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            Slip Gaji
+          </button>
+          <button data-screen="leaves" class="nav-btn flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-50 whitespace-nowrap">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+            <span>Cuti &amp; Izin</span>
+            <span id="navBadgeLeaves" class="hidden ml-auto px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-600 text-white">0</span>
+          </button>
+          <button data-screen="assets" class="nav-btn flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-50 whitespace-nowrap">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            Inventaris Alat
+          </button>
+          <button data-screen="settings" class="nav-btn flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-50 whitespace-nowrap">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            Pengaturan
+          </button>
+        </nav>
+      </aside>
+
+      <!-- Main Content -->
+      <main class="min-w-0 space-y-5">
+        <!-- SCREEN 1: OVERVIEW -->
+        <section id="screen-overview" class="hrd-screen space-y-5">
+          <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3.5">
+            <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs flex flex-col justify-between min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-semibold text-slate-500 truncate">Karyawan Aktif</span>
+                <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+              </div>
+              <div id="kpiEmpCount" class="text-xl font-extrabold text-slate-900 mt-2 tracking-tight whitespace-nowrap">0</div>
+              <span class="text-[11px] text-emerald-600 font-medium mt-1 truncate">Terdaftar di APK</span>
+            </div>
+            <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs flex flex-col justify-between min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-semibold text-slate-500 truncate">Total Gaji / Bln</span>
+                <span class="w-2 h-2 rounded-full bg-brand-500 shrink-0"></span>
+              </div>
+              <div id="kpiTotalSalary" class="text-xl font-extrabold text-brand-600 mt-2 tracking-tight whitespace-nowrap">Rp 0</div>
+              <span class="text-[11px] text-slate-400 mt-1 truncate">Payroll pokok aktif</span>
+            </div>
+            <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs flex flex-col justify-between min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-semibold text-slate-500 truncate">Total Lemburan</span>
+                <span class="w-2 h-2 rounded-full bg-indigo-500 shrink-0"></span>
+              </div>
+              <div id="kpiTotalOvertime" class="text-xl font-extrabold text-indigo-600 mt-2 tracking-tight whitespace-nowrap">Rp 0</div>
+              <span id="kpiOvertimeSub" class="text-[11px] text-slate-400 mt-1 truncate">0 data · 0 menunggu ACC</span>
+            </div>
+            <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs flex flex-col justify-between min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-semibold text-slate-500 truncate">Menunggu ACC</span>
+                <span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
+              </div>
+              <div id="kpiPendingCount" class="text-xl font-extrabold text-amber-600 mt-2 tracking-tight whitespace-nowrap">0</div>
+              <span class="text-[11px] text-slate-400 mt-1 truncate">Kas, Reimburse &amp; Lembur</span>
+            </div>
+            <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs flex flex-col justify-between min-w-0 col-span-2 sm:col-span-1">
+              <div class="flex items-center justify-between gap-2">
+                <span id="kpiFridayLabel" class="text-[11px] font-semibold text-slate-500 truncate">Bayar Jumat</span>
+                <span class="w-2 h-2 rounded-full bg-teal-500 shrink-0"></span>
+              </div>
+              <div id="kpiFridayPayout" class="text-xl font-extrabold text-emerald-600 mt-2 tracking-tight whitespace-nowrap">Rp 0</div>
+              <span class="text-[11px] text-slate-400 mt-1 truncate">Reimburse disetujui</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 items-stretch">
+            <div class="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs xl:col-span-2 flex flex-col">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-bold text-slate-900">Pengeluaran &amp; Lembur per Divisi ISP</h3>
+                <select id="ovMonthFilter" class="rounded-xl border border-slate-300 px-2.5 py-1 text-[11px] font-semibold bg-white text-slate-700"><option value="ALL">Semua Bulan</option></select>
+              </div>
+              <div class="relative h-64 flex-1 min-h-[240px]">
+                <canvas id="hrdDivisionChart"></canvas>
+              </div>
+            </div>
+            <div class="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs flex flex-col justify-between space-y-3">
+              <h3 class="text-sm font-bold text-slate-900">Pengingat Kontrak &amp; Jadwal</h3>
+              <div id="contractAlertsBox" class="space-y-2.5"></div>
+              <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs">
+                <div class="flex justify-between font-bold text-emerald-900"><span>Jadwal Transfer</span><span id="nextFridayBadge">-</span></div>
+                <p class="text-emerald-700 mt-0.5">Reimbursement yang disetujui dibayarkan rutin setiap hari Jumat ke rekening karyawan.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Data Lemburan di Ringkasan Eksekutif -->
+          <div class="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Data Lemburan Karyawan</h3>
+                <p id="overviewOvertimeMeta" class="text-xs text-slate-500">Menunggu data dari Supabase...</p>
+              </div>
+              <button id="goOvertimeTabBtn" class="px-3.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition">
+                Kelola / ACC di Kas &amp; Lemburan
+              </button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs min-w-[700px]">
+                <thead>
+                  <tr class="border-b border-slate-200 text-[10px] uppercase text-slate-400 bg-slate-50">
+                    <th class="py-2.5 px-3">Tanggal</th>
+                    <th class="py-2.5 px-3">Karyawan</th>
+                    <th class="py-2.5 px-3">Divisi ISP</th>
+                    <th class="py-2.5 px-3">Jam &amp; Tarif</th>
+                    <th class="py-2.5 px-3">Keterangan</th>
+                    <th class="py-2.5 px-3">Nominal</th>
+                    <th class="py-2.5 px-3">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="overviewOvertimeBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- SCREEN 2: DATA KARYAWAN -->
+        <section id="screen-employees" class="hrd-screen hidden space-y-4">
+          <div class="bg-white border border-slate-200/90 rounded-2xl p-4 flex flex-wrap gap-3 items-center justify-between">
+            <input id="empSearch" type="text" placeholder="Cari nama, email, NIK, atau divisi ISP..." class="flex-1 min-w-[210px] rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-brand-500 focus:outline-none" />
+            <select id="empDivFilter" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white">
+              <option value="ALL">Semua Divisi ISP</option>
+              <option value="NOC">NOC</option>
+              <option value="Teknisi IKR / FTTH">Teknisi IKR / FTTH</option>
+              <option value="Maintenance & Gangguan">Maintenance &amp; Gangguan</option>
+              <option value="Sales & Marketing">Sales &amp; Marketing</option>
+              <option value="CS & Billing">CS &amp; Billing</option>
+              <option value="Finance & Logistik">Finance &amp; Logistik</option>
+              <option value="OB & Messenger">OB &amp; Messenger</option>
+              <option value="Security">Security</option>
+              <option value="HRD & GA">HRD &amp; GA</option>
+            </select>
+            <button id="openAddEmpBtn" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold transition shadow-xs">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+              Tambah Karyawan
+            </button>
+          </div>
+          <div class="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs min-w-[920px]">
+              <thead>
+                <tr class="border-b border-slate-200 text-[10px] uppercase text-slate-400 bg-slate-50">
+                  <th class="py-2.5 px-3">NIK</th>
+                  <th class="py-2.5 px-3">Karyawan &amp; Email</th>
+                  <th class="py-2.5 px-3">No. Telepon</th>
+                  <th class="py-2.5 px-3">Divisi / Bagian</th>
+                  <th class="py-2.5 px-3">Gaji Pokok</th>
+                  <th class="py-2.5 px-3">Rekening Transfer</th>
+                  <th class="py-2.5 px-3">Akses APK</th>
+                  <th class="py-2.5 px-3">Status</th>
+                  <th class="py-2.5 px-3">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="empTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- SCREEN 3: KAS & LEMBURAN -->
+        <section id="screen-finance" class="hrd-screen hidden space-y-4">
+          <div class="bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-start gap-3">
+              <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white grid place-items-center shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+              </div>
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h3 class="text-sm font-extrabold text-emerald-950">Jadwal Pembayaran Reimbursement: Setiap Hari Jumat</h3>
+                  <span id="fridayBannerBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white">Jumat Terdekat</span>
+                </div>
+                <p id="fridayPayoutSummary" class="text-xs text-emerald-800 mt-0.5">Memuat ringkasan reimbursement...</p>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="openFridayBatchBtn" class="px-3.5 py-2 rounded-xl bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-100 text-xs font-bold transition">
+                Rekap Transfer per Karyawan
+              </button>
+              <button id="filterFridayReadyBtn" class="px-3.5 py-2 rounded-xl bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-100 text-xs font-bold transition">
+                Lihat Siap Bayar Jumat
+              </button>
+              <button id="payAllFridayBtn" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs">
+                Tandai Dibayar Jumat Ini
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-white border border-slate-200/90 rounded-2xl p-4 flex flex-wrap gap-3">
+            <select id="finMonthFilter" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white">
+              <option value="ALL">Semua Bulan</option>
+            </select>
+            <select id="finEmpFilter" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white">
+              <option value="ALL">Semua Karyawan</option>
+            </select>
+            <select id="finTypeFilter" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white">
+              <option value="ALL">Semua Jenis (Kas &amp; Lembur)</option>
+              <option value="petty_cash">Kas Kecil</option>
+              <option value="reimbursement">Reimbursement</option>
+              <option value="overtime">Lemburan</option>
+            </select>
+            <select id="finStatusFilter" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white">
+              <option value="ALL">Semua Status</option>
+              <option value="pending">Menunggu Review</option>
+              <option value="approved">Disetujui</option>
+              <option value="rejected">Ditolak</option>
+              <option value="friday_ready">Reimbursement Siap Bayar Jumat</option>
+            </select>
+          </div>
+          <div class="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs min-w-[900px]">
+              <thead>
+                <tr class="border-b border-slate-200 text-[10px] uppercase text-slate-400 bg-slate-50">
+                  <th class="py-2.5 px-3">Tanggal</th>
+                  <th class="py-2.5 px-3">Karyawan</th>
+                  <th class="py-2.5 px-3">Jenis</th>
+                  <th class="py-2.5 px-3">Kategori / Jam</th>
+                  <th class="py-2.5 px-3">Keterangan &amp; Bukti</th>
+                  <th class="py-2.5 px-3">Nominal</th>
+                  <th class="py-2.5 px-3">Status &amp; Pembayaran</th>
+                  <th class="py-2.5 px-3">Aksi HRD</th>
+                </tr>
+              </thead>
+              <tbody id="finTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- SCREEN: SLIP GAJI BULANAN -->
+        <section id="screen-payslips" class="hrd-screen hidden space-y-4">
+          <div class="bg-white border border-slate-200/90 rounded-2xl p-4 flex flex-wrap gap-3 items-center justify-between">
+            <div class="flex items-center gap-2">
+              <label for="psFilterMonth" class="text-xs font-semibold text-slate-600">Periode:</label>
+              <input id="psFilterMonth" type="month" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white" />
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button id="openPayslipModalBtn" class="px-3.5 py-2 rounded-xl border border-brand-200 bg-brand-50 hover:bg-brand-100 text-brand-700 text-xs font-bold transition">
+                + Buat Slip Individual
+              </button>
+              <button id="batchGeneratePayslipBtn" class="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold transition shadow-xs">
+                Terbitkan Semua Slip Bulan Ini
+              </button>
+            </div>
+          </div>
+          <div class="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs min-w-[820px]">
+              <thead>
+                <tr class="border-b border-slate-200 text-[10px] uppercase text-slate-400 bg-slate-50">
+                  <th class="py-2.5 px-3">Periode</th>
+                  <th class="py-2.5 px-3">Karyawan</th>
+                  <th class="py-2.5 px-3">Gaji Pokok</th>
+                  <th class="py-2.5 px-3">Lembur ACC</th>
+                  <th class="py-2.5 px-3">Tunjangan</th>
+                  <th class="py-2.5 px-3">Potongan</th>
+                  <th class="py-2.5 px-3">Total Diterima</th>
+                  <th class="py-2.5 px-3">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="payslipTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- SCREEN: CUTI, IZIN & SAKIT -->
+        <section id="screen-leaves" class="hrd-screen hidden space-y-4">
+          <div class="bg-white border border-slate-200/90 rounded-2xl p-4 flex flex-wrap gap-3 items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-900">Pengajuan Cuti, Izin &amp; Sakit Karyawan</h3>
+            <select id="leaveStatusFilter" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white">
+              <option value="ALL">Semua Status</option>
+              <option value="pending">Menunggu Review</option>
+              <option value="approved">Disetujui</option>
+              <option value="rejected">Ditolak</option>
+            </select>
+          </div>
+          <div class="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs min-w-[800px]">
+              <thead>
+                <tr class="border-b border-slate-200 text-[10px] uppercase text-slate-400 bg-slate-50">
+                  <th class="py-2.5 px-3">Karyawan</th>
+                  <th class="py-2.5 px-3">Jenis</th>
+                  <th class="py-2.5 px-3">Tanggal</th>
+                  <th class="py-2.5 px-3">Keterangan &amp; Lampiran</th>
+                  <th class="py-2.5 px-3">Status</th>
+                  <th class="py-2.5 px-3">Aksi HRD</th>
+                </tr>
+              </thead>
+              <tbody id="leaveTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- SCREEN: INVENTARIS ALAT TEKNISI -->
+        <section id="screen-assets" class="hrd-screen hidden space-y-4">
+          <div class="bg-white border border-slate-200/90 rounded-2xl p-4 flex flex-wrap gap-3 items-center justify-between">
+            <input id="assetSearch" type="text" placeholder="Cari nama alat, serial number, atau pemegang..." class="flex-1 min-w-[210px] rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-brand-500 focus:outline-none" />
+            <button id="openAssetModalBtn" class="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold transition shadow-xs">
+              + Tambah Alat Teknisi
+            </button>
+          </div>
+          <div class="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs min-w-[780px]">
+              <thead>
+                <tr class="border-b border-slate-200 text-[10px] uppercase text-slate-400 bg-slate-50">
+                  <th class="py-2.5 px-3">Nama Alat</th>
+                  <th class="py-2.5 px-3">Kategori</th>
+                  <th class="py-2.5 px-3">No. Seri / Plat</th>
+                  <th class="py-2.5 px-3">Pemegang</th>
+                  <th class="py-2.5 px-3">Kondisi</th>
+                  <th class="py-2.5 px-3">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="assetTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- SCREEN 4: PENGATURAN -->
+        <section id="screen-settings" class="hrd-screen hidden space-y-4">
+          <form id="hrdSettingsForm" class="space-y-4">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs space-y-3 text-xs">
+                <h3 class="text-sm font-bold text-slate-900">Identitas Perusahaan &amp; Admin</h3>
+                <div>
+                  <label for="setCompanyName" class="block font-semibold text-slate-700 mb-1">Nama Perusahaan</label>
+                  <input id="setCompanyName" type="text" value="PT Adi Sanggoro (ASNET)" class="w-full rounded-xl border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none" />
+                </div>
+                <div>
+                  <label for="setAdminName" class="block font-semibold text-slate-700 mb-1">Nama Penanggung Jawab HRD</label>
+                  <input id="setAdminName" type="text" value="Admin HRD" class="w-full rounded-xl border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none" />
+                </div>
+                <div>
+                  <label for="setEmailDomain" class="block font-semibold text-slate-700 mb-1">Domain Email Perusahaan</label>
+                  <input id="setEmailDomain" type="text" value="@asnet.co.id" class="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono focus:border-brand-500 focus:outline-none" />
+                </div>
+              </div>
+
+              <div class="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs space-y-3 text-xs">
+                <h3 class="text-sm font-bold text-slate-900">Kebijakan Reimbursement &amp; Lembur</h3>
+                <div>
+                  <label for="setPayoutDay" class="block font-semibold text-slate-700 mb-1">Hari Pembayaran Rutin Reimbursement</label>
+                  <select id="setPayoutDay" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white focus:border-brand-500 focus:outline-none">
+                    <option value="Jumat" selected>Setiap Hari Jumat</option>
+                    <option value="Rabu">Setiap Hari Rabu</option>
+                    <option value="Senin">Setiap Hari Senin</option>
+                  </select>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label for="setOvertimeRate" class="block font-semibold text-slate-700 mb-1">Tarif Lembur / Jam (Rp)</label>
+                    <input id="setOvertimeRate" type="number" min="0" step="5000" value="25000" class="w-full rounded-xl border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none" />
+                  </div>
+                  <div>
+                    <label for="setMaxPlafon" class="block font-semibold text-slate-700 mb-1">Plafon Klaim Harian (Rp)</label>
+                    <input id="setMaxPlafon" type="number" min="0" step="50000" value="500000" class="w-full rounded-xl border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none" />
+                  </div>
+                </div>
+                <label class="flex items-center gap-2 pt-1 cursor-pointer">
+                  <input id="setRequireReceipt" type="checkbox" checked class="rounded border-slate-300 text-brand-600 focus:ring-brand-500" />
+                  <span class="font-medium text-slate-700">Wajib lampirkan foto struk untuk Kas Kecil &amp; Reimbursement</span>
+                </label>
+              </div>
+
+              <div class="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs space-y-3 text-xs md:col-span-2">
+                <h3 class="text-sm font-bold text-slate-900">Akun APK Karyawan &amp; Pengingat Kontrak</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label for="setDefaultPass" class="block font-semibold text-slate-700 mb-1">Password Awal Default Karyawan Baru</label>
+                    <input id="setDefaultPass" type="text" value="Asnet123!" class="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono focus:border-brand-500 focus:outline-none" />
+                  </div>
+                  <div>
+                    <label for="setPkwtDays" class="block font-semibold text-slate-700 mb-1">Pengingat Kontrak PKWT (Hari Sebelum Habis)</label>
+                    <input id="setPkwtDays" type="number" min="7" max="90" value="30" class="w-full rounded-xl border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none" />
+                  </div>
+                </div>
+                <div class="flex justify-end pt-2">
+                  <button type="submit" class="px-5 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-bold transition shadow-xs">Simpan Pengaturan ke Supabase</button>
+                </div>
+              </div>
+            </div>
+          </form>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://lhqinxxgwsrduzdcxpox.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_hqxBef6Zkxng685gxbZuDg_4FBcSo_r';
+
+    const ISP_DIVISIONS = {
+      'NOC': ['NOC Engineer', 'Network Administrator', 'Monitoring & Core Network', 'Helpdesk NOC'],
+      'Teknisi IKR / FTTH': ['Teknisi IKR / PSB', 'Teknisi Splicing FO', 'Leader Tim Instalasi'],
+      'Maintenance & Gangguan': ['Teknisi Maintenance FO', 'Teknisi Wireless / BTS', 'Patroli Backbone'],
+      'Sales & Marketing': ['Account Executive', 'Sales Canvassing / Retail', 'Digital Marketing'],
+      'CS & Billing': ['Customer Service (CS)', 'Admin Billing & Penagihan', 'Helpdesk Ticketing'],
+      'Finance & Logistik': ['Staf Finance & Kasir', 'Admin Gudang & Material FO/ONT'],
+      'OB & Messenger': ['Office Boy (OB)', 'Messenger / Kurir Dokumen', 'Kebersihan & Umum'],
+      'Security': ['Security / Satpam Kantor', 'Danru Security', 'Security Gudang & Aset'],
+      'HRD & GA': ['HRD & General Affair', 'Admin Operasional']
+    };
+
+    const state = {
+      supabase: null,
+      session: null,
+      hrdProfile: null,
+      employees: [],
+      entries: [],
+      payslips: [],
+      leaves: [],
+      assets: [],
+      settings: null,
+      rejectTargetType: 'kas',
+      chart: null,
+      rejectingItemId: null,
+      realtimeChannel: null,
+      realtimeTimer: null
+    };
+
+    function rp(n) { return 'Rp ' + Number(n || 0).toLocaleString('id-ID'); }
+
+    function getUpcomingFridayLabel() {
+      const now = new Date();
+      const day = now.getDay();
+      const diff = (5 - day + 7) % 7;
+      const fri = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diff);
+      return fri.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    }
+
+    function getUpcomingFridayISO() {
+      const now = new Date();
+      const day = now.getDay();
+      const diff = (5 - day + 7) % 7;
+      const fri = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diff);
+      return fri.toISOString().slice(0, 10);
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      const el = document.createElement('div');
+      el.className = 'pointer-events-auto bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg';
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 3000);
+    }
+
+    function showLoginAlert(msg) {
+      const box = document.getElementById('loginAlertBox');
+      if (!msg) { box.classList.add('hidden'); return; }
+      box.textContent = msg;
+      box.classList.remove('hidden');
+    }
+
+    function populateRoleOptions() {
+      const div = document.getElementById('newEmpDivision').value;
+      const roles = ISP_DIVISIONS[div] || ['Staf'];
+      document.getElementById('newEmpRole').innerHTML = roles.map(r => `<option value="${r}">${r}</option>`).join('');
+    }
+
+    function openModal(id) {
+      const m = document.getElementById(id);
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const m = document.getElementById(id);
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function findEmpByUserId(userId) {
+      return state.employees.find(e => e.user_id && e.user_id === userId);
+    }
+
+    function getEntryTypeKey(row) {
+      if (row.entry_type === 'overtime' || row.funding_type === 'overtime') return 'overtime';
+      if (row.funding_type === 'reimbursement') return 'reimbursement';
+      return 'petty_cash';
+    }
+
+    function getFridayTransferGroups() {
+      const ready = state.entries.filter(x => getEntryTypeKey(x) === 'reimbursement' && (x.approval_status || 'pending') === 'approved' && (x.payout_status || 'unpaid') === 'unpaid');
+      const map = new Map();
+      ready.forEach(item => {
+        const emp = findEmpByUserId(item.user_id);
+        const key = emp ? emp.full_name : (item.user_id || 'Karyawan');
+        if (!map.has(key)) {
+          map.set(key, {
+            name: key,
+            bankName: emp ? (emp.bank_name || '-') : '-',
+            bankAccount: emp ? (emp.bank_account || '-') : '-',
+            claims: 0,
+            total: 0
+          });
+        }
+        const g = map.get(key);
+        g.claims += 1;
+        g.total += Number(item.amount || 0);
+      });
+      return Array.from(map.values());
+    }
+
+    function syncEmployeeFilterOptions() {
+      const sel = document.getElementById('finEmpFilter');
+      const cur = sel.value;
+      sel.innerHTML = '<option value="ALL">Semua Karyawan</option>' +
+        state.employees.map(e => `<option value="${e.user_id || e.id}">${e.full_name}</option>`).join('');
+      if (Array.from(sel.options).some(o => o.value === cur)) sel.value = cur;
+
+      const psSel = document.getElementById('psEmpSelect');
+      if (psSel) {
+        psSel.innerHTML = state.employees.filter(e => e.is_active !== false).map(e => `<option value="${e.id}">${e.full_name} (${e.nik})</option>`).join('');
+      }
+      const astSel = document.getElementById('astHolder');
+      if (astSel) {
+        astSel.innerHTML = '<option value="">Gudang / Belum Ditugaskan</option>' +
+          state.employees.filter(e => e.is_active !== false).map(e => `<option value="${e.id}">${e.full_name} (${e.division})</option>`).join('');
+      }
+      const months = Array.from(new Set([new Date().toISOString().slice(0, 7), ...state.entries.map(x => (x.transaction_date || '').slice(0, 7)).filter(Boolean)])).sort().reverse();
+      ['ovMonthFilter', 'finMonthFilter'].forEach(id => {
+        const ms = document.getElementById(id);
+        if (!ms) return;
+        const curM = ms.value || 'ALL';
+        ms.innerHTML = '<option value="ALL">Semua Bulan</option>' + months.map(m => `<option value="${m}">${m}</option>`).join('');
+        ms.value = (curM === 'ALL' || months.includes(curM)) ? curM : 'ALL';
+      });
+    }
+
+    function renderOverview() {
+      const activeEmps = state.employees.filter(e => e.is_active !== false);
+      document.getElementById('kpiEmpCount').textContent = activeEmps.length;
+      const totalSalary = activeEmps.reduce((s, e) => s + Number(e.salary || 0), 0);
+      document.getElementById('kpiTotalSalary').textContent = rp(totalSalary);
+
+      const ovMon = document.getElementById('ovMonthFilter').value || 'ALL';
+      const expenseEntries = state.entries.filter(x => x.entry_type !== 'debit' && (ovMon === 'ALL' || (x.transaction_date || '').startsWith(ovMon)));
+      const otItems = expenseEntries.filter(x => getEntryTypeKey(x) === 'overtime');
+      const otTotal = otItems.reduce((s, x) => s + Number(x.amount || 0), 0);
+      const otApproved = otItems.filter(x => x.approval_status === 'approved').reduce((s, x) => s + Number(x.amount || 0), 0);
+      const otPending = otItems.filter(x => (x.approval_status || 'pending') === 'pending').length;
+
+      document.getElementById('kpiTotalOvertime').textContent = rp(otTotal);
+      document.getElementById('kpiOvertimeSub').textContent = `${otItems.length} data · ${otPending} menunggu ACC`;
+
+      const pendingAll = expenseEntries.filter(x => (x.approval_status || 'pending') === 'pending').length;
+      document.getElementById('kpiPendingCount').textContent = pendingAll;
+
+      const fridayItems = expenseEntries.filter(x => getEntryTypeKey(x) === 'reimbursement' && x.approval_status === 'approved' && (x.payout_status || 'unpaid') === 'unpaid');
+      const fridayTotal = fridayItems.reduce((s, x) => s + Number(x.amount || 0), 0);
+      const friLabel = getUpcomingFridayLabel();
+      document.getElementById('kpiFridayLabel').textContent = `Bayar Jumat`;
+      document.getElementById('nextFridayBadge').textContent = friLabel;
+      document.getElementById('fridayBannerBadge').textContent = `Jumat: ${friLabel}`;
+      document.getElementById('fridayModalSub').textContent = `Jadwal Transfer: Jumat, ${friLabel}`;
+      document.getElementById('kpiFridayPayout').textContent = rp(fridayTotal);
+      document.getElementById('fridayPayoutSummary').textContent =
+        `${fridayItems.length} klaim siap transfer Jumat (Total ${rp(fridayTotal)}) · ${expenseEntries.filter(x => getEntryTypeKey(x) === 'reimbursement' && (x.approval_status || 'pending') === 'pending').length} menunggu ACC HRD.`;
+
+      const pkwtList = activeEmps.filter(e => (e.employment_status || '').includes('Kontrak'));
+      document.getElementById('contractAlertsBox').innerHTML = pkwtList.length ? pkwtList.slice(0, 3).map(e => `
+        <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs">
+          <div class="flex justify-between font-bold text-amber-900"><span>${e.full_name}</span><span>${e.contract_end || '-'}</span></div>
+          <p class="text-amber-700 mt-0.5">${e.division} · ${e.role_title}</p>
+        </div>
+      `).join('') : '<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500">Tidak ada kontrak PKWT aktif.</div>';
+
+      document.getElementById('overviewOvertimeMeta').textContent =
+        `Total ${otItems.length} catatan lembur · Disetujui: ${rp(otApproved)} · Menunggu ACC: ${otPending}`;
+      document.getElementById('overviewOvertimeBody').innerHTML = otItems.length ? otItems.slice(0, 8).map(o => {
+        const emp = findEmpByUserId(o.user_id);
+        const st = o.approval_status || 'pending';
+        const stBadge = st === 'approved'
+          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">Disetujui</span>'
+          : st === 'rejected'
+          ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">Ditolak</span><div class="text-[10px] text-rose-600 mt-0.5">${o.reject_reason || ''}</div>`
+          : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700">Menunggu Review</span>';
+        const jamLabel = `${o.overtime_start || '-'}-${o.overtime_end || '-'} (${o.overtime_hours || 0} Jam · ${rp(o.overtime_rate || 0)}/jam)`;
+        return `
+          <tr class="hover:bg-slate-50 align-top">
+            <td class="py-2.5 px-3 text-slate-500 whitespace-nowrap">${o.transaction_date || '-'}</td>
+            <td class="py-2.5 px-3 font-bold text-slate-900 whitespace-nowrap">${emp ? emp.full_name : 'Karyawan APK'}</td>
+            <td class="py-2.5 px-3 text-slate-600">${emp ? emp.division : '-'}</td>
+            <td class="py-2.5 px-3 text-slate-700">${jamLabel}</td>
+            <td class="py-2.5 px-3 text-slate-600">${o.description || '-'}</td>
+            <td class="py-2.5 px-3 font-bold text-indigo-700 whitespace-nowrap">${rp(o.amount)}</td>
+            <td class="py-2.5 px-3">${stBadge}</td>
+          </tr>
+        `;
+      }).join('') : '<tr><td colspan="7" class="py-6 text-center text-slate-400">Belum ada data lemburan dari APK karyawan.</td></tr>';
+
+      const finBadge = document.getElementById('navBadgeFinance');
+      if (finBadge) {
+        finBadge.textContent = pendingAll;
+        finBadge.classList.toggle('hidden', pendingAll === 0);
+      }
+      const pendingLeaves = state.leaves.filter(l => (l.approval_status || 'pending') === 'pending');
+      const lvBadge = document.getElementById('navBadgeLeaves');
+      if (lvBadge) {
+        lvBadge.textContent = pendingLeaves.length;
+        lvBadge.classList.toggle('hidden', pendingLeaves.length === 0);
+      }
+
+
+      renderDivisionChart(expenseEntries);
+    }
+
+    function renderDivisionChart(expenseEntries) {
+      const ctx = document.getElementById('hrdDivisionChart');
+      if (!ctx || typeof Chart === 'undefined') return;
+      const divLabels = ['NOC', 'Teknisi IKR / FTTH', 'Maintenance & Gangguan', 'Sales & Marketing', 'CS & Billing', 'Finance & Logistik'];
+      const shortLabels = ['NOC', 'IKR / FTTH', 'Maint. FO', 'Sales', 'CS & Billing', 'Finance'];
+      const kasByDiv = divLabels.map(d => expenseEntries.filter(x => {
+        const emp = findEmpByUserId(x.user_id);
+        return emp && emp.division === d && getEntryTypeKey(x) !== 'overtime';
+      }).reduce((s, x) => s + Number(x.amount || 0), 0));
+      const otByDiv = divLabels.map(d => expenseEntries.filter(x => {
+        const emp = findEmpByUserId(x.user_id);
+        return emp && emp.division === d && getEntryTypeKey(x) === 'overtime';
+      }).reduce((s, x) => s + Number(x.amount || 0), 0));
+
+      if (state.chart) state.chart.destroy();
+      state.chart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: shortLabels,
+          datasets: [
+            { label: 'Kas & Reimburse (Rp)', data: kasByDiv, backgroundColor: '#1a73e8', borderRadius: 6 },
+            { label: 'Estimasi Lembur (Rp)', data: otByDiv, backgroundColor: '#6366f1', borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom' } }
+        }
+      });
+    }
+
+    function renderEmployees() {
+      const q = document.getElementById('empSearch').value.trim().toLowerCase();
+      const div = document.getElementById('empDivFilter').value;
+      const rows = state.employees.filter(e =>
+        (div === 'ALL' || e.division === div) &&
+        (!q || (e.full_name || '').toLowerCase().includes(q) || (e.nik || '').toLowerCase().includes(q) || (e.division || '').toLowerCase().includes(q) || (e.role_title || '').toLowerCase().includes(q) || (e.email || '').toLowerCase().includes(q))
+      );
+      document.getElementById('empTableBody').innerHTML = rows.length ? rows.map(e => `
+        <tr class="hover:bg-slate-50 ${e.is_active === false ? 'opacity-60' : ''}">
+          <td class="py-2.5 px-3 font-semibold text-brand-600">${e.nik}</td>
+          <td class="py-2.5 px-3">
+            <div class="font-bold text-slate-900">${e.full_name}</div>
+            <div class="text-[11px] text-slate-500">${e.email}</div>
+          </td>
+          <td class="py-2.5 px-3 text-slate-700 whitespace-nowrap">${e.phone || '-'}</td>
+          <td class="py-2.5 px-3 text-slate-600">
+            <div class="font-semibold text-slate-800">${e.division}</div>
+            <div class="text-[11px] text-slate-500">${e.role_title}</div>
+          </td>
+          <td class="py-2.5 px-3 font-bold text-slate-900 whitespace-nowrap">${rp(e.salary)}</td>
+          <td class="py-2.5 px-3 text-slate-700 whitespace-nowrap">
+            <span class="font-semibold">${e.bank_name || '-'}</span> <span class="font-mono text-[11px]">${e.bank_account || '-'}</span>
+          </td>
+          <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${e.user_id ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-brand-700'}">${e.user_id ? 'Terhubung APK' : 'Siap Login'}</span></td>
+          <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${(e.employment_status || '').includes('Kontrak') ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}">${e.employment_status}</span></td>
+          <td class="py-2.5 px-3"><button data-emp-id="${e.id}" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-semibold text-slate-700">Detail</button></td>
+        </tr>
+      `).join('') : '<tr><td colspan="9" class="py-6 text-center text-slate-400">Belum ada data karyawan.</td></tr>';
+    }
+
+    function renderFinance() {
+      const mon = document.getElementById('finMonthFilter').value || 'ALL';
+      const emp = document.getElementById('finEmpFilter').value;
+      const typ = document.getElementById('finTypeFilter').value;
+      const st = document.getElementById('finStatusFilter').value;
+      const expenseEntries = state.entries.filter(x => x.entry_type !== 'debit');
+      const rows = expenseEntries.filter(f => {
+        if (mon !== 'ALL' && !(f.transaction_date || '').startsWith(mon)) return false;
+        const key = getEntryTypeKey(f);
+        const approval = f.approval_status || 'pending';
+        const payout = f.payout_status || 'unpaid';
+        if (emp !== 'ALL' && f.user_id !== emp) return false;
+        if (typ !== 'ALL' && key !== typ) return false;
+        if (st === 'friday_ready') return key === 'reimbursement' && approval === 'approved' && payout === 'unpaid';
+        if (st !== 'ALL' && approval !== st) return false;
+        return true;
+      });
+
+      document.getElementById('finTableBody').innerHTML = rows.length ? rows.map(f => {
+        const key = getEntryTypeKey(f);
+        const empObj = findEmpByUserId(f.user_id);
+        const empName = empObj ? empObj.full_name : 'Karyawan APK';
+        const approval = f.approval_status || 'pending';
+        const payout = f.payout_status || 'unpaid';
+
+        const badge = key === 'overtime'
+          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700">Lembur</span>'
+          : key === 'petty_cash'
+          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-100 text-violet-700">Kas Kecil</span>'
+          : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-700">Reimburse</span>';
+
+        const labelText = key === 'overtime'
+          ? `${f.overtime_start || '-'}-${f.overtime_end || '-'} (${f.overtime_hours || 0} Jam · ${rp(f.overtime_rate || 0)}/jam)`
+          : (f.category || '-');
+
+        let statusHtml = '';
+        if (approval === 'approved') {
+          statusHtml = '<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">Disetujui</span>';
+          if (key === 'reimbursement') {
+            statusHtml += payout === 'paid'
+              ? `<div class="text-[10px] text-emerald-700 font-semibold mt-1">Dibayar: ${f.paid_date || '-'}</div>`
+              : `<div class="text-[10px] text-amber-700 font-semibold mt-1">Jadwal Bayar: Jumat, ${getUpcomingFridayLabel()}</div>`;
+          }
+        } else if (approval === 'rejected') {
+          statusHtml = `<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">Ditolak</span>
+            <div class="text-[10px] text-rose-600 mt-1 max-w-[200px] leading-snug">Alasan: ${f.reject_reason || '-'}</div>`;
+        } else {
+          statusHtml = '<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700">Menunggu Review</span>';
+        }
+
+        let actionHtml = '';
+        if (approval === 'pending') {
+          actionHtml = `
+            <div class="flex flex-wrap gap-1.5">
+              <button data-approve-id="${f.id}" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">Disetujui</button>
+              <button data-reject-id="${f.id}" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold">Ditolak</button>
+            </div>`;
+        } else if (approval === 'approved' && key === 'reimbursement' && payout === 'unpaid') {
+          actionHtml = `
+            <div class="flex flex-wrap gap-1.5">
+              <button data-pay-friday="${f.id}" class="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold">Bayar Jumat</button>
+              <button data-reset-id="${f.id}" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-semibold">Reset</button>
+            </div>`;
+        } else {
+          actionHtml = `<button data-reset-id="${f.id}" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-[11px] font-semibold">Ubah Status</button>`;
+        }
+
+        const receiptHtml = f.receipt_url
+          ? `<a href="${f.receipt_url}" target="_blank" rel="noopener" class="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-brand-600 hover:underline">Lihat Bukti Google Drive</a>`
+          : '<div class="text-[10px] text-slate-400 mt-0.5">Tanpa lampiran struk</div>';
+
+        return `
+          <tr class="hover:bg-slate-50 align-top">
+            <td class="py-2.5 px-3 text-slate-500 whitespace-nowrap">${f.transaction_date || '-'}</td>
+            <td class="py-2.5 px-3 font-bold text-slate-900 whitespace-nowrap">${empName}</td>
+            <td class="py-2.5 px-3">${badge}</td>
+            <td class="py-2.5 px-3 text-slate-700">${labelText}</td>
+            <td class="py-2.5 px-3 text-slate-600"><div>${f.description || '-'}</div>${receiptHtml}</td>
+            <td class="py-2.5 px-3 font-bold text-slate-900 whitespace-nowrap">${rp(f.amount)}</td>
+            <td class="py-2.5 px-3">${statusHtml}</td>
+            <td class="py-2.5 px-3">${actionHtml}</td>
+          </tr>
+        `;
+      }).join('') : '<tr><td colspan="8" class="py-6 text-center text-slate-400">Tidak ada data yang sesuai filter.</td></tr>';
+    }
+
+    function applySettingsToUi() {
+      const s = state.settings;
+      if (!s) return;
+      document.getElementById('headerBrandTitle').textContent = `NexaFlow HRD · ${s.company_name}`;
+      document.getElementById('headerAdminName').textContent = s.admin_name;
+      document.getElementById('setCompanyName').value = s.company_name || 'PT Adi Sanggoro (ASNET)';
+      document.getElementById('setAdminName').value = s.admin_name || 'Admin HRD';
+      document.getElementById('setEmailDomain').value = s.email_domain || '@asnet.co.id';
+      document.getElementById('setPayoutDay').value = s.payout_day || 'Jumat';
+      document.getElementById('setOvertimeRate').value = s.overtime_rate_default || 25000;
+      document.getElementById('setMaxPlafon').value = s.max_plafon || 500000;
+      document.getElementById('setRequireReceipt').checked = s.require_receipt !== false;
+      document.getElementById('setDefaultPass').value = s.default_password || 'Asnet123!';
+      document.getElementById('newEmpPassword').value = s.default_password || 'Asnet123!';
+      document.getElementById('setPkwtDays').value = s.pkwt_reminder_days || 30;
+    }
+
+    async function loadAllHrdData() {
+      if (!state.supabase) return;
+      const [empRes, kasRes, setRes, psRes, lvRes, astRes] = await Promise.all([
+        state.supabase.from('employees').select('*').order('created_at', { ascending: false }),
+        state.supabase.from('kas_entries').select('*').order('transaction_date', { ascending: false }).order('created_at', { ascending: false }),
+        state.supabase.from('hrd_settings').select('*').eq('id', 1).maybeSingle(),
+        state.supabase.from('payslips').select('*').order('period_month', { ascending: false }).order('created_at', { ascending: false }),
+        state.supabase.from('leave_requests').select('*').order('created_at', { ascending: false }),
+        state.supabase.from('technician_assets').select('*').order('created_at', { ascending: false })
+      ]);
+      if (empRes.error) showToast('Gagal muat karyawan: ' + empRes.error.message);
+      if (kasRes.error) showToast('Gagal muat kas/lembur: ' + kasRes.error.message);
+
+      state.employees = empRes.data || [];
+      state.entries = kasRes.data || [];
+      state.settings = setRes.data || null;
+      state.payslips = psRes.data || [];
+      state.leaves = lvRes.data || [];
+      state.assets = astRes.data || [];
+
+      try { applySettingsToUi(); } catch (e) { console.error(e); }
+      try { syncEmployeeFilterOptions(); } catch (e) { console.error(e); }
+      try { renderEmployees(); } catch (e) { console.error(e); }
+      try { renderFinance(); } catch (e) { console.error(e); }
+      try { renderLeaves(); } catch (e) { console.error(e); }
+      try { renderPayslips(); } catch (e) { console.error(e); }
+      try { renderAssets(); } catch (e) { console.error(e); }
+      try { renderOverview(); } catch (e) { console.error(e); }
+    }
+
+    async function verifyAndEnterSession(session) {
+      if (!session || !session.user) return;
+      state.session = session;
+      const email = session.user.email || '';
+      const { data: emp, error } = await state.supabase
+        .from('employees')
+        .select('*')
+        .or(`user_id.eq.${session.user.id},email.ilike.${email}`)
+        .maybeSingle();
+
+      if (error || !emp || emp.app_role !== 'hrd' || emp.is_active === false) {
+        await state.supabase.auth.signOut();
+        state.session = null;
+        showLoginAlert(`Akses ditolak untuk ${email}. Pastikan email terdaftar dengan app_role = 'hrd' di tabel employees.`);
+        return;
+      }
+
+      state.hrdProfile = emp;
+      document.getElementById('headerAdminEmail').textContent = email;
+      document.getElementById('headerAdminName').textContent = emp.full_name || 'Admin HRD';
+      showLoginAlert('');
+      document.getElementById('hrdLoginView').classList.add('hidden');
+      document.getElementById('hrdAppShell').classList.remove('hidden');
+      await loadAllHrdData();
+      subscribeHrdRealtime();
+    }
+
+    function subscribeHrdRealtime() {
+      if (!state.supabase || state.realtimeChannel) return;
+      const scheduleReload = () => {
+        clearTimeout(state.realtimeTimer);
+        state.realtimeTimer = setTimeout(() => loadAllHrdData(), 350);
+      };
+      state.realtimeChannel = state.supabase
+        .channel('hrd-live-sync')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'kas_entries' }, payload => {
+          scheduleReload();
+          if (payload.eventType === 'INSERT') showToast('Pengajuan baru masuk dari APK karyawan');
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'employees' }, scheduleReload)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'hrd_settings' }, scheduleReload)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'payslips' }, scheduleReload)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'leave_requests' }, payload => {
+          scheduleReload();
+          if (payload.eventType === 'INSERT') showToast('Pengajuan cuti/izin baru masuk');
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'technician_assets' }, scheduleReload)
+        .subscribe();
+    }
+
+    async function initSupabase() {
+      if (typeof window.supabase === 'undefined') {
+        showLoginAlert('Gagal memuat library Supabase.');
+        return;
+      }
+      state.supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      const { data } = await state.supabase.auth.getSession();
+      if (data && data.session) {
+        await verifyAndEnterSession(data.session);
+      }
+    }
+
+    document.getElementById('hrdNav').addEventListener('click', e => {
+      const btn = e.target.closest('.nav-btn');
+      if (!btn) return;
+      const s = btn.dataset.screen;
+      document.querySelectorAll('.hrd-screen').forEach(p => p.classList.toggle('hidden', p.id !== `screen-${s}`));
+      document.querySelectorAll('.nav-btn').forEach(b => {
+        const active = b.dataset.screen === s;
+        b.className = `nav-btn flex items-center gap-2 px-3 py-2 rounded-xl text-xs whitespace-nowrap ${active ? 'font-bold bg-brand-50 text-brand-600' : 'font-medium text-slate-600 hover:bg-slate-50'}`;
+      });
+      if (s === 'leaves') renderLeaves();
+      else if (s === 'payslips') renderPayslips();
+      else if (s === 'assets') renderAssets();
+      else if (s === 'finance') renderFinance();
+      else if (s === 'employees') renderEmployees();
+      else if (s === 'overview') renderOverview();
+    });
+
+    document.getElementById('googleHrdLoginBtn').addEventListener('click', async () => {
+      if (!state.supabase) return;
+      showLoginAlert('');
+      const { error } = await state.supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: window.location.origin + window.location.pathname }
+      });
+      if (error) showLoginAlert(error.message);
+    });
+
+    document.getElementById('hrdLoginForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      if (!state.supabase) return;
+      showLoginAlert('');
+      const email = document.getElementById('loginHrdEmail').value.trim();
+      const password = document.getElementById('loginHrdPass').value;
+      const { data, error } = await state.supabase.auth.signInWithPassword({ email, password });
+      if (error) {
+        showLoginAlert('Login gagal: ' + error.message);
+        return;
+      }
+      await verifyAndEnterSession(data.session);
+    });
+
+    document.getElementById('logoutHrdBtn').addEventListener('click', async () => {
+      if (state.supabase && state.realtimeChannel) {
+        state.supabase.removeChannel(state.realtimeChannel);
+        state.realtimeChannel = null;
+      }
+      if (state.supabase) await state.supabase.auth.signOut();
+      state.session = null;
+      document.getElementById('hrdAppShell').classList.add('hidden');
+      document.getElementById('hrdLoginView').classList.remove('hidden');
+      showToast('Anda keluar dari Portal HRD');
+    });
+
+    document.getElementById('refreshDataBtn').addEventListener('click', async () => {
+      await loadAllHrdData();
+      showToast('Data terbaru dari Supabase dimuat');
+    });
+
+    document.addEventListener('click', async e => {
+      const empBtn = e.target.closest('[data-emp-id]');
+      if (empBtn) {
+        const emp = state.employees.find(x => x.id === empBtn.dataset.empId);
+        if (!emp) return;
+        document.getElementById('mEmpNik').textContent = emp.nik;
+        document.getElementById('mEmpName').textContent = emp.full_name;
+        document.getElementById('mEmpBody').innerHTML = `
+          <div class="grid grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
+            <div><span class="text-slate-400 block">Email Login APK</span><b>${emp.email}</b></div>
+            <div><span class="text-slate-400 block">No. Telepon</span><b>${emp.phone || '-'}</b></div>
+            <div><span class="text-slate-400 block">Divisi ISP</span><b>${emp.division}</b></div>
+            <div><span class="text-slate-400 block">Bagian / Jabatan</span><b>${emp.role_title}</b></div>
+            <div><span class="text-slate-400 block">Gaji Pokok</span><b>${rp(emp.salary)}</b></div>
+            <div><span class="text-slate-400 block">Rekening Transfer</span><b>${emp.bank_name || '-'} · ${emp.bank_account || '-'}</b></div>
+            <div><span class="text-slate-400 block">Status Kerja</span><b>${emp.employment_status} (${emp.contract_end || '-'})</b></div>
+            <div><span class="text-slate-400 block">Status Akun</span><b>${emp.is_active !== false ? 'Aktif' : 'Nonaktif'}</b></div>
+          </div>
+          <div>
+            <p class="font-bold text-slate-700 mb-1.5">Arsip Dokumen Privat (Signed URL)</p>
+            <div class="flex flex-wrap gap-2">
+              ${Array.isArray(emp.docs) && emp.docs.length ? emp.docs.map(d => `
+                <button type="button" data-signed-doc="${d.path || ''}" class="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-brand-700 font-semibold transition">
+                  ${d.type || d.name || 'Dokumen'} · Unduh Aman
+                </button>
+              `).join('') : '<span class="text-slate-400">Karyawan belum mengunggah dokumen KTP/NPWP dari APK.</span>'}
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" data-edit-emp="${emp.id}" class="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-bold">
+              Edit Data
+            </button>
+            <button type="button" data-toggle-active="${emp.id}" class="px-3.5 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 hover:bg-slate-50">
+              ${emp.is_active !== false ? 'Nonaktifkan Akun' : 'Aktifkan Akun'}
+            </button>
+          </div>
+        `;
+        openModal('empModal');
+        return;
+      }
+
+      const editBtn = e.target.closest('[data-edit-emp]');
+      if (editBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        const emp = state.employees.find(x => x.id === editBtn.dataset.editEmp);
+        if (!emp) return;
+        closeModal('empModal');
+        document.getElementById('edModalNik').textContent = `EDIT · ${emp.nik}`;
+        document.getElementById('edEmpIdHidden').value = emp.id;
+        document.getElementById('edEmpName').value = emp.full_name || '';
+        document.getElementById('edEmpEmail').value = emp.email || '';
+        document.getElementById('edEmpPhone').value = emp.phone || '';
+        const divSel = document.getElementById('edEmpDivision');
+        divSel.innerHTML = Object.keys(ISP_DIVISIONS).map(d => `<option value="${d}">${d}</option>`).join('');
+        divSel.value = Object.keys(ISP_DIVISIONS).includes(emp.division) ? emp.division : 'NOC';
+        const roles = ISP_DIVISIONS[divSel.value] || [emp.role_title || 'Staf'];
+        const roleSel = document.getElementById('edEmpRole');
+        const allRoles = roles.includes(emp.role_title) ? roles : [emp.role_title || 'Staf', ...roles];
+        roleSel.innerHTML = allRoles.map(r => `<option value="${r}">${r}</option>`).join('');
+        roleSel.value = emp.role_title || allRoles[0];
+        document.getElementById('edEmpSalary').value = Number(emp.salary || 0);
+        document.getElementById('edEmpAppRole').value = emp.app_role === 'hrd' ? 'hrd' : 'employee';
+        document.getElementById('edEmpBank').value = emp.bank_name || 'BCA';
+        document.getElementById('edEmpBankAcc').value = emp.bank_account || '';
+        document.getElementById('edEmpStatus').value = (emp.employment_status || '').includes('Kontrak') ? 'Kontrak (PKWT)' : 'Tetap (PKWTT)';
+        document.getElementById('edEmpContractEnd').value = emp.contract_end || '-';
+        openModal('editEmpModal');
+        return;
+      }
+
+      const togBtn = e.target.closest('[data-toggle-active]');
+      if (togBtn) {
+        const emp = state.employees.find(x => x.id === togBtn.dataset.toggleActive);
+        if (!emp) return;
+        const nextActive = emp.is_active === false;
+        const { error } = await state.supabase.from('employees').update({ is_active: nextActive }).eq('id', emp.id);
+        if (error) { showToast('Gagal update: ' + error.message); return; }
+        closeModal('empModal');
+        await loadAllHrdData();
+        showToast(`${emp.full_name} ${nextActive ? 'diaktifkan' : 'dinonaktifkan'}`);
+        return;
+      }
+
+      const appBtn = e.target.closest('[data-approve-id]');
+      if (appBtn) {
+        const item = state.entries.find(x => x.id === appBtn.dataset.approveId);
+        if (!item) return;
+        const isReimburse = getEntryTypeKey(item) === 'reimbursement';
+        const { error } = await state.supabase.from('kas_entries').update({
+          approval_status: 'approved',
+          reject_reason: '',
+          payout_status: isReimburse ? 'unpaid' : 'na',
+          reviewed_by: state.session?.user?.id || null,
+          reviewed_at: new Date().toISOString()
+        }).eq('id', item.id);
+        if (error) { showToast('Gagal menyetujui: ' + error.message); return; }
+        await loadAllHrdData();
+        showToast('Pengajuan disetujui');
+        return;
+      }
+
+      const rejBtn = e.target.closest('[data-reject-id]');
+      if (rejBtn) {
+        const item = state.entries.find(x => x.id === rejBtn.dataset.rejectId);
+        if (!item) return;
+        state.rejectingItemId = item.id;
+        state.rejectTargetType = 'kas';
+        const emp = findEmpByUserId(item.user_id);
+        document.getElementById('rejectTargetTitle').textContent = 'Tolak Pengajuan';
+        document.getElementById('rejectTargetMeta').textContent = `${emp ? emp.full_name : 'Karyawan'} · ${rp(item.amount)} (${item.description || '-'})`;
+        document.getElementById('rejectReasonInput').value = '';
+        document.getElementById('rejectErrorMsg').classList.add('hidden');
+        openModal('rejectModal');
+        return;
+      }
+
+      const resetBtn = e.target.closest('[data-reset-id]');
+      if (resetBtn) {
+        const item = state.entries.find(x => x.id === resetBtn.dataset.resetId);
+        if (!item) return;
+        const isReimburse = getEntryTypeKey(item) === 'reimbursement';
+        const { error } = await state.supabase.from('kas_entries').update({
+          approval_status: 'pending',
+          reject_reason: '',
+          payout_status: isReimburse ? 'unpaid' : 'na',
+          paid_date: ''
+        }).eq('id', item.id);
+        if (error) { showToast('Gagal reset: ' + error.message); return; }
+        await loadAllHrdData();
+        showToast('Status dikembalikan ke Menunggu Review');
+        return;
+      }
+
+      const payBtn = e.target.closest('[data-pay-friday]');
+      if (payBtn) {
+        const paidLabel = `${getUpcomingFridayISO()} (Jumat)`;
+        const { error } = await state.supabase.from('kas_entries').update({
+          payout_status: 'paid',
+          paid_date: paidLabel
+        }).eq('id', payBtn.dataset.payFriday);
+        if (error) { showToast('Gagal update bayar: ' + error.message); return; }
+        await loadAllHrdData();
+        showToast('Reimbursement ditandai Dibayar Jumat');
+      }
+    });
+
+    document.getElementById('rejectQuickChips').addEventListener('click', e => {
+      const chip = e.target.closest('[data-reason]');
+      if (!chip) return;
+      document.getElementById('rejectReasonInput').value = chip.dataset.reason;
+      document.getElementById('rejectErrorMsg').classList.add('hidden');
+    });
+
+    document.getElementById('confirmRejectBtn').addEventListener('click', async () => {
+      const reason = document.getElementById('rejectReasonInput').value.trim();
+      if (!reason) {
+        document.getElementById('rejectErrorMsg').classList.remove('hidden');
+        return;
+      }
+      const tbl = state.rejectTargetType === 'leave' ? 'leave_requests' : 'kas_entries';
+      const patchObj = state.rejectTargetType === 'leave'
+        ? { approval_status: 'rejected', reject_reason: reason }
+        : {
+            approval_status: 'rejected',
+            reject_reason: reason,
+            payout_status: 'na',
+            paid_date: '',
+            reviewed_by: state.session?.user?.id || null,
+            reviewed_at: new Date().toISOString()
+          };
+      const { error } = await state.supabase.from(tbl).update(patchObj).eq('id', state.rejectingItemId);
+      if (error) { showToast('Gagal menolak: ' + error.message); return; }
+      closeModal('rejectModal');
+      await loadAllHrdData();
+      showToast('Pengajuan ditolak dengan alasan');
+    });
+
+    document.getElementById('goOvertimeTabBtn').addEventListener('click', () => {
+      document.querySelector('[data-screen="finance"]').click();
+      document.getElementById('finTypeFilter').value = 'overtime';
+      document.getElementById('finStatusFilter').value = 'ALL';
+      renderFinance();
+    });
+
+    document.getElementById('openFridayBatchBtn').addEventListener('click', () => {
+      const groups = getFridayTransferGroups();
+      const body = document.getElementById('fridayBatchBody');
+      if (!groups.length) {
+        body.innerHTML = '<div class="p-6 text-center text-slate-400">Belum ada reimbursement yang siap ditransfer Jumat ini.</div>';
+      } else {
+        const grand = groups.reduce((s, g) => s + g.total, 0);
+        body.innerHTML = groups.map(g => `
+          <div class="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+            <div>
+              <div class="font-bold text-slate-900">${g.name} <span class="text-[11px] font-normal text-slate-500">(${g.claims} klaim)</span></div>
+              <div class="text-[11px] text-slate-600 mt-0.5">${g.bankName} · <span class="font-mono">${g.bankAccount}</span></div>
+            </div>
+            <div class="font-extrabold text-emerald-700 text-sm">${rp(g.total)}</div>
+          </div>
+        `).join('') + `
+          <div class="flex items-center justify-between pt-2 border-t border-slate-200 font-extrabold text-slate-900 text-sm">
+            <span>Total Transfer Jumat (${getUpcomingFridayLabel()})</span>
+            <span class="text-emerald-700">${rp(grand)}</span>
+          </div>
+        `;
+      }
+      openModal('fridayBatchModal');
+    });
+
+    document.getElementById('newEmpDivision').addEventListener('change', populateRoleOptions);
+    document.getElementById('openAddEmpBtn').addEventListener('click', () => {
+      populateRoleOptions();
+      openModal('addEmpModal');
+    });
+    document.getElementById('closeEmpModal').addEventListener('click', () => closeModal('empModal'));
+    document.getElementById('closeEditEmpModal').addEventListener('click', () => closeModal('editEmpModal'));
+    document.getElementById('cancelEditEmpBtn').addEventListener('click', () => closeModal('editEmpModal'));
+    document.getElementById('edEmpDivision').addEventListener('change', ev => {
+      const rs = ISP_DIVISIONS[ev.target.value] || ['Staf'];
+      document.getElementById('edEmpRole').innerHTML = rs.map(r => `<option value="${r}">${r}</option>`).join('');
+    });
+    document.getElementById('saveEditEmpBtn').addEventListener('click', async () => {
+      const empId = document.getElementById('edEmpIdHidden').value;
+      const full_name = document.getElementById('edEmpName').value.trim();
+      const email = document.getElementById('edEmpEmail').value.trim().toLowerCase();
+      if (!empId || !full_name || !email) { showToast('Nama lengkap & email wajib diisi'); return; }
+      const payload = {
+        full_name,
+        email,
+        phone: document.getElementById('edEmpPhone').value.trim(),
+        division: document.getElementById('edEmpDivision').value,
+        role_title: document.getElementById('edEmpRole').value,
+        salary: Number(document.getElementById('edEmpSalary').value || 0),
+        app_role: document.getElementById('edEmpAppRole').value,
+        bank_name: document.getElementById('edEmpBank').value,
+        bank_account: document.getElementById('edEmpBankAcc').value.trim(),
+        employment_status: document.getElementById('edEmpStatus').value,
+        contract_end: document.getElementById('edEmpContractEnd').value.trim() || '-'
+      };
+      const { error } = await state.supabase.from('employees').update(payload).eq('id', empId);
+      if (error) { showToast('Gagal simpan perubahan: ' + error.message); return; }
+      closeModal('editEmpModal');
+      await loadAllHrdData();
+      showToast(`Data ${payload.full_name} berhasil diperbarui`);
+    });
+    document.getElementById('closeAddEmpModal').addEventListener('click', () => closeModal('addEmpModal'));
+    document.getElementById('cancelAddEmpBtn').addEventListener('click', () => closeModal('addEmpModal'));
+    document.getElementById('closeRejectModal').addEventListener('click', () => closeModal('rejectModal'));
+    document.getElementById('cancelRejectBtn').addEventListener('click', () => closeModal('rejectModal'));
+    document.getElementById('closeFridayModal').addEventListener('click', () => closeModal('fridayBatchModal'));
+
+    document.getElementById('addEmpForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const full_name = document.getElementById('newEmpName').value.trim();
+      const email = document.getElementById('newEmpEmail').value.trim().toLowerCase();
+      const phone = document.getElementById('newEmpPhone').value.trim();
+      const salary = Number(document.getElementById('newEmpSalary').value || 0);
+      const bank_name = document.getElementById('newEmpBank').value;
+      const bank_account = document.getElementById('newEmpBankAcc').value.trim();
+      const division = document.getElementById('newEmpDivision').value;
+      const role_title = document.getElementById('newEmpRole').value || 'Staf';
+      const employment_status = document.getElementById('newEmpStatus').value;
+      const contract_end = employment_status.includes('PKWT') ? (document.getElementById('newEmpContractEnd').value.trim() || '-') : '-';
+      const nik = 'EMP-' + String(state.employees.length + 1).padStart(3, '0');
+
+      const { error } = await state.supabase.from('employees').insert([{
+        nik, full_name, email, phone, division, role_title, salary, bank_name, bank_account, employment_status, contract_end, app_role: 'employee', is_active: true
+      }]);
+      if (error) {
+        showToast('Gagal simpan karyawan: ' + error.message);
+        return;
+      }
+      e.target.reset();
+      applySettingsToUi();
+      populateRoleOptions();
+      closeModal('addEmpModal');
+      await loadAllHrdData();
+      showToast(`${full_name} (${nik}) tersimpan di Supabase`);
+    });
+
+    document.getElementById('filterFridayReadyBtn').addEventListener('click', () => {
+      document.getElementById('finTypeFilter').value = 'reimbursement';
+      document.getElementById('finStatusFilter').value = 'friday_ready';
+      renderFinance();
+    });
+
+    document.getElementById('payAllFridayBtn').addEventListener('click', async () => {
+      const readyIds = state.entries
+        .filter(x => getEntryTypeKey(x) === 'reimbursement' && x.approval_status === 'approved' && (x.payout_status || 'unpaid') === 'unpaid')
+        .map(x => x.id);
+      if (!readyIds.length) {
+        showToast('Tidak ada reimbursement siap bayar Jumat saat ini');
+        return;
+      }
+      const paidLabel = `${getUpcomingFridayISO()} (Jumat)`;
+      const { error } = await state.supabase.from('kas_entries').update({
+        payout_status: 'paid',
+        paid_date: paidLabel
+      }).in('id', readyIds);
+      if (error) { showToast('Gagal update massal: ' + error.message); return; }
+      await loadAllHrdData();
+      showToast(`${readyIds.length} reimbursement ditandai Dibayar Jumat`);
+    });
+
+    document.getElementById('hrdSettingsForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const payload = {
+        id: 1,
+        company_name: document.getElementById('setCompanyName').value.trim() || 'PT Adi Sanggoro (ASNET)',
+        admin_name: document.getElementById('setAdminName').value.trim() || 'Admin HRD',
+        email_domain: document.getElementById('setEmailDomain').value.trim() || '@asnet.co.id',
+        payout_day: document.getElementById('setPayoutDay').value,
+        overtime_rate_default: Number(document.getElementById('setOvertimeRate').value || 25000),
+        max_plafon: Number(document.getElementById('setMaxPlafon').value || 500000),
+        require_receipt: document.getElementById('setRequireReceipt').checked,
+        default_password: document.getElementById('setDefaultPass').value.trim() || 'Asnet123!',
+        pkwt_reminder_days: Number(document.getElementById('setPkwtDays').value || 30),
+        updated_at: new Date().toISOString()
+      };
+      const { error } = await state.supabase.from('hrd_settings').upsert(payload);
+      if (error) { showToast('Gagal simpan pengaturan: ' + error.message); return; }
+      state.settings = payload;
+      applySettingsToUi();
+      showToast('Pengaturan HRD tersimpan di Supabase');
+    });
+
+    ['empSearch', 'empDivFilter'].forEach(id => {
+      document.getElementById(id).addEventListener('input', renderEmployees);
+      document.getElementById(id).addEventListener('change', renderEmployees);
+    });
+    document.getElementById('ovMonthFilter').addEventListener('change', renderOverview);
+    ['finMonthFilter', 'finEmpFilter', 'finTypeFilter', 'finStatusFilter'].forEach(id => {
+      document.getElementById(id).addEventListener('change', renderFinance);
+    });
+
+    document.getElementById('exportHrdXlsxBtn').addEventListener('click', () => {
+      if (typeof XLSX === 'undefined') return;
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.employees), 'Data_Karyawan_ASNET');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.entries), 'Kas_Lembur_Reimburse');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(getFridayTransferGroups()), 'Rekap_Transfer_Jumat');
+      XLSX.writeFile(wb, `Rekap_HRD_ASNET_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      showToast('Rekap HRD ASNET (.xlsx) diunduh');
+    });
+
+    function getApprovedOvertimeForEmpMonth(emp, ym) {
+      if (!emp || !emp.user_id) return 0;
+      return state.entries
+        .filter(x => x.user_id === emp.user_id && getEntryTypeKey(x) === 'overtime' && x.approval_status === 'approved' && (x.transaction_date || '').startsWith(ym))
+        .reduce((s, x) => s + Number(x.amount || 0), 0);
+    }
+
+    function renderPayslips() {
+      const ym = document.getElementById('psFilterMonth').value;
+      const rows = state.payslips.filter(x => !ym || x.period_month === ym);
+      document.getElementById('payslipTableBody').innerHTML = rows.length ? rows.map(p => {
+        const emp = state.employees.find(e => e.id === p.employee_id || (p.user_id && e.user_id === p.user_id));
+        const name = emp ? emp.full_name : (p.employee_name || 'Karyawan');
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3 font-semibold text-slate-700">${p.period_month}</td>
+            <td class="py-2.5 px-3 font-bold text-slate-900">${name}</td>
+            <td class="py-2.5 px-3">${rp(p.base_salary)}</td>
+            <td class="py-2.5 px-3 text-indigo-700 font-semibold">${rp(p.overtime_total)}</td>
+            <td class="py-2.5 px-3 text-emerald-700">+${rp(p.allowances)}</td>
+            <td class="py-2.5 px-3 text-rose-600">-${rp(p.deductions)}</td>
+            <td class="py-2.5 px-3 font-extrabold text-slate-900">${rp(p.net_salary)}</td>
+            <td class="py-2.5 px-3">
+              <div class="flex gap-1.5">
+                <button data-print-slip="${p.id}" class="px-2.5 py-1 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 text-[11px] font-bold">PDF</button>
+                <button data-del-slip="${p.id}" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-rose-50 hover:text-rose-700 text-slate-600 text-[11px] font-semibold">Hapus</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('') : '<tr><td colspan="8" class="py-6 text-center text-slate-400">Belum ada slip gaji diterbitkan untuk periode ini.</td></tr>';
+    }
+
+    function printPayslipPdf(p) {
+      const emp = state.employees.find(e => e.id === p.employee_id || (p.user_id && e.user_id === p.user_id));
+      const company = (state.settings && state.settings.company_name) || 'PT Adi Sanggoro (ASNET)';
+      const w = window.open('', '_blank', 'width=720,height=840');
+      if (!w) { showToast('Izinkan popup browser untuk mencetak PDF Slip Gaji'); return; }
+      w.document.write(`<!DOCTYPE html><html><head><title>Slip Gaji ${p.period_month}</title>
+        <style>body{font-family:Arial,sans-serif;padding:32px;color:#0f172a}h2{margin:0}table{width:100%;border-collapse:collapse;margin-top:16px}td,th{padding:8px 10px;border-bottom:1px solid #e2e8f0;font-size:13px}.right{text-align:right}.total{font-size:16px;font-weight:bold;background:#f8fafc}</style>
+      </head><body>
+        <h2>${company}</h2>
+        <p style="margin:4px 0 18px;color:#475569;font-size:13px">SLIP GAJI KARYAWAN · Periode ${p.period_month}</p>
+        <table>
+          <tr><td>Nama Karyawan</td><td><b>${emp ? emp.full_name : (p.employee_name || '-')}</b></td><td>NIK</td><td><b>${emp ? emp.nik : '-'}</b></td></tr>
+          <tr><td>Divisi / Bagian</td><td>${emp ? emp.division + ' · ' + emp.role_title : '-'}</td><td>Rekening</td><td>${emp ? (emp.bank_name + ' ' + emp.bank_account) : '-'}</td></tr>
+        </table>
+        <table>
+          <tr><th>Komponen</th><th class="right">Nominal</th></tr>
+          <tr><td>Gaji Pokok</td><td class="right">${rp(p.base_salary)}</td></tr>
+          <tr><td>Lemburan Disetujui HRD</td><td class="right">${rp(p.overtime_total)}</td></tr>
+          <tr><td>Tunjangan / Bonus</td><td class="right">${rp(p.allowances)}</td></tr>
+          <tr><td>Potongan / Kasbon</td><td class="right">-${rp(p.deductions)}</td></tr>
+          <tr class="total"><td>Total Gaji Bersih Diterima</td><td class="right">${rp(p.net_salary)}</td></tr>
+        </table>
+        ${p.notes ? `<p style="margin-top:12px;font-size:12px;color:#475569">Catatan: ${p.notes}</p>` : ''}
+        <p style="margin-top:36px;font-size:12px;color:#64748b">Diterbitkan secara elektronik oleh HRD ${company}.</p>
+        <script>window.onload=function(){window.print();}<\/script>
+      </body></html>`);
+      w.document.close();
+    }
+
+    function renderLeaves() {
+      const stFilter = document.getElementById('leaveStatusFilter').value;
+      const rows = state.leaves.filter(l => stFilter === 'ALL' || (l.approval_status || 'pending') === stFilter);
+      document.getElementById('leaveTableBody').innerHTML = rows.length ? rows.map(l => {
+        const emp = findEmpByUserId(l.user_id);
+        const st = l.approval_status || 'pending';
+        const stBadge = st === 'approved'
+          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">Disetujui</span>'
+          : st === 'rejected'
+          ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">Ditolak</span><div class="text-[10px] text-rose-600 mt-0.5">${l.reject_reason || ''}</div>`
+          : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700">Menunggu Review</span>';
+        const act = st === 'pending'
+          ? `<div class="flex gap-1.5"><button data-leave-acc="${l.id}" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold">Disetujui</button><button data-leave-rej="${l.id}" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-bold">Ditolak</button></div>`
+          : `<button data-leave-reset="${l.id}" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-[11px] font-semibold">Ubah Status</button>`;
+        const attLink = l.attachment_url ? (/^https?:\/\//i.test(l.attachment_url) ? `<a href="${l.attachment_url}" target="_blank" rel="noopener" class="text-[11px] font-semibold text-brand-600 hover:underline block mt-0.5">Lihat Lampiran</a>` : `<button type="button" data-signed-doc="${l.attachment_url}" class="text-[11px] font-semibold text-brand-600 hover:underline block mt-0.5">Lihat Surat Dokter / Lampiran</button>`) : '';
+        return `
+          <tr class="hover:bg-slate-50 align-top">
+            <td class="py-2.5 px-3 font-bold text-slate-900">${emp ? emp.full_name : (l.employee_name || 'Karyawan')}</td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-brand-700">${l.leave_type}</span></td>
+            <td class="py-2.5 px-3 whitespace-nowrap">${l.start_date} s/d ${l.end_date}</td>
+            <td class="py-2.5 px-3 text-slate-600"><div>${l.reason || '-'}</div>${attLink}</td>
+            <td class="py-2.5 px-3">${stBadge}</td>
+            <td class="py-2.5 px-3">${act}</td>
+          </tr>
+        `;
+      }).join('') : '<tr><td colspan="6" class="py-6 text-center text-slate-400">Belum ada pengajuan cuti/izin.</td></tr>';
+    }
+
+    function renderAssets() {
+      const q = (document.getElementById('assetSearch').value || '').trim().toLowerCase();
+      const rows = state.assets.filter(a => !q || (a.asset_name || '').toLowerCase().includes(q) || (a.serial_number || '').toLowerCase().includes(q));
+      document.getElementById('assetTableBody').innerHTML = rows.length ? rows.map(a => {
+        const emp = state.employees.find(e => e.id === a.employee_id);
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3"><div class="font-bold text-slate-900">${a.asset_name}</div><div class="text-[11px] text-slate-500">${a.notes || ''}</div></td>
+            <td class="py-2.5 px-3 text-slate-700">${a.category}</td>
+            <td class="py-2.5 px-3 font-mono text-slate-700">${a.serial_number}</td>
+            <td class="py-2.5 px-3 font-semibold text-slate-800">${emp ? emp.full_name : 'Di Gudang'}</td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${a.condition_status === 'Baik' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${a.condition_status}</span></td>
+            <td class="py-2.5 px-3"><div class="flex gap-1.5"><button data-edit-asset="${a.id}" class="px-2.5 py-1 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 text-[11px] font-bold">Edit / Serah Terima</button><button data-del-asset="${a.id}" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-rose-50 hover:text-rose-700 text-slate-600 text-[11px] font-semibold">Hapus</button></div></td>
+          </tr>
+        `;
+      }).join('') : '<tr><td colspan="6" class="py-6 text-center text-slate-400">Belum ada data alat teknisi.</td></tr>';
+    }
+
+    document.getElementById('psFilterMonth').value = new Date().toISOString().slice(0, 7);
+    document.getElementById('psFormMonth').value = new Date().toISOString().slice(0, 7);
+    document.getElementById('psFilterMonth').addEventListener('change', renderPayslips);
+    document.getElementById('leaveStatusFilter').addEventListener('change', renderLeaves);
+    document.getElementById('assetSearch').addEventListener('input', renderAssets);
+    document.getElementById('openPayslipModalBtn').addEventListener('click', () => openModal('payslipModal'));
+    document.getElementById('closePayslipModal').addEventListener('click', () => closeModal('payslipModal'));
+    document.getElementById('cancelPayslipBtn').addEventListener('click', () => closeModal('payslipModal'));
+    document.getElementById('openAssetModalBtn').addEventListener('click', () => {
+      document.getElementById('astEditId').value = '';
+      document.getElementById('assetForm').reset();
+      openModal('assetModal');
+    });
+    document.getElementById('closeAssetModal').addEventListener('click', () => closeModal('assetModal'));
+    document.getElementById('cancelAssetBtn').addEventListener('click', () => closeModal('assetModal'));
+
+    document.getElementById('payslipForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const empId = document.getElementById('psEmpSelect').value;
+      const emp = state.employees.find(x => x.id === empId);
+      if (!emp) return;
+      const ym = document.getElementById('psFormMonth').value;
+      const base_salary = Number(emp.salary || 0);
+      const overtime_total = getApprovedOvertimeForEmpMonth(emp, ym);
+      const allowances = Number(document.getElementById('psAllowance').value || 0);
+      const deductions = Number(document.getElementById('psDeduction').value || 0);
+      const net_salary = Math.max(0, base_salary + overtime_total + allowances - deductions);
+      const notes = document.getElementById('psNotes').value.trim();
+      const { error } = await state.supabase.from('payslips').upsert({
+        employee_id: emp.id,
+        user_id: emp.user_id || null,
+        employee_name: emp.full_name,
+        period_month: ym,
+        base_salary, overtime_total, allowances, deductions, net_salary, notes
+      }, { onConflict: 'employee_id,period_month' });
+      if (error) { showToast('Gagal terbitkan slip: ' + error.message); return; }
+      closeModal('payslipModal');
+      await loadAllHrdData();
+      showToast(`Slip gaji ${emp.full_name} (${ym}) diterbitkan`);
+    });
+
+    document.getElementById('batchGeneratePayslipBtn').addEventListener('click', async () => {
+      const ym = document.getElementById('psFilterMonth').value || new Date().toISOString().slice(0, 7);
+      const active = state.employees.filter(e => e.is_active !== false && e.app_role !== 'hrd');
+      if (!active.length) { showToast('Belum ada karyawan aktif'); return; }
+      const payloads = active.map(emp => {
+        const base_salary = Number(emp.salary || 0);
+        const overtime_total = getApprovedOvertimeForEmpMonth(emp, ym);
+        return {
+          employee_id: emp.id,
+          user_id: emp.user_id || null,
+          employee_name: emp.full_name,
+          period_month: ym,
+          base_salary,
+          overtime_total,
+          allowances: 0,
+          deductions: 0,
+          net_salary: base_salary + overtime_total,
+          notes: 'Generate massal HRD'
+        };
+      });
+      const { error } = await state.supabase.from('payslips').upsert(payloads, { onConflict: 'employee_id,period_month' });
+      if (error) { showToast('Gagal terbitkan massal: ' + error.message); return; }
+      await loadAllHrdData();
+      showToast(`${payloads.length} slip gaji periode ${ym} diterbitkan`);
+    });
+
+    document.getElementById('assetForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const editId = document.getElementById('astEditId').value;
+      const empId = document.getElementById('astHolder').value || null;
+      const emp = state.employees.find(x => x.id === empId);
+      const payload = {
+        asset_name: document.getElementById('astName').value.trim(),
+        category: document.getElementById('astCategory').value,
+        serial_number: document.getElementById('astSerial').value.trim(),
+        employee_id: empId,
+        user_id: emp ? (emp.user_id || null) : null,
+        condition_status: document.getElementById('astCondition').value,
+        notes: document.getElementById('astNotes').value.trim()
+      };
+      const { error } = editId
+        ? await state.supabase.from('technician_assets').update(payload).eq('id', editId)
+        : await state.supabase.from('technician_assets').insert([payload]);
+      if (error) { showToast('Gagal simpan alat: ' + error.message); return; }
+      e.target.reset();
+      closeModal('assetModal');
+      await loadAllHrdData();
+      showToast('Alat teknisi ditambahkan');
+    });
+
+    document.addEventListener('click', async e => {
+      const pBtn = e.target.closest('[data-print-slip]');
+      if (pBtn) {
+        const slip = state.payslips.find(x => x.id === pBtn.dataset.printSlip);
+        if (slip) printPayslipPdf(slip);
+        return;
+      }
+      const dSlip = e.target.closest('[data-del-slip]');
+      if (dSlip) {
+        await state.supabase.from('payslips').delete().eq('id', dSlip.dataset.delSlip);
+        await loadAllHrdData();
+        showToast('Slip gaji dihapus');
+        return;
+      }
+      const lAcc = e.target.closest('[data-leave-acc]');
+      if (lAcc) {
+        await state.supabase.from('leave_requests').update({ approval_status: 'approved', reject_reason: '' }).eq('id', lAcc.dataset.leaveAcc);
+        await loadAllHrdData();
+        showToast('Pengajuan cuti/izin disetujui');
+        return;
+      }
+      const lRej = e.target.closest('[data-leave-rej]');
+      if (lRej) {
+        const lv = state.leaves.find(x => x.id === lRej.dataset.leaveRej);
+        if (!lv) return;
+        state.rejectingItemId = lv.id;
+        state.rejectTargetType = 'leave';
+        document.getElementById('rejectTargetTitle').textContent = `Tolak ${lv.leave_type}`;
+        document.getElementById('rejectTargetMeta').textContent = `${lv.start_date} s/d ${lv.end_date} · ${lv.reason || '-'}`;
+        document.getElementById('rejectReasonInput').value = '';
+        document.getElementById('rejectErrorMsg').classList.add('hidden');
+        openModal('rejectModal');
+        return;
+      }
+      const lRes = e.target.closest('[data-leave-reset]');
+      if (lRes) {
+        await state.supabase.from('leave_requests').update({ approval_status: 'pending', reject_reason: '' }).eq('id', lRes.dataset.leaveReset);
+        await loadAllHrdData();
+        showToast('Status cuti dikembalikan');
+        return;
+      }
+      const sDoc = e.target.closest('[data-signed-doc]');
+      if (sDoc) {
+        const path = sDoc.dataset.signedDoc;
+        if (!path) { showToast('Path dokumen tidak tersedia'); return; }
+        const { data, error } = await state.supabase.storage.from('employee_docs').createSignedUrl(path, 300);
+        if (error || !data?.signedUrl) { showToast('Gagal buka dokumen privat: ' + (error?.message || 'Unknown')); return; }
+        window.open(data.signedUrl, '_blank', 'noopener');
+        return;
+      }
+      const eAst = e.target.closest('[data-edit-asset]');
+      if (eAst) {
+        const a = state.assets.find(x => x.id === eAst.dataset.editAsset);
+        if (!a) return;
+        document.getElementById('astEditId').value = a.id;
+        document.getElementById('astName').value = a.asset_name || '';
+        document.getElementById('astCategory').value = a.category || 'Splicer / OTDR';
+        document.getElementById('astSerial').value = a.serial_number || '';
+        document.getElementById('astHolder').value = a.employee_id || '';
+        document.getElementById('astCondition').value = a.condition_status || 'Baik';
+        document.getElementById('astNotes').value = a.notes || '';
+        openModal('assetModal');
+        return;
+      }
+      const dAst = e.target.closest('[data-del-asset]');
+      if (dAst) {
+        await state.supabase.from('technician_assets').delete().eq('id', dAst.dataset.delAsset);
+        await loadAllHrdData();
+        showToast('Data alat dihapus');
+      }
+    });
+
+
+    populateRoleOptions();
+    initSupabase();
+  </script>
+</body>
+</html>

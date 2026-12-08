@@ -1,0 +1,2834 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1a73e8" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>NexaFlow — Buku Kas Kecil Android</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Modal Ajukan Cuti / Izin / Sakit -->
+  <div id="leaveModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white rounded-t-3xl sm:rounded-3xl max-w-[430px] w-full p-5 shadow-2xl space-y-3.5 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+        <div>
+          <span class="text-[10px] font-bold text-brand-600 uppercase">Pengajuan Karyawan</span>
+          <h3 class="text-sm font-extrabold text-slate-900">Ajukan Cuti, Izin / Sakit</h3>
+        </div>
+        <button id="closeLeaveModal" type="button" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-100">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="leaveForm" class="space-y-3 text-xs">
+        <div>
+          <label for="lvType" class="block font-semibold text-slate-600 mb-1">Jenis Pengajuan</label>
+          <select id="lvType" class="w-full rounded-2xl border border-slate-300 bg-slate-50 px-3 py-2.5 font-semibold">
+            <option value="Cuti Tahunan">Cuti Tahunan</option>
+            <option value="Izin Keperluan">Izin Keperluan</option>
+            <option value="Sakit">Sakit</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="lvStart" class="block font-semibold text-slate-600 mb-1">Dari Tanggal</label>
+            <input id="lvStart" type="date" required class="w-full rounded-2xl border border-slate-300 bg-slate-50 px-3 py-2" />
+          </div>
+          <div>
+            <label for="lvEnd" class="block font-semibold text-slate-600 mb-1">Sampai Tanggal</label>
+            <input id="lvEnd" type="date" required class="w-full rounded-2xl border border-slate-300 bg-slate-50 px-3 py-2" />
+          </div>
+        </div>
+        <div>
+          <label for="lvReason" class="block font-semibold text-slate-600 mb-1">Alasan / Keterangan *</label>
+          <textarea id="lvReason" rows="2" required placeholder="Contoh: Demam, surat dokter menyusul..." class="w-full rounded-2xl border border-slate-300 bg-slate-50 px-3 py-2"></textarea>
+        </div>
+        <div>
+          <label for="lvAttachment" class="block font-semibold text-slate-600 mb-1">Foto Surat Dokter / Lampiran (Opsional)</label>
+          <input id="lvAttachment" type="file" accept="image/*,application/pdf" class="w-full text-[11px] text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:bg-brand-50 file:text-brand-700 file:font-semibold" />
+        </div>
+        <button type="submit" class="w-full py-3 rounded-full bg-brand-500 hover:bg-brand-600 text-white font-bold">Kirim Pengajuan ke HRD</button>
+      </form>
+      <div class="pt-2 border-t border-slate-100 space-y-2">
+        <p class="text-[11px] font-bold text-slate-700">Riwayat Cuti / Izin Saya</p>
+        <div id="myLeavesList" class="space-y-2 text-xs"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'Roboto', 'ui-sans-serif', 'system-ui', 'sans-serif'] },
+          colors: {
+            brand: { 50: '#eef4ff', 100: '#d8e6ff', 500: '#1a73e8', 600: '#1557b0', 700: '#0f4496' }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', 'Roboto', ui-sans-serif, system-ui, sans-serif; background: #e5eaf2; color: #1f2937; -webkit-tap-highlight-color: transparent; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @media print {
+      body { background: #fff !important; }
+      #appShell, #bottomNav, #toastContainer { display: none !important; }
+      #printArea { display: block !important; padding: 20px; color: #0f172a; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex justify-center">
+  <!-- Android Snackbar / Toast -->
+  <div id="toastContainer" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 w-full max-w-[396px] px-4 space-y-2 pointer-events-none"></div>
+  <div id="printArea" class="hidden"></div>
+
+  <!-- Image Lightbox Modal -->
+  <div id="imageModal" class="fixed inset-0 z-50 hidden bg-black/85 items-center justify-center p-4">
+    <div class="relative max-w-[400px] w-full bg-white rounded-3xl overflow-hidden shadow-2xl">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-100">
+        <span class="text-sm font-semibold text-slate-900">Foto Bukti Transaksi</span>
+        <button id="closeImageModal" class="p-1.5 rounded-full text-slate-500 active:bg-slate-100">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="p-4 bg-slate-50 flex justify-center">
+        <img id="lightboxImg" src="" alt="Bukti struk" class="max-h-[70vh] rounded-2xl object-contain" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Android Bottom Sheet: Tambah Kas Masuk (BKM) -->
+  <div id="topUpModal" class="fixed inset-0 z-50 hidden bg-black/50 items-end sm:items-center justify-center">
+    <div class="bg-white rounded-t-3xl sm:rounded-3xl max-w-[430px] w-full p-5 pb-7 shadow-2xl space-y-4">
+      <div class="w-10 h-1 bg-slate-300 rounded-full mx-auto sm:hidden"></div>
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Tambah Kas Masuk (Debet)</h3>
+        <button id="closeTopUpModal" class="p-1.5 rounded-full text-slate-400 active:bg-slate-100">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div>
+        <label for="topUpAmountInput" class="block text-xs font-semibold text-slate-600 mb-1.5">Nominal Kas Masuk (Rp)</label>
+        <input id="topUpAmountInput" type="text" inputmode="numeric" placeholder="500.000" class="w-full rounded-2xl border border-slate-300 px-4 py-3 text-base font-bold text-slate-900 focus:border-brand-500 focus:ring-2 focus:ring-brand-100 focus:outline-none" />
+      </div>
+      <div>
+        <label for="topUpNoteInput" class="block text-xs font-semibold text-slate-600 mb-1.5">Keterangan</label>
+        <input id="topUpNoteInput" type="text" placeholder="Transfer dari Kantor" value="Transfer dari Kantor" class="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm text-slate-800 focus:border-brand-500 focus:ring-2 focus:ring-brand-100 focus:outline-none" />
+      </div>
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button id="cancelTopUpBtn" class="py-3 rounded-full text-sm font-semibold bg-slate-100 text-slate-700 active:scale-[0.98] transition">Batal</button>
+        <button id="confirmTopUpBtn" class="py-3 rounded-full text-sm font-semibold bg-brand-500 text-white active:scale-[0.98] transition shadow-sm">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Android APK Shell -->
+  <div id="appShell" class="w-full max-w-[430px] min-h-screen bg-[#f7f9fc] shadow-2xl flex flex-col relative overflow-hidden">
+
+    <!-- SCREEN: LOGIN (Android Material 3 Style) -->
+    <section id="screen-login" class="screen flex-1 flex flex-col justify-between bg-white">
+      <div>
+        <!-- Curved Android Header -->
+        <div class="bg-gradient-to-br from-brand-500 to-brand-700 text-white px-6 pt-12 pb-10 rounded-b-[32px] shadow-md">
+          <div class="w-16 h-16 rounded-2xl bg-white p-1 shadow-md mb-4 overflow-hidden">
+            <img src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAQDAwMDAgQDAwMEBAQFBgoGBgUFBgwICQcKDgwPDg4MDQ0PERYTDxAVEQ0NExoTFRcYGRkZDxIbHRsYHRYYGRj/2wBDAQQEBAYFBgsGBgsYEA0QGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBj/wAARCACAAIADASIAAhEBAxEB/8QAHQAAAgEFAQEAAAAAAAAAAAAAAAEHAgMEBggFCf/EAEQQAAEDAwIDBAYHBAcJAAAAAAECAwQABREGBxIhMQgTQYEiQlFhcYIUIzJScpGhFjNioxUXJDREotJUc4OEkrPC0/D/xAAaAQACAwEBAAAAAAAAAAAAAAAAAQIEBQYD/8QALhEAAgICAAQCCQUBAAAAAAAAAAECAwQRBRIxQRMhBhQjMmFxgbHwIpGhwdHx/9oADAMBAAIRAxEAPwDvKkTQTSzUQAmqc0UiaQDqkmgmqc0AGaKKKGAiaVFImgApUZpGgYE0jQTSNIYqR6U6poAzyedKilmmRHmqSaCapoAKKPCjhUefCT8BT2AqVGeoPWkTSQATS5UiapJ58qNjKs0s1TzPQE0cK/uq/KgQyaVLhc+6r8jTwrGSlQ+IpD2I0s0HrS8KQzNJxSzQTzqmpER0iQBkkAD20Go/3k1E7p7a6R9GcLcic4IaFA4ISQSsj5QR5160VO6yNce55X2qquVkuiNK1/vZKROetOj3ENtNkoXcSOIrPj3YPID+Lx8Kgy7bpuC5Fu5a9UJeeaHLiUqB+AVyrRNcXS7zbpbtI2IuIfngrfWwcOBsHhCEnwKiTk+ABp2fS+mdOIDUu2M3V0fvElzu2ifEAgEn8Rz8K66FcMd+Dj18zXXZysnPIir8mxxT6JEzaY321XpuW0ZkxV+thxxR5LgUvh9rbvUH2Zyk/rXUenNSWjVemYt+skoPw5KeJCiMKSQcKSoeCknII8CK4x1LoCwwtroevtCLdTZ3iBLhrP8Ad1KUUZx6pSscCgORyD8dp7MuulwNXXHR0l/+zTkfTIySejqMBwD8SOE/JWbnUVZNDyao8sl1Ro4VtuPese2XNF9Gdc9elc0b09pz9mLtJ0roBEeTcGCWpV0eHeNMLHVDaei1DxJ5A8sGpU3m1m9onY2+X6E5wTS0I0Vf3XXDwhXkMnyr5xNR5d4uiIMXvHHXDlZTzWeeOXvJI5/Gq3DMSuUZZFy2l2LedfPnVNXVm0Xnejc+fLVIm7iX5K1c8NzVMpHwSjAFeE7uvuMT6O4mpfK6u/6qzyNF6SuBg3i1vXuY3+/DDqW22lfc4lAlZHielZP9YO3DX2dtXz/z6P8A11reJJrcavL6FDw4p6dnn9TXV7pbmqzwbg6pP4bo+f8AyqWNgdS7oS94rPeb/qfUsuyx1q4o82e8tuSpSClI4FKwoAq4jkY5CvE0huHoefrW22eLtw419PktxlOGahXdhSgCvHd88DJx7q7I03t1YrbIRNhNhzA9BR8B7h4Vl8Qy5QXh8mm/kX8THjJ8/PtIk2LJEhhLmMZGavk8qw4rfdNBI8Kys8qwzVM3x50Z5VSTRmpaIjJqEe0w+GdDWM5xm4LH8o1NmTXP/axf7jbrTy89bmsZ/wCCqr/C/LLh8yjxNbxpr4EG7YQGLtv85LdQFmNaQU58CVrrSJU4c+dbzsG/3+791cznFrQP87lQrebwqHbZEoDi7ocRT7RxDP6V02PNRyb5P4fZmDfU5Y9EV8fujo3YefF1TpzVe2dycAjzWFPs5P2Q4OBZH4VhtfzVCFsvtx0JuZEuTyFNzLNPxIb8fQUUOp8xxjzFXttNZDSe71jvSnuGKXxGknwLLvoKJ+BKVfLW0dqDTRsG8IvjDfDEv0cS8gcu/RhDo88IV81V1qvKnU/dsW/r3LGnPHhYveg9f4T12nLqxP7LDUyM6HGXrjEWhYP2kkLIP5YNc3dnuC1dN4cvICgywlYB9vHXs3bW/wC0PYTjWh97jmWm8sQlgnJLaUrU2o/KQPlrH7K6A9urcFq6Iit/9w1RmvV8KcX2f9ov1+2y4SXdf0yHdQK4tXXFGesxxOfnIqXbJ2dpN7iplJkze6V05JBqxqnb+zaK19Lj6kucN2aX1SEttcT63AVFQw2nmkdPtVLeke0NZbYw1b3rB3zbYCQpLymnD5LRj9a5/iPpJGdihTKUUur11+50nDvRm1Vc84qTfbfT99GPobs8I07emZbcVRezgyn1cS0jxCR0Ga6ms8UxYLbP3QBUH3DfN7UsNdp0paBAKxwPSn30uOtg/cSjkFHwJPKpn0pIlPadifTR9aGkhWevIVTx8t5Lcm3L4seZh+rai0o/BGxJGBVYPKqRTq2UTMJpUiaWc1IiVZFc3dsl7utr9NqzjN3WP5Cq6Cut2tlissm73icxBgRUF1+S+vhQ2keJNcW9pnfDQm5WkLVYtIyZ0h+BclSHHnoxabWjulIyknmeZHUDlWhwyqbvjNLyRSz5xVUoN+bPA7Nz3e7oXlXstyB/mXUGylCYREUch11CCPi4BUx9mF3i3IvRz/gUD9V1CtuUXdSwG/FUxofzE1txftb/AJL7MzXH2dP53Nh3D0y7pDWki0KSUxnW0yI3+6WDgeRCk+VTvq9w7sdh236oH11402Q6+RzUe7+qf/NHC55Vd7Tei/pO0Fi1vEZy7a3vokpQHMsPH0SfwuAf9dax2TdURnL9qDb27YcgXWMZCGl9FEJ7t5I+KFA/LVJ2uzGheveg/wDv8FlVqF8qn0kQGxeZEfT9ytAcxGlqadUj2uNqPCR5LVUv9l+6xrTre/XOWsJZjQUPOEn1QtRqItaaclaN3AvOlZme8tstcYKProB9BXmkpPnUk9m23x71rq9Wia13kWXASy6g+sC5/wDGvbia8XElyd9P+UR4dLwsmLkum/sz0bvrq0N6ikOxo62IUqUS4844VPurUr1ln0lq5jl0AxyFS3G2inzIyJYy+lQyOFw1x/Nfce113bhwGpwYQkdEpS7j9epPiSa+oejWEfs8wnAPKuSyeAY+OobW5PqzqqvSPKucuV8sV0X+ka6M2zkwbgy9JZbYaaPEG0dVH2k1OMGOGWUpAxgYq63FQnmEishKQBUqqo1R5YryKl107pc03tlxPSnmqadeh5GXVJVijPOvC1pfJmmtvb1f7bapF1mwYbj8eBHbU4uQ4B6CAlPM5JGceGanHzaSIvyWzSe0Bt/ddydo1WK13tNtU1JTLWhbfGmVwJPC2TxDhGTxZ58wOVcPv7JakZkrYemNpWk4P1Y/11r+qtT7w6t1BIuuopep35TiiS2kPNNtfwobTgJA6YxWvGJrpRJMbUJPvD1dJi1yohyKxGLfNWy5nBk5aYFs2U0zeL7cJCFXV+KWYzZUOOQ6QQkJSCcJBVkn3VC+39rfve49pjISVIbkIfeUPBKVAn8yAPOqYGh9aX6aku26W2DyVJnkpCR83M/ACul9mNpkWyS0pCFO+kFyJik470jolPsSK88nKrohLUtzkToonbKO1qKOhpmk4ms9nLnpK4AJZuUFcYqPqKI9FfyqCVeVfN6xXa97X7uxrhJiLbudinluTFUeHiKSUOtn3EcQHxBr6p2yMGIqG8YAGK5z7SPZwGvZq9aaRUzF1CEBMlhz0Wp6UjCST6rgHLiPIgAHoDWdgZMa912e6y5l0Oepw6o0vdHa+y78W6JuntpfI7sx6OhmbFUM8fAMJ4wObbqR6JBGCAPida0PbbZsfbrlfr68U3JLBIS7hJcWM8CEp64yc58agWTZ9e6HvTrLkC+WWYPRWWUrRxfMjkoeZq5F09rzWc9HHEukwk/v5pUhtHvKlcvy51qQrjGvllPcPzuUZTblzKOpfnYtaTgSNUboW+MhBKpM4SHTj7KAvjWT5D9a+oWjQf6Bj5GCU5rlTZjZ9FkkpcViVPcwJMsJwhCc57tGfDPU9TXX9miCLDbaAwEgCsfPyVfZ+nojSxKXVD9XVntp+zTpJ+zTqkWQozRRQBk5pKzwkDlSNGaQEdXnbLT1wuTsxcBvvHVFSyBjJ9teYdqNP/7EmpUUkEZq2Wx7KNINkax9sNPsuhf0Bske0ZrbrdZY0FpLbLSUJHQJGK9ru0+yqgkDwo0GyltASMYputJdbKVAEVXyFHhypgaXftDWq7ZL0ZJPtHI1rTe1VobfClNrUB6qlEipYKQRzq2Wh7KWg2a3adPRbaylthlKEjoAK2BpoJAFXAjn0qoJxQAwOVOiimAUUqdIC9mlVJPOjNAhk1TRSzQMKVOlTADRRRQA8++lRRQAUvGnSNIAozSzRQA80qPCjwoA/9k=" alt="Logo NexaFlow" class="w-full h-full object-cover rounded-xl" />
+          </div>
+          <h1 class="text-2xl font-extrabold tracking-tight">NexaFlow</h1>
+          <p class="text-xs text-blue-100 mt-1">Buku Kas Kecil &amp; Catatan Pengeluaran</p>
+        </div>
+
+        <div class="px-6 pt-7 space-y-5">
+          <div>
+            <h2 class="text-xl font-bold text-slate-900">Masuk ke Akun</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Gunakan email terdaftar HRD atau tombol Google di bawah</p>
+            <p class="text-[11px] text-brand-700 bg-brand-50 border border-brand-100 rounded-2xl px-3 py-2 mt-2">
+              <b>Karyawan Baru ASNET:</b> Pilih <b>Masuk dengan Google</b> untuk akses instan, atau klik <b>Daftar Baru</b> untuk buat password pertama kali.
+            </p>
+          </div>
+
+          <form id="loginForm" class="space-y-4">
+            <div>
+              <label for="loginEmail" class="block text-xs font-semibold text-slate-700 mb-1.5">Email</label>
+              <div class="relative">
+                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                </span>
+                <input id="loginEmail" type="email" placeholder="nama@gmail.com" value="budi.santoso@gmail.com" class="w-full rounded-2xl border border-slate-300 bg-slate-50/50 pl-11 pr-4 py-3.5 text-sm text-slate-900 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-100 focus:outline-none transition" />
+              </div>
+            </div>
+
+            <div>
+              <label for="loginPassword" class="block text-xs font-semibold text-slate-700 mb-1.5">Kata Sandi</label>
+              <div class="relative">
+                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                </span>
+                <input id="loginPassword" type="password" placeholder="Masukkan kata sandi" value="demo12345" class="w-full rounded-2xl border border-slate-300 bg-slate-50/50 pl-11 pr-11 py-3.5 text-sm text-slate-900 focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-100 focus:outline-none transition" />
+                <button type="button" id="togglePassBtn" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <button id="loginSubmitBtn" type="submit" class="w-full py-3.5 rounded-full bg-brand-500 hover:bg-brand-600 active:scale-[0.98] text-white text-sm font-bold shadow-md transition">Masuk</button>
+            <button id="registerBtn" type="button" class="w-full py-2.5 rounded-full text-brand-600 text-xs font-semibold hover:bg-brand-50 transition">Belum punya akun? Daftar Baru</button>
+          </form>
+
+          <div class="flex items-center gap-3 text-xs text-slate-400">
+            <span class="h-px flex-1 bg-slate-200"></span>atau<span class="h-px flex-1 bg-slate-200"></span>
+          </div>
+
+          <button id="googleLoginBtn" class="w-full py-3.5 rounded-full bg-white border border-slate-300 active:bg-slate-50 active:scale-[0.98] text-slate-700 text-sm font-semibold flex items-center justify-center gap-2.5 transition">
+            <svg class="w-5 h-5" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+            Masuk dengan Google
+          </button>
+        </div>
+      </div>
+
+      <p class="text-center text-[11px] text-slate-400 py-5">Versi 1.0.0 · Android PWA</p>
+    </section>
+
+    <!-- SCREEN: HOME (BERANDA) -->
+    <section id="screen-home" class="screen hidden flex-1 flex flex-col pb-24">
+      <!-- Material Top App Bar -->
+      <div class="bg-white px-4 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2 sticky top-0 z-20">
+        <div class="flex items-center gap-3 min-w-0">
+          <label for="avatarFileInput" title="Ubah foto profil" class="relative w-10 h-10 rounded-full bg-brand-500 text-white grid place-items-center font-bold text-sm shrink-0 cursor-pointer overflow-hidden ring-2 ring-brand-100 active:scale-95 transition">
+            <span id="homeAvatarInitials">NF</span>
+            <img id="homeAvatarImg" src="" alt="Foto Profil" class="hidden w-full h-full object-cover" />
+            <input id="avatarFileInput" type="file" accept="image/*" class="hidden" />
+          </label>
+          <div class="min-w-0">
+            <h2 id="homeGreeting" class="text-sm font-bold text-slate-900 truncate">Halo, Budi Santoso</h2>
+            <p id="homeDriveStatus" class="text-[11px] text-emerald-600 font-medium truncate">Buku Kas: Lokal</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="openTopUpHomeBtn" class="px-3 py-2 rounded-full bg-brand-50 text-brand-600 text-xs font-bold active:bg-brand-100 transition">+ Kas</button>
+          <button data-nav="settings" aria-label="Pengaturan" class="p-2 rounded-full bg-slate-100 text-slate-600 active:bg-slate-200 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="p-4 space-y-3.5 overflow-y-auto">
+        <!-- Filter Periode Bulan -->
+        <div class="flex items-center justify-between bg-white rounded-2xl px-3.5 py-2 border border-slate-200/80">
+          <span class="text-xs font-semibold text-slate-600">Periode Laporan</span>
+          <select id="homeMonthFilter" class="text-xs font-bold text-brand-600 bg-transparent focus:outline-none cursor-pointer"></select>
+        </div>
+
+        <!-- Saldo Kas Kecil Card -->
+        <div class="rounded-3xl bg-slate-900 text-white p-4 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-[11px] text-slate-300 font-medium">Saldo Kas Bulan Ini</p>
+              <div id="homePettyBalance" class="text-2xl font-extrabold mt-0.5 tracking-tight">Rp 0</div>
+              <p id="homePettyUsed" class="text-[11px] text-slate-400 mt-0.5">Kas Masuk: Rp 0 · Keluar: Rp 0</p>
+            </div>
+            <div class="w-11 h-11 rounded-2xl bg-white/10 grid place-items-center shrink-0">
+              <svg class="w-6 h-6 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+            </div>
+          </div>
+          <div class="pt-2.5 border-t border-white/10 flex items-center justify-between text-xs">
+            <span class="text-slate-300">Selisih Cash Bulan Ini</span>
+            <span id="homeCashDiffBadge" class="px-2.5 py-0.5 rounded-full font-bold bg-emerald-500/20 text-emerald-300">+Rp 0 (Plus)</span>
+          </div>
+        </div>
+
+        <!-- Total Pengeluaran Card (Murni Pengeluaran) -->
+        <div class="rounded-3xl bg-gradient-to-r from-brand-500 to-brand-700 text-white p-4 shadow-md flex items-center justify-between">
+          <div>
+            <p class="text-[11px] text-blue-100 font-medium">Total Pengeluaran Bulan Ini</p>
+            <div id="empTotalMonth" class="text-2xl font-extrabold mt-0.5 tracking-tight">Rp 0</div>
+          </div>
+          <div class="w-11 h-11 rounded-2xl bg-white/15 grid place-items-center">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
+          </div>
+        </div>
+
+        <!-- Kartu Terpisah: Total Lemburan Bulan Ini -->
+        <div class="rounded-3xl bg-indigo-600 text-white p-4 shadow-sm flex items-center justify-between">
+          <div>
+            <p class="text-[11px] text-indigo-100 font-medium">Estimasi Lemburan Bulan Ini</p>
+            <div id="homeOvertimeAmount" class="text-xl font-extrabold mt-0.5 tracking-tight">Rp 0</div>
+            <p id="homeOvertimeHours" class="text-[11px] text-indigo-100 mt-0.5">Total durasi: 0 Jam</p>
+          </div>
+          <div class="w-11 h-11 rounded-2xl bg-white/15 grid place-items-center shrink-0">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="grid grid-cols-2 gap-3 pt-1">
+          <button data-nav="submit" class="bg-white rounded-3xl p-4 border border-slate-200/80 text-left space-y-2 active:scale-[0.98] transition shadow-xs">
+            <div class="w-10 h-10 rounded-2xl bg-brand-50 text-brand-500 grid place-items-center">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            </div>
+            <div>
+              <p class="text-xs font-bold text-slate-900">Catat Baru</p>
+              <p class="text-[11px] text-slate-500">Pengeluaran &amp; Lembur</p>
+            </div>
+          </button>
+          <button data-nav="history" class="bg-white rounded-3xl p-4 border border-slate-200/80 text-left space-y-2 active:scale-[0.98] transition shadow-xs">
+            <div class="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 grid place-items-center">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </div>
+            <div>
+              <p class="text-xs font-bold text-slate-900">Riwayat</p>
+              <p id="homeEntryCountHint" class="text-[11px] text-slate-500">0 catatan tersimpan</p>
+            </div>
+          </button>
+        </div>
+
+        <!-- Status Persetujuan HRD -->
+        <div id="homeHrdStatusCard" class="hidden bg-white rounded-3xl p-4 border border-slate-200/80 shadow-xs space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-800">Status Persetujuan HRD</span>
+            <div class="flex items-center gap-2">
+              <button type="button" id="homeOpenLeaveBtn" class="px-2.5 py-1 rounded-full bg-blue-50 text-brand-700 text-[10px] font-bold">Cuti / Izin</button>
+              <button data-nav="history" class="text-[11px] font-bold text-brand-600">Riwayat &rarr;</button>
+            </div>
+          </div>
+          <div id="homeHrdStatusGrid" class="grid grid-cols-3 gap-2 text-center text-[11px]"></div>
+        </div>
+
+        <!-- Pengeluaran per Kategori (Dipindah ke Beranda) -->
+        <div class="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-xs">
+          <h3 class="text-xs font-bold text-slate-800 mb-2">Pengeluaran per Kategori</h3>
+          <div class="relative h-48">
+            <canvas id="homeCategoryChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Android Floating Action Button (FAB) -->
+      <button data-nav="submit" aria-label="Catat Pengeluaran" class="fixed bottom-20 right-4 sm:right-[calc(50%-198px)] z-20 flex items-center gap-2 px-4 py-3.5 rounded-2xl bg-brand-500 hover:bg-brand-600 active:scale-95 text-white text-sm font-bold shadow-lg transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+        <span>Catat</span>
+      </button>
+    </section>
+
+    <!-- SCREEN: CATAT PENGELUARAN -->
+    <section id="screen-submit" class="screen hidden flex-1 flex flex-col pb-24">
+      <div class="bg-white border-b border-slate-100 px-4 h-14 flex items-center justify-between sticky top-0 z-20">
+        <div class="flex items-center gap-3">
+          <button data-nav="home" class="p-1.5 rounded-full text-slate-700 active:bg-slate-100">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+          <h2 class="text-base font-bold text-slate-900">Catat Pengeluaran</h2>
+        </div>
+      </div>
+
+      <div class="px-4 pt-4">
+        <div class="grid grid-cols-3 gap-1.5 bg-slate-200/70 p-1 rounded-2xl">
+          <button type="button" id="modeExpenseBtn" class="py-2.5 rounded-xl text-[11px] font-bold bg-white text-brand-600 shadow-xs transition">Pengeluaran</button>
+          <button type="button" id="modeOvertimeBtn" class="py-2.5 rounded-xl text-[11px] font-semibold text-slate-600 transition">Lemburan</button>
+          <button type="button" id="modeTechReportBtn" class="py-2.5 rounded-xl text-[11px] font-semibold text-slate-600 transition">Report Teknisi</button>
+        </div>
+      </div>
+
+      <form id="claimForm" class="p-4 space-y-4 overflow-y-auto" novalidate>
+        <div class="bg-white rounded-3xl p-4 border border-slate-200/80 space-y-3.5 shadow-xs">
+          <div id="expenseFieldsWrap" class="space-y-3.5">
+            <div>
+              <label for="fFunding" class="block text-xs font-semibold text-slate-600 mb-1.5">Sumber Dana *</label>
+              <select id="fFunding" class="w-full rounded-2xl border border-slate-300 px-3.5 py-3 text-sm bg-slate-50/50 focus:bg-white focus:border-brand-500 focus:outline-none">
+                <option value="petty_cash">Kas Kecil / Petty Cash</option>
+                <option value="reimbursement">Reimbursement (Dana Talangan)</option>
+              </select>
+            </div>
+            <div>
+              <label for="fCategory" class="block text-xs font-semibold text-slate-600 mb-1.5">Kategori Pengeluaran *</label>
+              <select id="fCategory" class="w-full rounded-2xl border border-slate-300 px-3.5 py-3 text-sm bg-slate-50/50 focus:bg-white focus:border-brand-500 focus:outline-none">
+                <option value="Transportasi BBM">Transportasi BBM</option>
+                <option value="Konsumsi">Konsumsi</option>
+                <option value="Expedisi">Expedisi</option>
+                <option value="ATK">ATK</option>
+                <option value="Materai">Materai</option>
+                <option value="Lain-lain">Lain-lain</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="overtimeFieldsWrap" class="hidden space-y-3.5">
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label for="fOtStart" class="block text-xs font-semibold text-slate-600 mb-1.5">Jam Mulai *</label>
+                <input id="fOtStart" type="time" value="17:00" class="w-full rounded-2xl border border-slate-300 bg-slate-50/50 px-3 py-3 text-sm font-semibold focus:bg-white focus:border-brand-500 focus:outline-none" />
+              </div>
+              <div>
+                <label for="fOtEnd" class="block text-xs font-semibold text-slate-600 mb-1.5">Jam Selesai *</label>
+                <input id="fOtEnd" type="time" value="20:00" class="w-full rounded-2xl border border-slate-300 bg-slate-50/50 px-3 py-3 text-sm font-semibold focus:bg-white focus:border-brand-500 focus:outline-none" />
+              </div>
+            </div>
+            <div>
+              <label for="fOtRate" class="block text-xs font-semibold text-slate-600 mb-1.5">Tarif Lembur per Jam *</label>
+              <div class="relative">
+                <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-500">Rp</span>
+                <input id="fOtRate" type="text" inputmode="numeric" placeholder="25.000" class="w-full rounded-2xl border border-slate-300 bg-slate-50/50 pl-11 pr-4 py-3 text-base font-bold text-slate-900 focus:bg-white focus:border-brand-500 focus:outline-none" />
+              </div>
+            </div>
+            <div class="rounded-2xl bg-indigo-50 border border-indigo-100 p-3.5 space-y-1 text-xs">
+              <div class="flex items-center justify-between">
+                <span class="text-indigo-700 font-semibold">Durasi Lembur</span>
+                <span id="fOtDurationLabel" class="font-extrabold text-indigo-900">3 Jam</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-indigo-700 font-semibold">Estimasi Total Lembur</span>
+                <span id="fOtEstimateLabel" class="font-extrabold text-indigo-900">Rp 0</span>
+              </div>
+            </div>
+          </div>
+          <div id="fAmountWrap">
+            <label id="fAmountLabel" for="fAmount" class="block text-xs font-semibold text-slate-600 mb-1.5">Jumlah Biaya *</label>
+            <div class="relative">
+              <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-500">Rp</span>
+              <input id="fAmount" type="text" inputmode="numeric" placeholder="150.000" class="w-full rounded-2xl border border-slate-300 bg-slate-50/50 pl-11 pr-4 py-3 text-base font-bold text-slate-900 focus:bg-white focus:border-brand-500 focus:outline-none" />
+            </div>
+          </div>
+          <div>
+            <label for="fDate" class="block text-xs font-semibold text-slate-600 mb-1.5">Tanggal Transaksi *</label>
+            <input id="fDate" type="date" class="w-full rounded-2xl border border-slate-300 bg-slate-50/50 px-3.5 py-3 text-sm focus:bg-white focus:border-brand-500 focus:outline-none" />
+          </div>
+          <div>
+            <label for="fDesc" class="block text-xs font-semibold text-slate-600 mb-1.5">Keterangan (Opsional)</label>
+            <textarea id="fDesc" rows="2" placeholder="Contoh: Isi BBM motor operasional" class="w-full rounded-2xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm focus:bg-white focus:border-brand-500 focus:outline-none"></textarea>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-3xl p-4 border border-slate-200/80 space-y-3 shadow-xs">
+          <p id="fPhotoLabel" class="text-xs font-bold text-slate-800">Foto Struk / Bukti Transaksi <span class="text-red-500">*</span></p>
+          <div class="grid grid-cols-2 gap-2.5">
+            <label for="fReceiptCamera" class="py-3.5 px-2.5 rounded-2xl border border-brand-200 bg-brand-50 text-brand-600 text-xs font-bold flex flex-col items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition text-center">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+              <span>Foto Langsung</span>
+              <input id="fReceiptCamera" type="file" accept="image/*" capture="environment" class="hidden" />
+            </label>
+            <label for="fReceiptGallery" class="py-3.5 px-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-slate-700 text-xs font-bold flex flex-col items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition text-center">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+              <span>Pilih dari Perangkat</span>
+              <input id="fReceiptGallery" type="file" accept="image/*" class="hidden" />
+            </label>
+          </div>
+          <div id="receiptThumbWrap" class="hidden flex items-center justify-between gap-3 p-2.5 rounded-2xl border border-slate-200 bg-slate-50">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <img id="receiptThumb" src="" alt="Struk" class="w-14 h-14 rounded-xl object-cover border border-slate-200 shrink-0" />
+              <span class="text-xs font-semibold text-emerald-700 truncate">Foto struk siap disimpan</span>
+            </div>
+            <button type="button" id="clearReceiptBtn" class="p-2 rounded-full bg-red-50 text-red-600 shrink-0">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" class="w-full py-3.5 rounded-full bg-brand-500 hover:bg-brand-600 active:scale-[0.98] text-white text-sm font-bold shadow-md flex items-center justify-center gap-2 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+          Simpan ke Buku Kas
+        </button>
+      </form>
+
+      <!-- PANEL: LAPORAN REIMBURSE TEKNISI (OUTPUT PDF) -->
+      <div id="techReportWrap" class="hidden p-4 space-y-4 overflow-y-auto">
+        <form id="techReportForm" class="space-y-3.5">
+          <input id="trEditId" type="hidden" />
+          <div class="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-xs space-y-3 text-xs">
+            <div class="flex items-center justify-between">
+              <p class="font-bold text-slate-800">Laporan Reimburse Teknisi</p>
+              <span class="text-[10px] font-semibold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full">Output PDF</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label for="trDate" class="block font-semibold text-slate-600 mb-1">Tanggal *</label>
+                <input id="trDate" type="date" required class="w-full rounded-2xl border border-slate-300 bg-slate-50/50 px-3 py-2 focus:bg-white focus:border-brand-500 focus:outline-none" />
+              </div>
+              <div>
+                <label for="trTeamCount" class="block font-semibold text-slate-600 mb-1">Jumlah Orang Ikut *</label>
+                <input id="trTeamCount" type="number" min="1" max="30" value="2" required class="w-full rounded-2xl border border-slate-300 bg-slate-50/50 px-3 py-2 font-bold focus:bg-white focus:border-brand-500 focus:outline-none" />
+              </div>
+            </div>
+            <div>
+              <label for="trJobType" class="block font-semibold text-slate-600 mb-1">Jenis Pekerjaan (Input Manual) *</label>
+              <input id="trJobType" type="text" required placeholder="Contoh: Splicing FO ODP Cibinong / Instalasi PSB" class="w-full rounded-2xl border border-slate-300 bg-slate-50/50 px-3 py-2.5 focus:bg-white focus:border-brand-500 focus:outline-none" />
+            </div>
+            <div>
+              <label for="trTeamNames" class="block font-semibold text-slate-600 mb-1">Nama-Nama Tim yang Ikut (Input Manual) *</label>
+              <input id="trTeamNames" type="text" required placeholder="Contoh: Budi Santoso, Dedi Kurniawan" class="w-full rounded-2xl border border-slate-300 bg-slate-50/50 px-3 py-2.5 focus:bg-white focus:border-brand-500 focus:outline-none" />
+            </div>
+            <div>
+              <label for="trNotes" class="block font-semibold text-slate-600 mb-1">Keterangan Tambahan (Opsional)</label>
+              <textarea id="trNotes" rows="2" placeholder="Catatan hasil pekerjaan lapangan..." class="w-full rounded-2xl border border-slate-300 bg-slate-50/50 px-3 py-2 focus:bg-white focus:border-brand-500 focus:outline-none"></textarea>
+            </div>
+            <div>
+              <label for="trAfterPhoto" class="block font-semibold text-slate-600 mb-1">Foto After (Hasil Pekerjaan)</label>
+              <input id="trAfterPhoto" type="file" accept="image/*" class="w-full text-[11px] text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:bg-brand-50 file:text-brand-700 file:font-semibold" />
+              <div id="trAfterPreview" class="hidden mt-2 rounded-2xl overflow-hidden border border-slate-200 bg-slate-50 p-1.5">
+                <img id="trAfterPreviewImg" src="" alt="Preview Foto After" class="max-h-36 mx-auto rounded-xl object-contain" />
+              </div>
+            </div>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" id="trCancelEditBtn" class="hidden px-4 py-3.5 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">Batal</button>
+            <button type="submit" id="trSubmitBtn" class="flex-1 py-3.5 rounded-full bg-brand-500 hover:bg-brand-600 active:scale-[0.98] text-white text-sm font-bold shadow-md transition">
+              Simpan Laporan Teknisi
+            </button>
+          </div>
+        </form>
+
+        <div class="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-xs space-y-2.5 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-xs font-extrabold text-slate-800">Cetak PDF Bulanan / Rentang Hari</h3>
+              <span id="trCountBadge" class="text-[10px] font-semibold text-slate-500">0 laporan</span>
+            </div>
+            <button type="button" id="trSetMonthBtn" class="px-2.5 py-1 rounded-full bg-brand-50 text-brand-700 text-[10px] font-bold">Bulan Ini</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="trPdfStart" class="block text-[10px] font-semibold text-slate-500 mb-1">Dari Tanggal</label>
+              <input id="trPdfStart" type="date" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-[11px]" />
+            </div>
+            <div>
+              <label for="trPdfEnd" class="block text-[10px] font-semibold text-slate-500 mb-1">Sampai Tanggal</label>
+              <input id="trPdfEnd" type="date" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-[11px]" />
+            </div>
+          </div>
+          <button type="button" id="trPrintAllPdfBtn" class="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs transition">
+            Cetak PDF Sesuai Periode
+          </button>
+        </div>
+
+        <div id="techReportList" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- SCREEN: RIWAYAT -->
+    <section id="screen-history" class="screen hidden flex-1 flex flex-col pb-24">
+      <div class="bg-white border-b border-slate-100 px-4 h-14 flex items-center justify-between gap-2 sticky top-0 z-20">
+        <h2 class="text-base font-bold text-slate-900">Riwayat Buku Kas</h2>
+        <div class="flex items-center gap-2">
+          <span class="text-[11px] bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full font-semibold" id="historyTotalBadge">0 catatan</span>
+          <button type="button" data-quick-export class="px-3 py-1.5 rounded-full bg-emerald-600 text-white text-[11px] font-bold flex items-center gap-1 active:scale-95 transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            Sync Sheet
+          </button>
+          <button type="button" data-open-sheet class="px-3 py-1.5 rounded-full bg-brand-500 text-white text-[11px] font-bold flex items-center gap-1 active:scale-95 transition">
+            Buka Sheet
+          </button>
+        </div>
+      </div>
+      <div class="px-4 pt-3 pb-1">
+        <div class="relative">
+          <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          </span>
+          <input id="historySearchInput" type="text" placeholder="Cari keterangan, kategori, atau no. bukti..." class="w-full rounded-2xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-xs focus:border-brand-500 focus:outline-none" />
+        </div>
+      </div>
+      <div id="historyList" class="p-4 space-y-2.5 overflow-y-auto"></div>
+    </section>
+
+    <!-- SCREEN: DETAIL -->
+    <section id="screen-detail" class="screen hidden flex-1 flex flex-col pb-24">
+      <div class="bg-white border-b border-slate-100 px-4 h-14 flex items-center gap-3 sticky top-0 z-20">
+        <button id="detailBackBtn" class="p-1.5 rounded-full text-slate-700 active:bg-slate-100">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+        </button>
+        <h2 class="text-base font-bold text-slate-900">Detail Transaksi</h2>
+      </div>
+      <div id="detailContent" class="p-4 space-y-4 overflow-y-auto"></div>
+    </section>
+
+    <!-- SCREEN: LAPORAN & EXPORT EXCEL -->
+    <section id="screen-reports" class="screen hidden flex-1 flex flex-col pb-24">
+      <div class="bg-white border-b border-slate-100 px-4 h-14 flex items-center justify-between sticky top-0 z-20">
+        <h2 class="text-base font-bold text-slate-900">Laporan &amp; Google Sheet</h2>
+        <button data-nav="settings" class="text-xs bg-slate-100 text-slate-700 px-3 py-1.5 rounded-full font-semibold">Pengaturan</button>
+      </div>
+      <div class="p-4 space-y-4 overflow-y-auto">
+        <div class="bg-white rounded-3xl p-4 border border-slate-200/80 grid grid-cols-2 gap-3">
+          <div>
+            <label for="repStart" class="block text-[11px] font-semibold text-slate-500 mb-1">Dari Tanggal</label>
+            <input id="repStart" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+          </div>
+          <div>
+            <label for="repEnd" class="block text-[11px] font-semibold text-slate-500 mb-1">Sampai Tanggal</label>
+            <input id="repEnd" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-brand-50 border border-brand-100 rounded-3xl p-4">
+            <p class="text-[11px] font-semibold text-slate-600">Total Pengeluaran</p>
+            <div id="repTotalClaim" class="text-base font-extrabold text-slate-900 mt-1">Rp 0</div>
+          </div>
+          <div class="bg-slate-900 text-white rounded-3xl p-4">
+            <p class="text-[11px] font-semibold text-slate-300">Selisih Kas</p>
+            <div id="repCashDiff" class="text-base font-extrabold text-emerald-400 mt-1">+Rp 0</div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-3xl p-4 border border-slate-200/80 space-y-2.5">
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <p class="text-xs font-bold text-slate-800">Auto-Sync Google Spreadsheet</p>
+              <p class="text-[11px] text-slate-500">Otomatis perbarui <span class="font-semibold">Buku Kas Kecil NexaFlow</span> di Drive tiap ada perubahan</p>
+            </div>
+            <label class="inline-flex items-center cursor-pointer shrink-0">
+              <input id="autoExportToggle" type="checkbox" class="sr-only peer" />
+              <div class="w-11 h-6 bg-slate-200 rounded-full peer peer-checked:bg-emerald-600 relative after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-5"></div>
+            </label>
+          </div>
+          <a id="openSheetLink" href="#" target="_blank" rel="noopener" class="hidden inline-flex items-center gap-1.5 text-xs font-bold text-brand-600 hover:underline">Buka Google Spreadsheet di Drive &rarr;</a>
+        </div>
+
+        <button id="exportExcelBtn" class="w-full py-3.5 rounded-full bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-sm font-bold shadow-md flex items-center justify-center gap-2 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          Sinkronkan ke Google Spreadsheet
+        </button>
+
+        <button type="button" data-open-sheet class="w-full py-3.5 rounded-full bg-brand-500 hover:bg-brand-600 active:scale-[0.98] text-white text-sm font-bold shadow-sm flex items-center justify-center gap-2 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+          Buka Google Spreadsheet
+        </button>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <button id="printKasPdfBtn" class="py-3 px-2 rounded-full bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white text-[11px] font-bold flex items-center justify-center gap-1.5 transition">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+            PDF Kas &amp; Reimburse
+          </button>
+          <button id="printLemburPdfBtn" class="py-3 px-2 rounded-full bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white text-[11px] font-bold flex items-center justify-center gap-1.5 transition">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            PDF Lemburan
+          </button>
+        </div>
+
+        <div id="exportSuccessBanner" class="hidden rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5 text-xs text-emerald-800 flex items-center gap-2.5">
+          <svg class="w-5 h-5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <span>Google Spreadsheet di Drive berhasil diperbarui.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCREEN: PENGATURAN & PROFIL -->
+    <section id="screen-settings" class="screen hidden flex-1 flex flex-col pb-24">
+      <div class="bg-white border-b border-slate-100 px-4 h-14 flex items-center gap-3 sticky top-0 z-20">
+        <button data-nav="home" class="p-1.5 rounded-full text-slate-700 active:bg-slate-100">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+        </button>
+        <h2 class="text-base font-bold text-slate-900">Profil &amp; Pengaturan</h2>
+      </div>
+
+      <form id="settingsForm" class="p-4 space-y-4 overflow-y-auto">
+        <div class="bg-white rounded-3xl p-4 border border-slate-200/80 flex items-center gap-3.5">
+          <label for="avatarFileInput" class="relative w-14 h-14 rounded-full bg-brand-500 text-white grid place-items-center font-bold text-base shrink-0 cursor-pointer overflow-hidden ring-2 ring-brand-100">
+            <span id="setAvatarInitials">NF</span>
+            <img id="setAvatarImg" src="" alt="Foto" class="hidden w-full h-full object-cover" />
+          </label>
+          <div class="min-w-0 flex-1">
+            <p id="setEmailText" class="text-xs font-bold text-slate-900 truncate">budi@gmail.com</p>
+            <p class="text-[11px] text-slate-500">Ketuk foto untuk ganti foto pribadi</p>
+          </div>
+        </div>
+
+        <div id="empBiodataCard" class="hidden bg-white rounded-3xl p-4 border border-slate-200/80 space-y-3">
+          <div class="flex items-center justify-between">
+            <p class="text-xs font-bold text-slate-800">Biodata Karyawan (Sinkron HRD)</p>
+            <span id="bioNikBadge" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-brand-50 text-brand-600">-</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5 text-xs bg-slate-50 p-3 rounded-2xl border border-slate-200/80">
+            <div><span class="text-slate-400 block text-[10px]">Divisi ISP</span><strong id="bioDivision" class="text-slate-800">-</strong></div>
+            <div><span class="text-slate-400 block text-[10px]">Bagian / Jabatan</span><strong id="bioRole" class="text-slate-800">-</strong></div>
+            <div><span class="text-slate-400 block text-[10px]">Status Kerja</span><strong id="bioStatus" class="text-slate-800">-</strong></div>
+            <div><span class="text-slate-400 block text-[10px]">Gaji Pokok</span><strong id="bioSalary" class="text-emerald-700">-</strong></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="setEmpPhone" class="block text-[11px] font-semibold text-slate-600 mb-1">No. Telepon</label>
+              <input id="setEmpPhone" type="tel" placeholder="0812-xxxx-xxxx" class="w-full rounded-2xl border border-slate-300 bg-slate-50/50 px-3 py-2 text-xs focus:bg-white focus:border-brand-500 focus:outline-none" />
+            </div>
+            <div>
+              <label for="setEmpBank" class="block text-[11px] font-semibold text-slate-600 mb-1">Bank Transfer</label>
+              <select id="setEmpBank" class="w-full rounded-2xl border border-slate-300 bg-slate-50/50 px-3 py-2 text-xs focus:bg-white focus:border-brand-500 focus:outline-none">
+                <option value="BCA">BCA</option>
+                <option value="Mandiri">Mandiri</option>
+                <option value="BRI">BRI</option>
+                <option value="BNI">BNI</option>
+                <option value="BSI">BSI</option>
+                <option value="Dana / OVO">Dana / OVO</option>
+              </select>
+            </div>
+            <div class="col-span-2">
+              <label for="setEmpBankAcc" class="block text-[11px] font-semibold text-slate-600 mb-1">No. Rekening (Untuk Pencairan Reimbursement Jumat)</label>
+              <input id="setEmpBankAcc" type="text" placeholder="Nomor rekening aktif" class="w-full rounded-2xl border border-slate-300 bg-slate-50/50 px-3 py-2 text-xs font-mono focus:bg-white focus:border-brand-500 focus:outline-none" />
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-3xl p-4 border border-slate-200/80 space-y-3.5">
+          <p class="text-xs font-bold text-slate-800">Informasi Akun &amp; Buku Kas</p>
+          <div>
+            <label for="setName" class="block text-xs font-semibold text-slate-600 mb-1">Nama Lengkap *</label>
+            <input id="setName" type="text" class="w-full rounded-2xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm focus:bg-white focus:border-brand-500 focus:outline-none" />
+          </div>
+          <div>
+            <label for="setDivision" class="block text-xs font-semibold text-slate-600 mb-1">Jabatan / Divisi</label>
+            <input id="setDivision" type="text" placeholder="Contoh: Operasional / Teknisi" class="w-full rounded-2xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm focus:bg-white focus:border-brand-500 focus:outline-none" />
+          </div>
+          <div>
+            <label for="setCompany" class="block text-xs font-semibold text-slate-600 mb-1">Nama Perusahaan (Header Sheet)</label>
+            <input id="setCompany" type="text" class="w-full rounded-2xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm focus:bg-white focus:border-brand-500 focus:outline-none" />
+          </div>
+          <div>
+            <label for="setInitialBudget" class="block text-xs font-semibold text-slate-600 mb-1">Saldo Awal Kas Kecil (Rp)</label>
+            <input id="setInitialBudget" type="text" inputmode="numeric" placeholder="0" class="w-full rounded-2xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm font-bold focus:bg-white focus:border-brand-500 focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="bg-white rounded-3xl p-4 border border-slate-200/80 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <p class="text-xs font-bold text-slate-800">Slip Gaji Bulanan Saya</p>
+            <button type="button" id="openLeaveFromProfileBtn" class="px-2.5 py-1 rounded-full bg-brand-50 text-brand-700 text-[10px] font-bold">Ajukan Cuti / Izin</button>
+          </div>
+          <div id="myPayslipsList" class="space-y-2 text-xs text-slate-500">Belum ada slip gaji diterbitkan HRD.</div>
+        </div>
+
+        <div id="empDocsCard" class="hidden bg-white rounded-3xl p-4 border border-slate-200/80 space-y-2.5">
+          <p class="text-xs font-bold text-slate-800">Dokumen Pribadi (Privat HRD)</p>
+          <div class="flex gap-2">
+            <select id="docTypeSelect" class="rounded-2xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold">
+              <option value="KTP">KTP</option>
+              <option value="NPWP">NPWP</option>
+              <option value="SIM C">SIM C</option>
+              <option value="BPJS">BPJS</option>
+              <option value="Kartu Keluarga">Kartu Keluarga</option>
+            </select>
+            <label for="docUploadInput" class="flex-1 text-center py-2 px-3 rounded-2xl bg-brand-50 text-brand-700 border border-brand-200 text-xs font-bold cursor-pointer">
+              + Upload Foto / PDF
+            </label>
+            <input id="docUploadInput" type="file" accept="image/*,application/pdf" class="hidden" />
+          </div>
+          <div id="myDocsList" class="space-y-1.5 text-xs text-slate-500">Belum ada dokumen diunggah.</div>
+        </div>
+
+        <div class="bg-white rounded-3xl p-4 border border-slate-200/80 space-y-2.5">
+          <p class="text-xs font-bold text-slate-800">Inventaris Alat Lapangan Saya</p>
+          <div id="myAssetsList" class="space-y-2 text-xs text-slate-500">Belum ada alat tercatat atas nama Anda.</div>
+        </div>
+
+        <button type="submit" class="w-full py-3.5 rounded-full bg-brand-500 hover:bg-brand-600 active:scale-[0.98] text-white text-sm font-bold shadow-sm transition">Simpan Pengaturan</button>
+
+        <div class="bg-white rounded-3xl p-4 border border-slate-200/80 space-y-2.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-semibold text-slate-700">Status Google Spreadsheet</span>
+            <span id="setDriveStatusPill" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">Belum Terhubung</span>
+          </div>
+          <button type="button" id="connectDriveBtn" class="w-full py-2.5 rounded-full bg-brand-50 text-brand-600 text-xs font-bold active:bg-brand-100 transition">Hubungkan / Segarkan Izin Google Drive</button>
+          <button type="button" id="refreshDataBtn" class="w-full py-2.5 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold active:bg-slate-200 transition">Muat Ulang Data dari Cloud</button>
+        </div>
+
+        <button type="button" id="logoutBtn" class="w-full py-3.5 rounded-full bg-red-50 text-red-600 text-xs font-bold border border-red-200 active:bg-red-100 transition">Keluar dari Akun</button>
+      </form>
+    </section>
+
+    <!-- ANDROID MATERIAL 3 BOTTOM NAVIGATION (5 TAB) -->
+    <nav id="bottomNav" class="hidden fixed bottom-0 w-full max-w-[430px] bg-white border-t border-slate-200 grid grid-cols-5 py-1.5 z-30">
+      <button data-nav-tab="home" class="bnav-btn flex flex-col items-center gap-0.5 py-1 text-[10px]">
+        <span class="bnav-pill px-3 py-1 rounded-full transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+        </span>
+        <span>Beranda</span>
+      </button>
+      <button data-nav-tab="submit" class="bnav-btn flex flex-col items-center gap-0.5 py-1 text-[10px]">
+        <span class="bnav-pill px-3 py-1 rounded-full transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+        </span>
+        <span>Catat</span>
+      </button>
+      <button data-nav-tab="history" class="bnav-btn flex flex-col items-center gap-0.5 py-1 text-[10px]">
+        <span class="bnav-pill px-3 py-1 rounded-full transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        </span>
+        <span>Riwayat</span>
+      </button>
+      <button data-nav-tab="reports" class="bnav-btn flex flex-col items-center gap-0.5 py-1 text-[10px]">
+        <span class="bnav-pill px-3 py-1 rounded-full transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        </span>
+        <span>Laporan</span>
+      </button>
+      <button data-nav-tab="settings" class="bnav-btn flex flex-col items-center gap-0.5 py-1 text-[10px]">
+        <span class="bnav-pill px-3 py-1 rounded-full transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        </span>
+        <span>Profil</span>
+      </button>
+    </nav>
+  </div>
+
+  <script>
+    if ('serviceWorker' in navigator && location.protocol === 'https:') {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    // Konfigurasi Produksi (diisi saat deploy)
+    const SUPABASE_URL = 'https://lhqinxxgwsrduzdcxpox.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_hqxBef6Zkxng685gxbZuDg_4FBcSo_r';
+    const GOOGLE_CLIENT_ID = '';
+    const DEFAULT_COMPANY_NAME = 'PT Usaha Adi Sanggoro';
+    const SETTINGS_KEY = 'nexaflow_user_settings_v1';
+    const MASTER_EXCEL_FILENAME = 'Buku_Kas_Kecil_NexaFlow.xlsx';
+
+    const CLAIMS_KEY = 'nexaflow_kas_ledger_v1';
+    const INITIAL_BUDGET_KEY = 'nexaflow_kas_initial_v1';
+    const DRIVE_FILE_ID_KEY = 'nexaflow_drive_file_id_v1';
+    const DRIVE_TOKEN_KEY = 'nexaflow_drive_token_v1';
+    const DRIVE_FOLDER_ID_KEY = 'nexaflow_drive_receipts_folder_v1';
+    const AUTO_EXPORT_KEY = 'nexaflow_auto_export_v1';
+    const AVATAR_KEY = 'nexaflow_user_avatar_v1';
+
+    function sampleReceipt(merchant, amountText) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="220" viewBox="0 0 320 220">
+        <rect width="320" height="220" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2" rx="12"/>
+        <text x="160" y="38" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#1e293b">${merchant}</text>
+        <line x1="24" y1="54" x2="296" y2="54" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+        <text x="24" y="88" font-family="monospace" font-size="12" fill="#475569">Bukti Transaksi Sah</text>
+        <text x="24" y="114" font-family="monospace" font-size="12" fill="#475569">Metode: Tunai / QRIS</text>
+        <line x1="24" y1="134" x2="296" y2="134" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+        <text x="24" y="168" font-family="monospace" font-size="15" font-weight="bold" fill="#0f172a">TOTAL: ${amountText}</text>
+      </svg>`;
+      return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+    }
+
+    const DEFAULT_ENTRIES = [
+      {
+        id: '1',
+        voucher_no: 'BKK-01',
+        entry_type: 'credit',
+        funding_type: 'petty_cash',
+        category: 'Transportasi BBM',
+        amount: 25000,
+        transaction_date: '2026-11-20',
+        description: 'BBM operasional',
+        receipt_url: sampleReceipt('PERTAMINA SPBU', 'Rp 25.000')
+      },
+      {
+        id: '2',
+        voucher_no: 'BKK-02',
+        entry_type: 'credit',
+        funding_type: 'petty_cash',
+        category: 'ATK',
+        amount: 220000,
+        transaction_date: '2026-11-22',
+        description: 'Kertas HVS 80gram & Pulpen',
+        receipt_url: sampleReceipt('ATK JAYA MANDIRI', 'Rp 220.000')
+      },
+      {
+        id: '3',
+        voucher_no: 'BKM-01',
+        entry_type: 'debit',
+        funding_type: 'petty_cash',
+        category: '',
+        amount: 500000,
+        transaction_date: '2026-11-24',
+        description: 'Transfer dari Kantor',
+        receipt_url: ''
+      },
+      {
+        id: '4',
+        voucher_no: 'BKK-03',
+        entry_type: 'credit',
+        funding_type: 'petty_cash',
+        category: 'Expedisi',
+        amount: 40000,
+        transaction_date: '2026-11-25',
+        description: 'Kirim paket JNE',
+        receipt_url: sampleReceipt('JNE EXPRESS', 'Rp 40.000')
+      },
+      {
+        id: '5',
+        voucher_no: 'BKK-04',
+        entry_type: 'credit',
+        funding_type: 'petty_cash',
+        category: 'Materai',
+        amount: 100000,
+        transaction_date: '2026-11-26',
+        description: 'Beli Materai 10000',
+        receipt_url: sampleReceipt('KANTOR POS', 'Rp 100.000')
+      },
+      {
+        id: '6',
+        voucher_no: 'BKK-05',
+        entry_type: 'credit',
+        funding_type: 'reimbursement',
+        category: 'Konsumsi',
+        amount: 185000,
+        transaction_date: '2026-11-28',
+        description: 'Konsumsi dinas luar',
+        receipt_url: sampleReceipt('RESTO NUSANTARA', 'Rp 185.000')
+      }
+    ];
+
+    let state = {
+      screen: 'login',
+      user: { name: 'Budi Santoso', email: 'budi.santoso@gmail.com' },
+      entries: loadEntries(),
+      selectedId: null,
+      editingId: null,
+      selectedMonth: new Date().toISOString().slice(0, 7),
+      hrdEmployee: null,
+      hrdSettings: null,
+      myPayslips: [],
+      myLeaves: [],
+      myAssets: [],
+      realtimeChannel: null,
+      realtimeTimer: null,
+      uploadedReceipt: null,
+      formMode: 'expense', // 'expense' | 'overtime'
+      driveToken: null,
+      supabase: null
+    };
+
+    let reportChartInstance = null;
+
+    function loadEntries() {
+      try {
+        const raw = localStorage.getItem(CLAIMS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch (e) {}
+      return [];
+    }
+
+    function saveEntries() {
+      try { localStorage.setItem(CLAIMS_KEY, JSON.stringify(state.entries)); } catch (e) {}
+    }
+
+    function loadUserSettings() {
+      try {
+        const raw = localStorage.getItem(SETTINGS_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return {};
+    }
+
+    function saveUserSettings(obj) {
+      try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(obj)); } catch (e) {}
+    }
+
+    function loadCompanyName() {
+      const s = loadUserSettings();
+      return s.company || DEFAULT_COMPANY_NAME;
+    }
+
+    function loadDivision() {
+      const s = loadUserSettings();
+      return s.division || '';
+    }
+
+    function loadInitialBudget() {
+      try {
+        const v = Number(localStorage.getItem(INITIAL_BUDGET_KEY));
+        if (!isNaN(v) && v >= 0) return v;
+      } catch (e) {}
+      return 0;
+    }
+
+    function loadAutoExport() {
+      try {
+        const v = localStorage.getItem(AUTO_EXPORT_KEY);
+        return v === null ? true : v === '1';
+      } catch (e) { return true; }
+    }
+
+    function saveAutoExport(flag) {
+      try { localStorage.setItem(AUTO_EXPORT_KEY, flag ? '1' : '0'); } catch (e) {}
+    }
+
+    function dataUrlToBlob(dataUrl) {
+      const parts = dataUrl.split(',');
+      const mime = parts[0].match(/:(.*?);/)[1];
+      const bin = atob(parts[1]);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return new Blob([arr], { type: mime });
+    }
+
+    async function fetchEntriesFromSupabase() {
+      if (!state.supabase || !state.user.id) return;
+      const email = state.user.email || '';
+      const [kasRes, empRes, setRes, psRes, lvRes, astRes] = await Promise.all([
+        state.supabase.from('kas_entries').select('*').eq('user_id', state.user.id).order('transaction_date', { ascending: false }).order('created_at', { ascending: false }),
+        state.supabase.from('employees').select('*').or(`user_id.eq.${state.user.id},email.ilike.${email}`).maybeSingle(),
+        state.supabase.from('hrd_settings').select('*').eq('id', 1).maybeSingle(),
+        state.supabase.from('payslips').select('*').order('period_month', { ascending: false }),
+        state.supabase.from('leave_requests').select('*').order('created_at', { ascending: false }),
+        state.supabase.from('technician_assets').select('*').order('created_at', { ascending: false })
+      ]);
+      if (!empRes.data || empRes.data.is_active === false) {
+        toast(!empRes.data ? 'Email belum terdaftar di HRD. Hubungi HRD ASNET.' : 'Akun Anda dinonaktifkan oleh HRD', 'error');
+        await state.supabase.auth.signOut();
+        go('login');
+        return;
+      }
+      state.hrdEmployee = empRes.data;
+      if (empRes.data.full_name) state.user.name = empRes.data.full_name;
+      const divFull = empRes.data.division ? `${empRes.data.division}${empRes.data.role_title ? ' · ' + empRes.data.role_title : ''}` : '';
+      if (divFull) saveUserSettings({ name: state.user.name, division: divFull, company: (setRes.data && setRes.data.company_name) || loadCompanyName() });
+
+      if (setRes.data) state.hrdSettings = setRes.data;
+      if (!kasRes.error && Array.isArray(kasRes.data)) { state.entries = kasRes.data; saveEntries(); }
+      state.myPayslips = psRes.data || [];
+      state.myLeaves = lvRes.data || [];
+      state.myAssets = astRes.data || [];
+      renderAll();
+    }
+
+    async function uploadReceiptToSupabase(dataUrl) {
+      if (!state.supabase || !state.user.id || !dataUrl.startsWith('data:')) return dataUrl;
+      const blob = dataUrlToBlob(dataUrl);
+      const ext = (blob.type.split('/')[1] || 'jpg').replace(/[^a-z0-9]/gi, '');
+      const filePath = `${state.user.id}/${Date.now()}.${ext}`;
+      const { error } = await state.supabase.storage.from('receipts').upload(filePath, blob, { contentType: blob.type });
+      if (error) {
+        toast('Gagal upload foto: ' + error.message, 'error');
+        return dataUrl;
+      }
+      const { data } = state.supabase.storage.from('receipts').getPublicUrl(filePath);
+      return data.publicUrl || dataUrl;
+    }
+
+    async function getOrCreateDriveReceiptsFolder() {
+      if (!state.driveToken) return null;
+      let folderId = '';
+      try { folderId = localStorage.getItem(DRIVE_FOLDER_ID_KEY) || ''; } catch (e) {}
+      if (folderId) return folderId;
+      try {
+        const meta = { name: 'Bukti Struk NexaFlow', mimeType: 'application/vnd.google-apps.folder' };
+        const res = await fetch('https://www.googleapis.com/drive/v3/files?fields=id', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${state.driveToken}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify(meta)
+        });
+        if (res.ok) {
+          const d = await res.json();
+          try { localStorage.setItem(DRIVE_FOLDER_ID_KEY, d.id); } catch (e) {}
+          return d.id;
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    async function uploadReceiptToGoogleDrive(dataUrl, fileName) {
+      if (!state.driveToken || !dataUrl.startsWith('data:')) return null;
+      try {
+        const blob = dataUrlToBlob(dataUrl);
+        const folderId = await getOrCreateDriveReceiptsFolder();
+        const meta = { name: fileName || `struk_${Date.now()}.jpg` };
+        if (folderId) meta.parents = [folderId];
+        const form = new FormData();
+        form.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
+        form.append('file', blob);
+        const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${state.driveToken}` },
+          body: form
+        });
+        if (res.ok) {
+          const d = await res.json();
+          try {
+            await fetch(`https://www.googleapis.com/drive/v3/files/${d.id}/permissions`, {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${state.driveToken}`, 'Content-Type': 'application/json' },
+              body: JSON.stringify({ role: 'reader', type: 'anyone' })
+            });
+          } catch (permErr) {}
+          return d.webViewLink || `https://drive.google.com/file/d/${d.id}/view`;
+        }
+        if (res.status === 401 || res.status === 403) {
+          toast('Izin Google Drive belum aktif, ketuk Hubungkan Drive di Profil', 'error');
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    async function applySupabaseSession(session) {
+      if (!session || !session.user) return;
+      if (state.user.id && state.user.id !== session.user.id) { state.entries = []; saveEntries(); }
+      state.user.id = session.user.id;
+      state.user.email = session.user.email || state.user.email;
+      state.user.name = (session.user.user_metadata && session.user.user_metadata.full_name) ||
+        state.user.email.split('@')[0].replace(/[._]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+      if (session.user.user_metadata && (session.user.user_metadata.avatar_url || session.user.user_metadata.picture)) {
+        state.user.avatar = session.user.user_metadata.avatar_url || session.user.user_metadata.picture;
+      }
+      if (session.provider_token) {
+        state.driveToken = session.provider_token;
+        try { localStorage.setItem(DRIVE_TOKEN_KEY, session.provider_token); } catch (e) {}
+      } else {
+        try { state.driveToken = localStorage.getItem(DRIVE_TOKEN_KEY) || null; } catch (e) {}
+      }
+      await fetchEntriesFromSupabase();
+      subscribeEmployeeRealtime();
+      go('home');
+    }
+
+    function subscribeEmployeeRealtime() {
+      if (!state.supabase || !state.user.id || state.realtimeChannel) return;
+      const scheduleSync = () => {
+        clearTimeout(state.realtimeTimer);
+        state.realtimeTimer = setTimeout(() => fetchEntriesFromSupabase(), 350);
+      };
+      state.realtimeChannel = state.supabase
+        .channel(`emp-live-${state.user.id}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'kas_entries', filter: `user_id=eq.${state.user.id}` }, payload => {
+          scheduleSync();
+          if (payload.eventType === 'UPDATE' && payload.new) {
+            const st = payload.new.approval_status;
+            if (payload.new.payout_status === 'paid') toast('Reimbursement Anda sudah dibayar HRD!', 'success');
+            else if (st === 'approved') toast('Pengajuan Anda disetujui HRD', 'success');
+            else if (st === 'rejected') toast('Pengajuan ditolak HRD — cek alasannya di Riwayat', 'error');
+          }
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'employees' }, scheduleSync)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'hrd_settings' }, scheduleSync)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'payslips' }, scheduleSync)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'leave_requests', filter: `user_id=eq.${state.user.id}` }, scheduleSync)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'technician_assets' }, scheduleSync)
+        .subscribe();
+    }
+
+    async function initSupabaseClient() {
+      if (SUPABASE_URL && SUPABASE_ANON_KEY && typeof window.supabase !== 'undefined') {
+        state.supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        const { data } = await state.supabase.auth.getSession();
+        if (data && data.session) {
+          await applySupabaseSession(data.session);
+        }
+        state.supabase.auth.onAuthStateChange((_event, session) => {
+          if (session && state.screen === 'login') {
+            applySupabaseSession(session);
+          }
+        });
+      }
+    }
+
+    function rp(num) {
+      return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
+    }
+
+    function parseNominalInput(val) {
+      const digits = String(val || '').replace(/\D/g, '');
+      return digits ? Number(digits) : 0;
+    }
+
+    function bindThousandFormatter(el) {
+      el.addEventListener('input', () => {
+        const digits = el.value.replace(/\D/g, '');
+        el.value = digits ? Number(digits).toLocaleString('id-ID') : '';
+      });
+    }
+
+    function fmtDate(iso) {
+      if (!iso) return '-';
+      const d = new Date(iso + 'T00:00:00');
+      if (isNaN(d.getTime())) return iso;
+      return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+    }
+
+    function fundingLabel(ft) {
+      return ft === 'petty_cash' ? 'Kas Kecil' : 'Reimbursement';
+    }
+
+    function fundingBadge(ft, entryType) {
+      if (entryType === 'debit') {
+        return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">Kas Masuk</span>';
+      }
+      if (entryType === 'overtime') {
+        return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700">Lembur</span>';
+      }
+      return ft === 'petty_cash'
+        ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-100 text-violet-700">Kas Kecil</span>'
+        : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-700">Reimburse</span>';
+    }
+
+    function approvalBadge(c) {
+      if (c.entry_type === 'debit') return '';
+      const st = c.approval_status || 'pending';
+      if (st === 'approved') {
+        if (c.funding_type === 'reimbursement') {
+          return c.payout_status === 'paid'
+            ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">Dibayar ${c.paid_date || 'Jumat'}</span>`
+            : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-700">ACC · Bayar Jumat</span>';
+        }
+        return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">Disetujui HRD</span>';
+      }
+      if (st === 'rejected') {
+        return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">Ditolak HRD</span>';
+      }
+      return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700">Menunggu HRD</span>';
+    }
+
+    function toast(msg, type = 'info') {
+      const box = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const cls = type === 'error' ? 'bg-red-600' : type === 'success' ? 'bg-emerald-700' : 'bg-slate-900';
+      el.className = `pointer-events-auto ${cls} text-white text-xs font-semibold px-4 py-3 rounded-2xl shadow-lg text-center`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 2800);
+    }
+
+    function go(screenId) {
+      state.screen = screenId;
+      document.querySelectorAll('.screen').forEach(s => {
+        s.classList.toggle('hidden', s.id !== `screen-${screenId}`);
+      });
+      const showNav = screenId !== 'login';
+      document.getElementById('bottomNav').classList.toggle('hidden', !showNav);
+
+      const curTab = screenId === 'detail' ? 'history' : screenId;
+      document.querySelectorAll('.bnav-btn').forEach(b => {
+        const active = b.dataset.navTab === curTab;
+        const pill = b.querySelector('.bnav-pill');
+        b.classList.toggle('text-brand-600', active);
+        b.classList.toggle('font-bold', active);
+        b.classList.toggle('text-slate-500', !active);
+        b.classList.toggle('font-medium', !active);
+        if (pill) {
+          pill.classList.toggle('bg-brand-100', active);
+          pill.classList.toggle('text-brand-600', active);
+        }
+      });
+      renderAll();
+    }
+
+    function getAvailableMonths() {
+      const set = new Set([new Date().toISOString().slice(0, 7)]);
+      state.entries.forEach(e => {
+        if (e.transaction_date && e.transaction_date.length >= 7) set.add(e.transaction_date.slice(0, 7));
+      });
+      return Array.from(set).sort().reverse();
+    }
+
+    function getTotals(monthYm) {
+      const baseInitial = loadInitialBudget();
+      const targetYm = monthYm || 'ALL';
+      const priorEntries = targetYm === 'ALL' ? [] : state.entries.filter(e => (e.transaction_date || '') < `${targetYm}-01`);
+      const priorDebit = priorEntries.filter(e => e.entry_type === 'debit').reduce((a, e) => a + Number(e.amount || 0), 0);
+      const priorCredit = priorEntries.filter(e => e.entry_type === 'credit').reduce((a, e) => a + Number(e.amount || 0), 0);
+      const initial = baseInitial + priorDebit - priorCredit;
+
+      const scoped = targetYm === 'ALL' ? state.entries : state.entries.filter(e => (e.transaction_date || '').startsWith(targetYm));
+      const totalDebit = scoped.filter(e => e.entry_type === 'debit').reduce((a, e) => a + Number(e.amount || 0), 0);
+      const totalCredit = scoped.filter(e => e.entry_type === 'credit').reduce((a, e) => a + Number(e.amount || 0), 0);
+      const otItems = scoped.filter(e => e.entry_type === 'overtime');
+      const totalOtHours = otItems.reduce((a, e) => a + Number(e.overtime_hours || 0), 0);
+      const totalOtAmount = otItems.reduce((a, e) => a + Number(e.amount || 0), 0);
+      const kasMasukTotal = initial + totalDebit;
+      const saldoAkhir = kasMasukTotal > 0 ? (kasMasukTotal - totalCredit) : 0;
+      return { initial, totalDebit, totalCredit, totalOtHours, totalOtAmount, saldoAkhir, kasMasukTotal, scoped };
+    }
+
+    function renderHomeAvatar() {
+      let savedAvatar = '';
+      try { savedAvatar = localStorage.getItem(AVATAR_KEY + '_' + (state.user.email || 'default')) || ''; } catch (e) {}
+      const photoUrl = savedAvatar || state.user.avatar || '';
+      const initials = (state.user.name || 'NF').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'NF';
+      [['homeAvatarImg', 'homeAvatarInitials'], ['setAvatarImg', 'setAvatarInitials']].forEach(([iId, tId]) => {
+        const imgEl = document.getElementById(iId);
+        const initEl = document.getElementById(tId);
+        if (!imgEl || !initEl) return;
+        initEl.textContent = initials;
+        if (photoUrl) {
+          imgEl.src = photoUrl;
+          imgEl.classList.remove('hidden');
+          initEl.classList.add('hidden');
+        } else {
+          imgEl.classList.add('hidden');
+          initEl.classList.remove('hidden');
+        }
+      });
+    }
+
+    function renderHome() {
+      const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+      const monthSel = document.getElementById('homeMonthFilter');
+      const months = getAvailableMonths();
+      monthSel.innerHTML = `<option value="ALL">Semua Bulan</option>` + months.map(ym => {
+        const [y, m] = ym.split('-');
+        return `<option value="${ym}">${monthNames[Number(m) - 1] || m} ${y}</option>`;
+      }).join('');
+      monthSel.value = state.selectedMonth;
+
+      const { initial, totalDebit, totalCredit, totalOtHours, totalOtAmount, saldoAkhir, kasMasukTotal, scoped } = getTotals(state.selectedMonth);
+      document.getElementById('homeOvertimeAmount').textContent = rp(totalOtAmount);
+      document.getElementById('homeOvertimeHours').textContent = `Total durasi: ${totalOtHours.toFixed(1).replace('.0', '')} Jam`;
+
+      document.getElementById('homeGreeting').textContent = `Halo, ${state.user.name}`;
+      renderHomeAvatar();
+      const divText = loadDivision();
+      const divPrefix = divText ? `${divText} · ` : '';
+      document.getElementById('homeDriveStatus').textContent = state.driveToken
+        ? `${divPrefix}Auto-Sync Drive: ${state.user.email}`
+        : `${divPrefix}${state.user.email}`;
+
+      document.getElementById('homePettyBalance').textContent = (saldoAkhir < 0 ? '-' : '') + rp(Math.abs(saldoAkhir));
+      document.getElementById('homePettyUsed').textContent = `Kas Masuk: ${rp(initial + totalDebit)} · Keluar: ${rp(totalCredit)}`;
+      document.getElementById('empTotalMonth').textContent = rp(totalCredit);
+
+      const diffEl = document.getElementById('homeCashDiffBadge');
+      if (kasMasukTotal <= 0) {
+        diffEl.textContent = 'Rp 0 (Belum ada Kas)';
+        diffEl.className = 'px-2.5 py-0.5 rounded-full font-bold bg-slate-700 text-slate-200';
+      } else if (saldoAkhir >= 0) {
+        diffEl.textContent = `+${rp(saldoAkhir)} (Plus)`;
+        diffEl.className = 'px-2.5 py-0.5 rounded-full font-bold bg-emerald-500/20 text-emerald-300';
+      } else {
+        diffEl.textContent = `-${rp(Math.abs(saldoAkhir))} (Minus)`;
+        diffEl.className = 'px-2.5 py-0.5 rounded-full font-bold bg-red-500/25 text-red-200';
+      }
+
+      document.getElementById('homeEntryCountHint').textContent = `${scoped.length} catatan bulan ini`;
+      const expScoped = scoped.filter(r => r.entry_type !== 'debit');
+      const cardEl = document.getElementById('homeHrdStatusCard');
+      if (expScoped.length) {
+        const cntPending = expScoped.filter(r => (r.approval_status || 'pending') === 'pending').length;
+        const cntAcc = expScoped.filter(r => r.approval_status === 'approved').length;
+        const cntRej = expScoped.filter(r => r.approval_status === 'rejected').length;
+        cardEl.classList.remove('hidden');
+        document.getElementById('homeHrdStatusGrid').innerHTML = `
+          <div class="rounded-2xl bg-amber-50 border border-amber-200/70 p-2">
+            <div class="text-sm font-extrabold text-amber-700">${cntPending}</div>
+            <div class="text-[10px] font-semibold text-amber-800">Menunggu</div>
+          </div>
+          <div class="rounded-2xl bg-emerald-50 border border-emerald-200/70 p-2">
+            <div class="text-sm font-extrabold text-emerald-700">${cntAcc}</div>
+            <div class="text-[10px] font-semibold text-emerald-800">Disetujui</div>
+          </div>
+          <div class="rounded-2xl bg-rose-50 border border-rose-200/70 p-2">
+            <div class="text-sm font-extrabold text-rose-700">${cntRej}</div>
+            <div class="text-[10px] font-semibold text-rose-800">Ditolak</div>
+          </div>
+        `;
+      } else {
+        cardEl.classList.add('hidden');
+      }
+
+      const categories = ['Transportasi BBM', 'Konsumsi', 'Expedisi', 'ATK', 'Materai', 'Lain-lain'];
+      const catTotals = categories.map(cat =>
+        scoped.filter(r => r.entry_type === 'credit' && r.category === cat).reduce((s, r) => s + Number(r.amount || 0), 0)
+      );
+      const homeCtx = document.getElementById('homeCategoryChart');
+      if (homeCtx && typeof Chart !== 'undefined') {
+        if (reportChartInstance) reportChartInstance.destroy();
+        reportChartInstance = new Chart(homeCtx, {
+          type: 'doughnut',
+          data: {
+            labels: categories,
+            datasets: [{
+              data: catTotals,
+              backgroundColor: ['#1a73e8', '#16a34a', '#f59e0b', '#8b5cf6', '#ec4899', '#64748b'],
+              borderWidth: 0
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'right', labels: { boxWidth: 10, font: { size: 11 } } } }
+          }
+        });
+      }
+    }
+
+    function renderHistory() {
+      const q = (document.getElementById('historySearchInput').value || '').trim().toLowerCase();
+      const list = state.entries.filter(c => {
+        if (!q) return true;
+        return (c.description || '').toLowerCase().includes(q) ||
+          (c.category || '').toLowerCase().includes(q) ||
+          (c.voucher_no || '').toLowerCase().includes(q);
+      });
+      document.getElementById('historyTotalBadge').textContent = `${list.length} catatan`;
+      const container = document.getElementById('historyList');
+      if (list.length === 0) {
+        container.innerHTML = `<div class="bg-white rounded-3xl p-6 text-center text-xs text-slate-400 border border-slate-200">Belum ada catatan transaksi.</div>`;
+        return;
+      }
+      container.innerHTML = list.map(c => `
+        <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 space-y-1.5">
+          <button type="button" data-open-detail="${c.id}" class="w-full text-left space-y-1.5 active:opacity-80 transition">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-1.5">
+                ${fundingBadge(c.funding_type, c.entry_type)}
+                <span class="text-xs font-bold text-slate-800">${c.voucher_no} · ${c.entry_type === 'debit' ? 'Kas Masuk' : c.category}</span>
+              </div>
+              <span class="text-xs font-extrabold ${c.entry_type === 'debit' ? 'text-emerald-600' : 'text-slate-900'}">${c.entry_type === 'overtime' && !Number(c.amount) ? `${c.overtime_hours || 0} Jam` : (c.entry_type === 'debit' ? '+' : '') + rp(c.amount)}</span>
+            </div>
+            <div class="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+              <span class="truncate pr-2">${fmtDate(c.transaction_date)} · ${c.description || '-'}</span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${approvalBadge(c)}
+                <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+              </div>
+            </div>
+            ${c.approval_status === 'rejected' && c.reject_reason ? `<div class="text-[11px] text-rose-600 font-medium bg-rose-50 px-2.5 py-1 rounded-xl">Alasan ditolak: ${c.reject_reason}</div>` : ''}
+          </button>
+          ${c.entry_type === 'debit' ? `
+          <div class="flex justify-end pt-1 border-t border-slate-100">
+            <button type="button" data-delete-claim="${c.id}" class="px-3 py-1 rounded-full bg-red-50 text-red-600 text-[11px] font-bold border border-red-200 active:bg-red-100">Hapus Saldo Kas</button>
+          </div>` : ''}
+        </div>
+      `).join('');
+    }
+
+    function renderDetail() {
+      const c = state.entries.find(x => x.id === state.selectedId);
+      if (!c) return;
+      document.getElementById('detailContent').innerHTML = `
+        <div class="bg-white rounded-3xl p-5 border border-slate-200/80 text-center space-y-1.5">
+          ${fundingBadge(c.funding_type, c.entry_type)}
+          <p class="text-[11px] text-slate-500">No. Bukti: ${c.voucher_no}</p>
+          <div class="text-2xl font-extrabold text-slate-900 pt-1">${c.entry_type === 'debit' ? '+' : ''}${rp(c.amount)}</div>
+        </div>
+        <div class="bg-white rounded-3xl p-4 border border-slate-200/80 space-y-3 text-xs">
+          <div><span class="text-slate-400 block">Tanggal Transaksi</span><strong class="text-slate-800">${fmtDate(c.transaction_date)}</strong></div>
+          <div><span class="text-slate-400 block">Jenis / Sumber Dana</span><strong class="text-slate-800">${c.entry_type === 'debit' ? 'Kas Masuk (Debet)' : fundingLabel(c.funding_type)}</strong></div>
+          ${c.entry_type !== 'debit' ? `<div><span class="text-slate-400 block">Kategori</span><strong class="text-slate-800">${c.category}</strong></div>` : ''}
+          ${c.entry_type === 'overtime' ? `<div><span class="text-slate-400 block">Jam &amp; Tarif Lembur</span><strong class="text-slate-800">${c.overtime_start || '-'} - ${c.overtime_end || '-'} (${c.overtime_hours || 0} Jam × ${rp(c.overtime_rate || 0)}/jam)</strong></div>` : ''}
+          <div><span class="text-slate-400 block">Keterangan</span><strong class="text-slate-800">${c.description || '-'}</strong></div>
+          ${c.receipt_url ? (() => {
+            const m = String(c.receipt_url).match(/\/d\/([a-zA-Z0-9_-]+)/);
+            const previewSrc = m ? `https://drive.google.com/thumbnail?id=${m[1]}&sz=w800` : c.receipt_url;
+            return `
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-slate-400">Foto Bukti</span>
+                ${/^https?:\/\//i.test(c.receipt_url) ? `<a href="${c.receipt_url}" target="_blank" rel="noopener" class="text-[11px] font-bold text-brand-600 hover:underline">Buka Asli &rarr;</a>` : ''}
+              </div>
+              <button data-zoom-img="${previewSrc}" class="block w-full rounded-2xl overflow-hidden border border-slate-200 bg-slate-50">
+                <img src="${previewSrc}" alt="Bukti" class="max-h-48 w-full object-contain" />
+              </button>
+            </div>`;
+          })() : ''}
+        </div>
+        ${c.entry_type !== 'debit' ? `
+        <div class="bg-white rounded-3xl p-4 border border-slate-200/80 space-y-2 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="text-slate-400">Status Persetujuan HRD</span>
+            ${approvalBadge(c)}
+          </div>
+          ${c.approval_status === 'rejected' && c.reject_reason ? `<div class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 font-medium"><b>Alasan Penolakan:</b> ${c.reject_reason}</div>` : ''}
+          ${c.funding_type === 'reimbursement' && c.approval_status === 'approved' ? `<div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-medium">${c.payout_status === 'paid' ? `Reimbursement telah dibayarkan pada <b>${c.paid_date}</b>.` : 'Reimbursement sudah disetujui dan dijadwalkan cair <b>hari Jumat</b> ke rekening Anda.'}</div>` : ''}
+        </div>` : ''}
+        <div class="grid grid-cols-2 gap-2.5">
+          ${c.entry_type !== 'debit' ? `<button data-edit-claim="${c.id}" class="py-3.5 rounded-full bg-brand-50 text-brand-600 text-xs font-bold border border-brand-200 active:bg-brand-100 transition">Edit Catatan</button>` : '<div></div>'}
+          <button data-delete-claim="${c.id}" class="py-3.5 rounded-full bg-red-50 text-red-600 text-xs font-bold border border-red-200 active:bg-red-100 transition">Hapus Catatan</button>
+        </div>
+      `;
+    }
+
+    function getReportFiltered() {
+      const s = document.getElementById('repStart').value;
+      const e = document.getElementById('repEnd').value;
+      return state.entries.filter(c => (!s || c.transaction_date >= s) && (!e || c.transaction_date <= e));
+    }
+
+    function renderReports() {
+      const rows = getReportFiltered();
+      const totalOut = rows.filter(r => r.entry_type !== 'debit').reduce((a, c) => a + Number(c.amount || 0), 0);
+      const { saldoAkhir } = getTotals();
+
+      document.getElementById('repTotalClaim').textContent = rp(totalOut);
+      let sheetId = '';
+      try { sheetId = localStorage.getItem(DRIVE_FILE_ID_KEY) || ''; } catch (e) {}
+      const linkEl = document.getElementById('openSheetLink');
+      if (sheetId) {
+        linkEl.href = `https://docs.google.com/spreadsheets/d/${sheetId}`;
+        linkEl.classList.remove('hidden');
+      } else {
+        linkEl.classList.add('hidden');
+      }
+      const diffEl = document.getElementById('repCashDiff');
+      if (saldoAkhir >= 0) {
+        diffEl.textContent = `+${rp(saldoAkhir)}`;
+        diffEl.className = 'text-base font-extrabold text-emerald-400 mt-1';
+      } else {
+        diffEl.textContent = `-${rp(Math.abs(saldoAkhir))}`;
+        diffEl.className = 'text-base font-extrabold text-red-400 mt-1';
+      }
+
+
+    }
+
+    function renderSettings() {
+      const s = loadUserSettings();
+      if (s.name) state.user.name = s.name;
+      document.getElementById('setEmailText').textContent = state.user.email || '-';
+      document.getElementById('setName').value = state.user.name || '';
+      document.getElementById('setDivision').value = s.division || '';
+      document.getElementById('setCompany').value = loadCompanyName();
+      const ib = loadInitialBudget();
+      document.getElementById('setInitialBudget').value = ib ? ib.toLocaleString('id-ID') : '0';
+      const pill = document.getElementById('setDriveStatusPill');
+      if (state.driveToken) {
+        pill.textContent = 'Terhubung ke Drive';
+        pill.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700';
+      } else {
+        pill.textContent = 'Belum Terhubung';
+        pill.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600';
+      }
+      const bioCard = document.getElementById('empBiodataCard');
+      if (state.hrdEmployee) {
+        const e = state.hrdEmployee;
+        bioCard.classList.remove('hidden');
+        const docsCard = document.getElementById('empDocsCard');
+        if (docsCard) docsCard.classList.remove('hidden');
+        const docsBox = document.getElementById('myDocsList');
+        const docsArr = Array.isArray(e.docs) ? e.docs : [];
+        if (docsBox) {
+          docsBox.innerHTML = docsArr.length ? docsArr.map(d => `
+            <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
+              <span class="font-semibold text-slate-800">${d.type || 'Dokumen'}</span>
+              <span class="text-[10px] text-emerald-700 font-bold">Tersimpan Privat</span>
+            </div>
+          `).join('') : '<div class="text-slate-400">Belum ada dokumen diunggah.</div>';
+        }
+        document.getElementById('bioNikBadge').textContent = e.nik || '-';
+        document.getElementById('bioDivision').textContent = e.division || '-';
+        document.getElementById('bioRole').textContent = e.role_title || '-';
+        document.getElementById('bioStatus').textContent = `${e.employment_status || '-'} (${e.contract_end || '-'})`;
+        document.getElementById('bioSalary').textContent = rp(e.salary || 0);
+        document.getElementById('setEmpPhone').value = e.phone || '';
+        document.getElementById('setEmpBank').value = e.bank_name || 'BCA';
+        document.getElementById('setEmpBankAcc').value = e.bank_account || '';
+      } else {
+        bioCard.classList.add('hidden');
+      }
+      const psBox = document.getElementById('myPayslipsList');
+      if (psBox) {
+        psBox.innerHTML = state.myPayslips.length ? state.myPayslips.map(sl => `
+          <div class="flex items-center justify-between p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
+            <div>
+              <div class="font-bold text-slate-900">Periode ${sl.period_month}</div>
+              <div class="text-[11px] text-slate-500">Pokok ${rp(sl.base_salary)} + Lembur ${rp(sl.overtime_total)}</div>
+            </div>
+            <div class="text-right">
+              <div class="font-extrabold text-emerald-700">${rp(sl.net_salary)}</div>
+              <button type="button" data-emp-print-slip="${sl.id}" class="text-[10px] font-bold text-brand-600 hover:underline">Cetak PDF</button>
+            </div>
+          </div>
+        `).join('') : '<div class="text-slate-400">Belum ada slip gaji diterbitkan HRD.</div>';
+      }
+      const astBox = document.getElementById('myAssetsList');
+      if (astBox) {
+        astBox.innerHTML = state.myAssets.length ? state.myAssets.map(a => `
+          <div class="flex items-center justify-between p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
+            <div>
+              <div class="font-bold text-slate-900">${a.asset_name}</div>
+              <div class="text-[11px] text-slate-500">${a.category} · SN: ${a.serial_number}</div>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${a.condition_status === 'Baik' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${a.condition_status}</span>
+          </div>
+        `).join('') : '<div class="text-slate-400">Belum ada alat lapangan tercatat atas nama Anda.</div>';
+      }
+      renderMyLeaves();
+      renderHomeAvatar();
+    }
+
+    function renderAll() {
+      const s = loadUserSettings();
+      if (s.name) state.user.name = s.name;
+      renderHome();
+      renderHistory();
+      renderDetail();
+      renderReports();
+      renderSettings();
+    }
+
+    function buildMonthLedgerSheet(monthEntries, monthLabel, initialBalance) {
+      const categories = ['Transportasi BBM', 'Konsumsi', 'Expedisi', 'ATK', 'Materai', 'Lain-lain'];
+      const sorted = monthEntries.slice().sort((a, b) => (a.transaction_date || '').localeCompare(b.transaction_date || ''));
+
+      const aoa = [
+        ['BUKU KAS KECIL (PETTY CASH BOOK)', null, null, null, null, null, null, null, null, null],
+        ['Laporan Keuangan & Pengeluaran Operasional', null, null, null, null, null, null, null, null, null],
+        [null, null, null, null, null, null, null, null, null, null],
+        ['Perusahaan', null, loadCompanyName(), null, null, null, null, null, null, null],
+        ['Karyawan / Divisi', null, loadDivision() ? `${state.user.name} (${loadDivision()})` : state.user.name, null, null, null, null, null, null, null],
+        ['Periode', null, monthLabel, null, null, null, null, null, null, null],
+        ['Saldo Awal Kas', null, initialBalance, null, null, null, null, null, null, null],
+        [null, null, null, null, null, null, null, null, null, null],
+        ['No', 'Tanggal', 'No. Bukti', 'Sumber Dana', 'Keterangan', 'Kategori', 'Debet (Masuk)', 'Kredit (Keluar)', 'Saldo', 'Link Foto Bukti'],
+        [null, null, null, null, 'Saldo Awal Kas Kecil', null, null, null, { f: 'C7' }, null]
+      ];
+
+      sorted.forEach((r, idx) => {
+        const rowNum = 11 + idx;
+        const prevRow = rowNum - 1;
+        const isDebit = r.entry_type === 'debit';
+        aoa.push([
+          { f: 'ROW()-10' },
+          r.transaction_date,
+          r.voucher_no,
+          isDebit ? 'Kas Masuk' : fundingLabel(r.funding_type),
+          r.description || '-',
+          isDebit ? null : r.category,
+          isDebit ? Number(r.amount || 0) : null,
+          isDebit ? null : Number(r.amount || 0),
+          { f: `I${prevRow}+G${rowNum}-H${rowNum}` },
+          ''
+        ]);
+      });
+
+      const lastTxRow = 10 + sorted.length;
+      const totalRow = lastTxRow + 1;
+      aoa.push([
+        'TOTAL', null, null, null, null, null,
+        { f: `SUM(G10:G${lastTxRow})` },
+        { f: `SUM(H10:H${lastTxRow})` },
+        { f: `I${lastTxRow}` },
+        null
+      ]);
+
+      aoa.push([null]);
+      const sumStart = totalRow + 2;
+      aoa.push([null, 'RINGKASAN PER KATEGORI', 'Total (IDR)', null, null, 'RINGKASAN SALDO KAS', 'Jumlah (IDR)', null, null, null]);
+
+      const rightSummary = [
+        ['Saldo Awal', { f: 'C7' }],
+        ['Total Kas Masuk (+)', { f: `G${totalRow}` }],
+        ['Total Pengeluaran (-)', { f: `H${totalRow}` }],
+        ['Saldo Akhir', { f: `G${sumStart + 1}+G${sumStart + 2}-G${sumStart + 3}` }],
+        ['Selisih Cash (Plus/Minus)', { f: `G${sumStart + 4}` }],
+        ['Kas Minus (Talangan)', { f: `MAX(0,-G${sumStart + 4})` }]
+      ];
+
+      categories.forEach((cat, i) => {
+        const rNum = sumStart + 1 + i;
+        const right = rightSummary[i] || [null, null];
+        aoa.push([
+          null,
+          cat,
+          { f: `SUMIF($F$11:$F$${lastTxRow},B${rNum},$H$11:$H$${lastTxRow})` },
+          null,
+          null,
+          right[0],
+          right[1],
+          null, null, null
+        ]);
+      });
+
+      const catTotalRow = sumStart + categories.length + 1;
+      aoa.push([
+        null,
+        'TOTAL KATEGORI',
+        { f: `SUM(C${sumStart + 1}:C${catTotalRow - 1})` },
+        null, null, null, null, null, null, null
+      ]);
+
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!cols'] = [
+        { wch: 6 }, { wch: 13 }, { wch: 11 }, { wch: 14 }, { wch: 30 },
+        { wch: 18 }, { wch: 16 }, { wch: 16 }, { wch: 17 }, { wch: 24 }
+      ];
+      ws['!merges'] = [
+        { s: { r: 0, c: 0 }, e: { r: 0, c: 9 } },
+        { s: { r: 1, c: 0 }, e: { r: 1, c: 9 } }
+      ];
+
+      // Apply clean currency format (#,##0) across numeric cells
+      const range = XLSX.utils.decode_range(ws['!ref']);
+      for (let R = 6; R <= range.e.r; R++) {
+        [2, 6, 7, 8].forEach(C => {
+          const addr = XLSX.utils.encode_cell({ r: R, c: C });
+          if (ws[addr] && (ws[addr].t === 'n' || ws[addr].f)) {
+            ws[addr].z = '#,##0';
+          }
+        });
+      }
+
+      sorted.forEach((r, idx) => {
+        const rowNum = 11 + idx;
+        const cellAddr = XLSX.utils.encode_cell({ r: rowNum - 1, c: 9 });
+        const url = r.receipt_url || '';
+        if (r.entry_type === 'debit') {
+          ws[cellAddr] = { t: 's', v: '-' };
+        } else if (/^https?:\/\//i.test(url) && url.length <= 255) {
+          const safeUrl = url.replace(/"/g, '%22');
+          ws[cellAddr] = {
+            t: 's',
+            f: `HYPERLINK("${safeUrl}","Lihat Foto Bukti")`,
+            l: { Target: url, Tooltip: 'Buka foto bukti' }
+          };
+        } else {
+          ws[cellAddr] = { t: 's', v: 'Foto Lokal' };
+        }
+      });
+
+      return ws;
+    }
+
+    function buildBukuKasWorkbook(sourceEntries) {
+      const wb = XLSX.utils.book_new();
+      const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+      const byMonth = {};
+      sourceEntries.forEach(e => {
+        const dt = e.transaction_date || new Date().toISOString().slice(0, 10);
+        const ym = dt.slice(0, 7);
+        if (!byMonth[ym]) byMonth[ym] = [];
+        byMonth[ym].push(e);
+      });
+
+      const keys = Object.keys(byMonth).sort();
+      let runningInitial = loadInitialBudget();
+
+      keys.forEach(ym => {
+        const [y, m] = ym.split('-');
+        const mShort = (monthNames[Number(m) - 1] || m).slice(0, 3);
+        const mLabel = `${monthNames[Number(m) - 1] || m} ${y}`;
+        const kasItems = byMonth[ym].filter(x => x.entry_type !== 'overtime');
+        if (kasItems.length > 0) {
+          XLSX.utils.book_append_sheet(wb, buildMonthLedgerSheet(kasItems, mLabel, runningInitial), `Kas ${mShort} ${y}`.slice(0, 31));
+          const deb = kasItems.filter(x => x.entry_type === 'debit').reduce((a, x) => a + Number(x.amount || 0), 0);
+          const cre = kasItems.filter(x => x.entry_type === 'credit').reduce((a, x) => a + Number(x.amount || 0), 0);
+          runningInitial = runningInitial + deb - cre;
+        }
+
+        const otItems = byMonth[ym].filter(x => x.entry_type === 'overtime').slice().sort((a, b) => (a.transaction_date || '').localeCompare(b.transaction_date || ''));
+        if (otItems.length > 0) {
+          const otAoa = [
+            ['REKAP LEMBURAN KARYAWAN', null, null, null, null, null, null, null, null, null],
+            ['Perusahaan', loadCompanyName(), null, null, null, null, null, null, null, null],
+            ['Karyawan / Divisi', loadDivision() ? `${state.user.name} (${loadDivision()})` : state.user.name, null, null, null, null, null, null, null, null],
+            ['Periode', mLabel, null, null, null, null, null, null, null, null],
+            [null],
+            ['No', 'Tanggal', 'No. Bukti', 'Jam Mulai', 'Jam Selesai', 'Durasi (Jam)', 'Tarif / Jam (IDR)', 'Estimasi Total (IDR)', 'Pekerjaan / Keterangan', 'Link Foto Bukti']
+          ];
+          otItems.forEach((r, idx) => {
+            const rNum = 7 + idx;
+            const rate = Number(r.overtime_rate || (r.overtime_hours ? Math.round(Number(r.amount || 0) / Number(r.overtime_hours)) : 0));
+            otAoa.push([
+              { f: 'ROW()-6' },
+              r.transaction_date,
+              r.voucher_no,
+              r.overtime_start || '-',
+              r.overtime_end || '-',
+              Number(r.overtime_hours || 0),
+              rate,
+              { f: `F${rNum}*G${rNum}` },
+              r.description || '-',
+              ''
+            ]);
+          });
+          const lastOtRow = 6 + otItems.length;
+          otAoa.push([
+            'TOTAL', null, null, null, null,
+            { f: `SUM(F7:F${lastOtRow})` },
+            null,
+            { f: `SUM(H7:H${lastOtRow})` },
+            null, null
+          ]);
+          const wsOt = XLSX.utils.aoa_to_sheet(otAoa);
+          wsOt['!cols'] = [{ wch: 6 }, { wch: 13 }, { wch: 11 }, { wch: 11 }, { wch: 11 }, { wch: 13 }, { wch: 17 }, { wch: 20 }, { wch: 30 }, { wch: 24 }];
+          const otRange = XLSX.utils.decode_range(wsOt['!ref']);
+          for (let R = 6; R <= otRange.e.r; R++) {
+            [6, 7].forEach(C => {
+              const addr = XLSX.utils.encode_cell({ r: R, c: C });
+              if (wsOt[addr] && (wsOt[addr].t === 'n' || wsOt[addr].f)) wsOt[addr].z = '#,##0';
+            });
+          }
+          otItems.forEach((r, idx) => {
+            const rowNum = 7 + idx;
+            const cellAddr = XLSX.utils.encode_cell({ r: rowNum - 1, c: 9 });
+            const url = r.receipt_url || '';
+            if (/^https?:\/\//i.test(url) && url.length <= 255) {
+              const safeUrl = url.replace(/"/g, '%22');
+              wsOt[cellAddr] = { t: 's', f: `HYPERLINK("${safeUrl}","Lihat Foto Bukti")`, l: { Target: url } };
+            } else {
+              wsOt[cellAddr] = { t: 's', v: url ? 'Foto Lokal' : '-' };
+            }
+          });
+          XLSX.utils.book_append_sheet(wb, wsOt, `Lembur ${mShort} ${y}`.slice(0, 31));
+        }
+      });
+
+      return wb;
+    }
+
+    async function findExistingDriveSpreadsheetId() {
+      if (!state.driveToken) return '';
+      try {
+        const q = encodeURIComponent("name='Buku Kas Kecil NexaFlow' and mimeType='application/vnd.google-apps.spreadsheet' and trashed=false");
+        const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)&pageSize=1`, {
+          headers: { Authorization: `Bearer ${state.driveToken}` }
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.files && data.files.length > 0) {
+            try { localStorage.setItem(DRIVE_FILE_ID_KEY, data.files[0].id); } catch (e) {}
+            return data.files[0].id;
+          }
+        }
+      } catch (e) {}
+      return '';
+    }
+
+    async function syncWorkbookToGoogleDrive(wb) {
+      if (!state.driveToken) return false;
+      try {
+        const wbArray = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+        const blob = new Blob([wbArray], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        let fileId = '';
+        try { fileId = localStorage.getItem(DRIVE_FILE_ID_KEY) || ''; } catch (e) {}
+        if (!fileId) fileId = await findExistingDriveSpreadsheetId();
+
+        if (fileId) {
+          const res = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, {
+            method: 'PATCH',
+            headers: { Authorization: `Bearer ${state.driveToken}`, 'Content-Type': blob.type },
+            body: blob
+          });
+          if (res.ok) return true;
+          if (res.status === 401) {
+            state.driveToken = null;
+            try { localStorage.removeItem(DRIVE_TOKEN_KEY); } catch (e) {}
+            toast('Sesi Google Drive habis, ketuk Hubungkan Google Drive di Profil', 'warning');
+            return false;
+          }
+          if (res.status === 404) {
+            try { localStorage.removeItem(DRIVE_FILE_ID_KEY); } catch (e) {}
+          }
+        }
+
+        const meta = {
+          name: 'Buku Kas Kecil NexaFlow',
+          mimeType: 'application/vnd.google-apps.spreadsheet'
+        };
+        const form = new FormData();
+        form.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
+        form.append('file', blob);
+        const createRes = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${state.driveToken}` },
+          body: form
+        });
+        if (createRes.ok) {
+          const data = await createRes.json();
+          try { localStorage.setItem(DRIVE_FILE_ID_KEY, data.id); } catch (e) {}
+          return true;
+        }
+        if (createRes.status === 401 || createRes.status === 403) {
+          toast('Izin Google Drive belum aktif. Cek scope drive.file di Google Cloud Console.', 'error');
+        }
+      } catch (e) {}
+      return false;
+    }
+
+    async function autoSyncAfterChange(entries) {
+      if (!loadAutoExport() || typeof XLSX === 'undefined' || !state.driveToken) return;
+      const wb = buildBukuKasWorkbook(entries);
+      const ok = await syncWorkbookToGoogleDrive(wb);
+      if (ok) {
+        renderReports();
+        toast('Google Spreadsheet di Drive diperbarui otomatis', 'success');
+      }
+    }
+
+    async function triggerExcelExport(sourceRows) {
+      if (sourceRows.length === 0) { toast('Tidak ada data untuk disinkronkan', 'error'); return; }
+      if (typeof XLSX === 'undefined') { toast('Library Spreadsheet belum termuat', 'error'); return; }
+      if (!state.driveToken) {
+        toast('Masuk dengan Google terlebih dahulu agar bisa sinkron ke Google Spreadsheet', 'error');
+        return;
+      }
+      const wb = buildBukuKasWorkbook(sourceRows);
+      const synced = await syncWorkbookToGoogleDrive(wb);
+      if (synced) {
+        document.getElementById('exportSuccessBanner').classList.remove('hidden');
+        renderReports();
+        toast('Google Spreadsheet di Drive berhasil diperbarui!', 'success');
+      } else {
+        toast('Gagal sinkron ke Google Drive, cek izin drive.file', 'error');
+      }
+    }
+
+    // Event Listeners
+    document.getElementById('togglePassBtn').addEventListener('click', () => {
+      const inp = document.getElementById('loginPassword');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+    });
+
+    document.getElementById('loginForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const em = document.getElementById('loginEmail').value.trim();
+      const pw = document.getElementById('loginPassword').value;
+      if (state.supabase) {
+        const { data, error } = await state.supabase.auth.signInWithPassword({ email: em, password: pw });
+        if (error) { toast(error.message, 'error'); return; }
+        await applySupabaseSession(data.session);
+        toast('Login berhasil!', 'success');
+        return;
+      }
+      if (em) {
+        state.user.email = em;
+        state.user.name = em.split('@')[0].replace(/[._]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+      }
+      go('home');
+      toast('Masuk dengan Mode Demo (Anon Key belum diisi)', 'info');
+    });
+
+    document.getElementById('registerBtn').addEventListener('click', async () => {
+      const em = document.getElementById('loginEmail').value.trim();
+      const pw = document.getElementById('loginPassword').value;
+      if (!em || pw.length < 6) { toast('Isi email dan password minimal 6 karakter', 'error'); return; }
+      if (!state.supabase) { toast('Isi SUPABASE_ANON_KEY terlebih dahulu', 'error'); return; }
+      const { data, error } = await state.supabase.auth.signUp({ email: em, password: pw });
+      if (error) { toast(error.message, 'error'); return; }
+      if (data.session) {
+        await applySupabaseSession(data.session);
+        toast('Akun berhasil dibuat!', 'success');
+      } else {
+        toast('Cek email Anda untuk verifikasi akun', 'info');
+      }
+    });
+
+    document.getElementById('googleLoginBtn').addEventListener('click', async () => {
+      if (state.supabase) {
+        const { error } = await state.supabase.auth.signInWithOAuth({
+          provider: 'google',
+          options: {
+            redirectTo: window.location.origin,
+            scopes: 'https://www.googleapis.com/auth/drive.file',
+            queryParams: { prompt: 'consent' }
+          }
+        });
+        if (error) toast(error.message, 'error');
+        return;
+      }
+      go('home');
+      toast('Masuk dengan Mode Demo', 'info');
+    });
+
+    document.addEventListener('click', async e => {
+      const navBtn = e.target.closest('[data-nav]');
+      if (navBtn) { go(navBtn.dataset.nav); return; }
+
+      const btab = e.target.closest('[data-nav-tab]');
+      if (btab) { go(btab.dataset.navTab); return; }
+
+      const det = e.target.closest('[data-open-detail]');
+      if (det) {
+        state.selectedId = det.dataset.openDetail;
+        go('detail');
+        return;
+      }
+
+      const editBtn = e.target.closest('[data-edit-claim]');
+      if (editBtn) {
+        const item = state.entries.find(x => x.id === editBtn.dataset.editClaim);
+        if (item) {
+          state.editingId = item.id;
+          setFormMode(item.entry_type === 'overtime' ? 'overtime' : 'expense');
+          if (item.entry_type === 'overtime') {
+            document.getElementById('fOtStart').value = item.overtime_start || '17:00';
+            document.getElementById('fOtEnd').value = item.overtime_end || '20:00';
+            const rate = Number(item.overtime_rate || 0);
+            document.getElementById('fOtRate').value = rate ? rate.toLocaleString('id-ID') : '';
+            calcOvertimeHours();
+          } else {
+            document.getElementById('fFunding').value = item.funding_type || 'petty_cash';
+            document.getElementById('fCategory').value = item.category || 'Transportasi BBM';
+            document.getElementById('fAmount').value = Number(item.amount || 0).toLocaleString('id-ID');
+          }
+          document.getElementById('fDate').value = item.transaction_date || '';
+          document.getElementById('fDesc').value = item.description || '';
+          state.uploadedReceipt = item.receipt_url || null;
+          if (state.uploadedReceipt) {
+            const m = String(state.uploadedReceipt).match(/\/d\/([a-zA-Z0-9_-]+)/);
+            document.getElementById('receiptThumb').src = m ? `https://drive.google.com/thumbnail?id=${m[1]}&sz=w400` : state.uploadedReceipt;
+            document.getElementById('receiptThumbWrap').classList.remove('hidden');
+          } else {
+            document.getElementById('receiptThumbWrap').classList.add('hidden');
+          }
+          go('submit');
+        }
+        return;
+      }
+
+      const del = e.target.closest('[data-delete-claim]');
+      if (del) {
+        const delId = del.dataset.deleteClaim;
+        if (state.supabase && state.user.id) {
+          const { error } = await state.supabase.from('kas_entries').delete().eq('id', delId);
+          if (error) { toast('Gagal hapus dari database: ' + error.message, 'error'); return; }
+          await fetchEntriesFromSupabase();
+        } else {
+          state.entries = state.entries.filter(c => c.id !== delId);
+          saveEntries();
+          renderAll();
+        }
+        toast('Catatan dihapus', 'info');
+        autoSyncAfterChange(state.entries);
+        if (state.screen === 'detail') go('history');
+        return;
+      }
+
+      const zoom = e.target.closest('[data-zoom-img]');
+      if (zoom) {
+        document.getElementById('lightboxImg').src = zoom.dataset.zoomImg;
+        const m = document.getElementById('imageModal');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      }
+    });
+
+    document.getElementById('detailBackBtn').addEventListener('click', () => go('history'));
+
+    document.getElementById('closeImageModal').addEventListener('click', () => {
+      const m = document.getElementById('imageModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    });
+
+    function handleReceiptFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 1280;
+          let w = img.width, h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) { h = Math.round(h * maxDim / w); w = maxDim; }
+            else { w = Math.round(w * maxDim / h); h = maxDim; }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          const compressed = canvas.toDataURL('image/jpeg', 0.78);
+          state.uploadedReceipt = compressed;
+          document.getElementById('receiptThumb').src = compressed;
+          document.getElementById('receiptThumbWrap').classList.remove('hidden');
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    document.getElementById('fReceiptCamera').addEventListener('change', e => handleReceiptFile(e.target.files[0]));
+    document.getElementById('fReceiptGallery').addEventListener('change', e => handleReceiptFile(e.target.files[0]));
+
+    document.getElementById('clearReceiptBtn').addEventListener('click', () => {
+      state.uploadedReceipt = null;
+      document.getElementById('fReceiptCamera').value = '';
+      document.getElementById('fReceiptGallery').value = '';
+      document.getElementById('receiptThumbWrap').classList.add('hidden');
+    });
+
+    function calcOvertimeHours() {
+      const s = document.getElementById('fOtStart').value;
+      const e = document.getElementById('fOtEnd').value;
+      if (!s || !e) return 0;
+      const [sh, sm] = s.split(':').map(Number);
+      const [eh, em] = e.split(':').map(Number);
+      let mins = (eh * 60 + em) - (sh * 60 + sm);
+      if (mins < 0) mins += 24 * 60;
+      const hrs = Math.round((mins / 60) * 10) / 10;
+      const rate = parseNominalInput(document.getElementById('fOtRate').value);
+      const est = Math.round(hrs * rate);
+      document.getElementById('fOtDurationLabel').textContent = `${hrs} Jam`;
+      document.getElementById('fOtEstimateLabel').textContent = rp(est);
+      return hrs;
+    }
+
+    function setFormMode(mode) {
+      state.formMode = mode;
+      const isOt = mode === 'overtime';
+      const isTr = mode === 'tech_report';
+      document.getElementById('claimForm').classList.toggle('hidden', isTr);
+      document.getElementById('techReportWrap').classList.toggle('hidden', !isTr);
+      document.getElementById('expenseFieldsWrap').classList.toggle('hidden', isOt);
+      document.getElementById('overtimeFieldsWrap').classList.toggle('hidden', !isOt);
+      document.getElementById('fAmountWrap').classList.toggle('hidden', isOt);
+      document.getElementById('modeExpenseBtn').className = `py-2.5 rounded-xl text-[11px] transition ${mode === 'expense' ? 'font-bold bg-white text-brand-600 shadow-xs' : 'font-semibold text-slate-600'}`;
+      document.getElementById('modeOvertimeBtn').className = `py-2.5 rounded-xl text-[11px] transition ${isOt ? 'font-bold bg-white text-brand-600 shadow-xs' : 'font-semibold text-slate-600'}`;
+      document.getElementById('modeTechReportBtn').className = `py-2.5 rounded-xl text-[11px] transition ${isTr ? 'font-bold bg-white text-brand-600 shadow-xs' : 'font-semibold text-slate-600'}`;
+      document.getElementById('fPhotoLabel').innerHTML = isOt
+        ? 'Foto Bukti Lembur <span class="text-slate-400 font-normal">(Opsional)</span>'
+        : 'Foto Struk / Bukti Transaksi <span class="text-red-500">*</span>';
+      if (isOt) calcOvertimeHours();
+      if (isTr) renderTechReports();
+    }
+
+    document.getElementById('modeExpenseBtn').addEventListener('click', () => setFormMode('expense'));
+    document.getElementById('modeOvertimeBtn').addEventListener('click', () => setFormMode('overtime'));
+    document.getElementById('modeTechReportBtn').addEventListener('click', () => setFormMode('tech_report'));
+    document.getElementById('fOtStart').addEventListener('change', calcOvertimeHours);
+    document.getElementById('fOtEnd').addEventListener('change', calcOvertimeHours);
+    document.getElementById('fOtRate').addEventListener('input', calcOvertimeHours);
+
+    document.getElementById('claimForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const isOt = state.formMode === 'overtime';
+      const funding = document.getElementById('fFunding').value;
+      const cat = isOt ? 'Lemburan' : document.getElementById('fCategory').value;
+      let amt = parseNominalInput(document.getElementById('fAmount').value);
+      const dt = document.getElementById('fDate').value;
+      const desc = document.getElementById('fDesc').value.trim();
+
+      if (!isOt && (!amt || amt <= 0)) { toast('Jumlah biaya harus lebih dari 0', 'error'); return; }
+      if (!dt) { toast('Tanggal wajib diisi', 'error'); return; }
+      if (!isOt && !state.uploadedReceipt) { toast('Foto struk wajib dilampirkan', 'error'); return; }
+
+      let otStart = '', otEnd = '', otHours = 0, otRate = 0;
+      if (isOt) {
+        otStart = document.getElementById('fOtStart').value;
+        otEnd = document.getElementById('fOtEnd').value;
+        otHours = calcOvertimeHours();
+        otRate = parseNominalInput(document.getElementById('fOtRate').value);
+        if (otHours <= 0) { toast('Durasi lembur harus lebih dari 0 jam', 'error'); return; }
+        if (!otRate || otRate <= 0) { toast('Tarif lembur per jam wajib diisi', 'error'); return; }
+        amt = Math.round(otHours * otRate);
+        try { localStorage.setItem('nexaflow_last_ot_rate', String(otRate)); } catch (err) {}
+      }
+
+      const creditCount = state.entries.filter(x => x.entry_type === 'credit').length + 1;
+      const otCount = state.entries.filter(x => x.entry_type === 'overtime').length + 1;
+      let receiptUrl = state.uploadedReceipt;
+      if (state.uploadedReceipt) {
+        if (state.driveToken) {
+          toast('Mengunggah foto bukti ke Google Drive...', 'info');
+          const driveUrl = await uploadReceiptToGoogleDrive(state.uploadedReceipt, `bukti_${dt}_${Date.now()}.jpg`);
+          if (driveUrl) {
+            receiptUrl = driveUrl;
+          } else if (state.supabase && state.user.id) {
+            receiptUrl = await uploadReceiptToSupabase(state.uploadedReceipt);
+          }
+        } else if (state.supabase && state.user.id) {
+          toast('Mengunggah foto bukti...', 'info');
+          receiptUrl = await uploadReceiptToSupabase(state.uploadedReceipt);
+        }
+      }
+
+      const newEntry = {
+        id: String(Date.now()),
+        voucher_no: isOt ? `LMB-${String(otCount).padStart(2, '0')}` : `BKK-${String(creditCount).padStart(2, '0')}`,
+        entry_type: isOt ? 'overtime' : 'credit',
+        funding_type: isOt ? 'overtime' : funding,
+        category: cat,
+        amount: amt || 0,
+        overtime_start: otStart,
+        overtime_end: otEnd,
+        overtime_hours: otHours,
+        overtime_rate: otRate,
+        transaction_date: dt,
+        description: isOt ? `${otStart}-${otEnd} (${otHours} jam) · ${desc || 'Lembur'}` : (desc || cat),
+        receipt_url: receiptUrl || ''
+      };
+
+      if (state.editingId) {
+        const idx = state.entries.findIndex(x => x.id === state.editingId);
+        if (idx !== -1) {
+          newEntry.id = state.editingId;
+          newEntry.voucher_no = state.entries[idx].voucher_no;
+          if (state.supabase && state.user.id) {
+            const { data, error } = await state.supabase.from('kas_entries').update({
+              entry_type: newEntry.entry_type,
+              funding_type: newEntry.funding_type,
+              category: newEntry.category,
+              amount: newEntry.amount,
+              overtime_start: newEntry.overtime_start,
+              overtime_end: newEntry.overtime_end,
+              overtime_hours: newEntry.overtime_hours,
+              overtime_rate: newEntry.overtime_rate,
+              transaction_date: newEntry.transaction_date,
+              description: newEntry.description,
+              receipt_url: newEntry.receipt_url,
+              approval_status: 'pending',
+              reject_reason: ''
+            }).eq('id', state.editingId).select().single();
+            if (error) { toast('Gagal update: ' + error.message, 'error'); return; }
+            state.entries[idx] = data;
+          } else {
+            state.entries[idx] = newEntry;
+            saveEntries();
+          }
+        }
+        state.editingId = null;
+      } else if (state.supabase && state.user.id) {
+        const { data, error } = await state.supabase.from('kas_entries').insert([{
+          user_id: state.user.id,
+          voucher_no: newEntry.voucher_no,
+          entry_type: newEntry.entry_type,
+          funding_type: newEntry.funding_type,
+          category: newEntry.category,
+          amount: newEntry.amount,
+          overtime_start: newEntry.overtime_start,
+          overtime_end: newEntry.overtime_end,
+          overtime_hours: newEntry.overtime_hours,
+          overtime_rate: newEntry.overtime_rate,
+          transaction_date: newEntry.transaction_date,
+          description: newEntry.description,
+          receipt_url: newEntry.receipt_url
+        }]).select().single();
+        if (error) { toast('Gagal simpan ke Supabase: ' + error.message, 'error'); return; }
+        state.entries.unshift(data);
+      } else {
+        state.entries.unshift(newEntry);
+        saveEntries();
+      }
+      document.getElementById('claimForm').reset();
+      document.getElementById('fDate').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('fOtStart').value = '17:00';
+      document.getElementById('fOtEnd').value = '20:00';
+      calcOvertimeHours();
+      setFormMode('expense');
+      state.uploadedReceipt = null;
+      document.getElementById('receiptThumbWrap').classList.add('hidden');
+      toast('Tersimpan ke Buku Kas!', 'success');
+      autoSyncAfterChange(state.entries);
+      go('history');
+    });
+
+    document.getElementById('homeMonthFilter').addEventListener('change', e => {
+      state.selectedMonth = e.target.value;
+      renderHome();
+    });
+
+    document.getElementById('historySearchInput').addEventListener('input', renderHistory);
+
+    document.getElementById('printKasPdfBtn').addEventListener('click', () => {
+      const rows = getReportFiltered().filter(r => r.entry_type !== 'overtime').slice().sort((a, b) => (a.transaction_date || '').localeCompare(b.transaction_date || ''));
+      if (rows.length === 0) { toast('Tidak ada data Kas / Reimbursement untuk dicetak', 'error'); return; }
+      const { initial, totalDebit, totalCredit, saldoAkhir } = getTotals('ALL');
+      const tableRows = rows.map((r, i) => `
+        <tr style="border-bottom:1px solid #e2e8f0">
+          <td style="padding:6px">${i + 1}</td>
+          <td style="padding:6px">${r.transaction_date}</td>
+          <td style="padding:6px">${r.voucher_no}</td>
+          <td style="padding:6px">${r.entry_type === 'debit' ? 'Kas Masuk' : fundingLabel(r.funding_type)}</td>
+          <td style="padding:6px">${r.entry_type === 'debit' ? '-' : r.category}</td>
+          <td style="padding:6px">${r.description || '-'}</td>
+          <td style="padding:6px;text-align:right">${r.entry_type === 'debit' ? '+' : ''}${rp(r.amount)}</td>
+        </tr>`).join('');
+      document.getElementById('printArea').innerHTML = `
+        <h2 style="margin:0;font-size:18px">${loadCompanyName()}</h2>
+        <p style="margin:4px 0 14px;font-size:12px;color:#475569">Laporan Buku Kas Kecil &amp; Reimbursement · ${state.user.name}${loadDivision() ? ' (' + loadDivision() + ')' : ''}</p>
+        <div style="display:flex;flex-wrap:wrap;gap:16px;margin-bottom:14px;font-size:12px">
+          <div><b>Saldo Awal:</b> ${rp(initial)}</div>
+          <div><b>Kas Masuk:</b> ${rp(totalDebit)}</div>
+          <div><b>Total Pengeluaran:</b> ${rp(totalCredit)}</div>
+          <div><b>Saldo Akhir:</b> ${rp(saldoAkhir)}</div>
+        </div>
+        <table style="width:100%;border-collapse:collapse;font-size:11px">
+          <thead><tr style="background:#f1f5f9;text-align:left;border-bottom:2px solid #94a3b8">
+            <th style="padding:6px">No</th><th style="padding:6px">Tanggal</th><th style="padding:6px">Bukti</th><th style="padding:6px">Sumber Dana</th><th style="padding:6px">Kategori</th><th style="padding:6px">Keterangan</th><th style="padding:6px;text-align:right">Nominal</th>
+          </tr></thead>
+          <tbody>${tableRows}</tbody>
+        </table>`;
+      window.print();
+    });
+
+    document.getElementById('printLemburPdfBtn').addEventListener('click', () => {
+      const rows = getReportFiltered().filter(r => r.entry_type === 'overtime').slice().sort((a, b) => (a.transaction_date || '').localeCompare(b.transaction_date || ''));
+      if (rows.length === 0) { toast('Tidak ada data Lemburan untuk dicetak', 'error'); return; }
+      const totHours = rows.reduce((a, r) => a + Number(r.overtime_hours || 0), 0);
+      const totAmount = rows.reduce((a, r) => a + Number(r.amount || 0), 0);
+      const tableRows = rows.map((r, i) => `
+        <tr style="border-bottom:1px solid #e2e8f0">
+          <td style="padding:6px">${i + 1}</td>
+          <td style="padding:6px">${r.transaction_date}</td>
+          <td style="padding:6px">${r.voucher_no}</td>
+          <td style="padding:6px">${r.overtime_start || '-'} - ${r.overtime_end || '-'}</td>
+          <td style="padding:6px;text-align:right">${r.overtime_hours || 0} Jam</td>
+          <td style="padding:6px;text-align:right">${rp(r.overtime_rate || 0)}</td>
+          <td style="padding:6px;text-align:right">${rp(r.amount)}</td>
+          <td style="padding:6px">${r.description || '-'}</td>
+        </tr>`).join('');
+      document.getElementById('printArea').innerHTML = `
+        <h2 style="margin:0;font-size:18px">${loadCompanyName()}</h2>
+        <p style="margin:4px 0 14px;font-size:12px;color:#475569">Laporan Rekap Lemburan Karyawan · ${state.user.name}${loadDivision() ? ' (' + loadDivision() + ')' : ''}</p>
+        <div style="display:flex;gap:20px;margin-bottom:14px;font-size:12px">
+          <div><b>Total Durasi Lembur:</b> ${totHours} Jam</div>
+          <div><b>Total Estimasi Lembur:</b> ${rp(totAmount)}</div>
+        </div>
+        <table style="width:100%;border-collapse:collapse;font-size:11px">
+          <thead><tr style="background:#eef2ff;text-align:left;border-bottom:2px solid #6366f1">
+            <th style="padding:6px">No</th><th style="padding:6px">Tanggal</th><th style="padding:6px">Bukti</th><th style="padding:6px">Jam</th><th style="padding:6px;text-align:right">Durasi</th><th style="padding:6px;text-align:right">Tarif/Jam</th><th style="padding:6px;text-align:right">Estimasi</th><th style="padding:6px">Keterangan</th>
+          </tr></thead>
+          <tbody>${tableRows}</tbody>
+        </table>`;
+      window.print();
+    });
+
+    ['repStart', 'repEnd'].forEach(id => {
+      document.getElementById(id).addEventListener('change', renderReports);
+    });
+
+    document.getElementById('autoExportToggle').checked = loadAutoExport();
+    document.getElementById('autoExportToggle').addEventListener('change', e => {
+      saveAutoExport(e.target.checked);
+      toast(e.target.checked ? 'Auto-simpan Excel aktif' : 'Auto-simpan Excel dimatikan', 'info');
+    });
+
+    document.getElementById('exportExcelBtn').addEventListener('click', () => triggerExcelExport(getReportFiltered()));
+    document.querySelectorAll('[data-quick-export]').forEach(btn => {
+      btn.addEventListener('click', () => triggerExcelExport(state.entries));
+    });
+
+    async function openGoogleSpreadsheetAuto() {
+      let fileId = '';
+      try { fileId = localStorage.getItem(DRIVE_FILE_ID_KEY) || ''; } catch (e) {}
+      if (!fileId && state.driveToken) {
+        toast('Mencari Google Spreadsheet Anda...', 'info');
+        fileId = await findExistingDriveSpreadsheetId();
+        if (!fileId && state.entries.length > 0 && typeof XLSX !== 'undefined') {
+          const wb = buildBukuKasWorkbook(state.entries);
+          await syncWorkbookToGoogleDrive(wb);
+          try { fileId = localStorage.getItem(DRIVE_FILE_ID_KEY) || ''; } catch (e) {}
+        }
+      }
+      if (!fileId) {
+        toast('Hubungkan Google Drive dulu di menu Profil lalu sinkronkan 1x', 'error');
+        return;
+      }
+      window.open(`https://docs.google.com/spreadsheets/d/${fileId}`, '_blank', 'noopener');
+    }
+
+    document.querySelectorAll('[data-open-sheet]').forEach(btn => {
+      btn.addEventListener('click', openGoogleSpreadsheetAuto);
+    });
+
+    document.getElementById('openTopUpHomeBtn').addEventListener('click', () => {
+      document.getElementById('topUpAmountInput').value = '';
+      const m = document.getElementById('topUpModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    });
+
+    document.getElementById('closeTopUpModal').addEventListener('click', () => {
+      const m = document.getElementById('topUpModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    });
+
+    document.getElementById('cancelTopUpBtn').addEventListener('click', () => {
+      const m = document.getElementById('topUpModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    });
+
+    document.getElementById('confirmTopUpBtn').addEventListener('click', async () => {
+      const add = parseNominalInput(document.getElementById('topUpAmountInput').value);
+      const note = document.getElementById('topUpNoteInput').value.trim() || 'Transfer dari Kantor';
+      if (!add || add <= 0) { toast('Nominal kas masuk harus lebih dari 0', 'error'); return; }
+      const debitCount = state.entries.filter(x => x.entry_type === 'debit').length + 1;
+      const debitEntry = {
+        id: String(Date.now()),
+        voucher_no: `BKM-${String(debitCount).padStart(2, '0')}`,
+        entry_type: 'debit',
+        funding_type: 'petty_cash',
+        category: '',
+        amount: add,
+        transaction_date: new Date().toISOString().slice(0, 10),
+        description: note,
+        receipt_url: ''
+      };
+      if (state.supabase && state.user.id) {
+        const { data, error } = await state.supabase.from('kas_entries').insert([{
+          user_id: state.user.id,
+          voucher_no: debitEntry.voucher_no,
+          entry_type: debitEntry.entry_type,
+          funding_type: debitEntry.funding_type,
+          category: debitEntry.category,
+          amount: debitEntry.amount,
+          transaction_date: debitEntry.transaction_date,
+          description: debitEntry.description,
+          receipt_url: ''
+        }]).select().single();
+        if (error) { toast('Gagal simpan kas masuk: ' + error.message, 'error'); return; }
+        state.entries.unshift(data);
+      } else {
+        state.entries.unshift(debitEntry);
+        saveEntries();
+      }
+      const m = document.getElementById('topUpModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+      renderAll();
+      toast(`Kas Masuk ${rp(add)} dicatat (${`BKM-${String(debitCount).padStart(2, '0')}`})`, 'success');
+      autoSyncAfterChange(state.entries);
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      if (state.supabase) await state.supabase.auth.signOut();
+      state.user.id = null;
+      state.driveToken = null;
+      try { localStorage.removeItem(DRIVE_TOKEN_KEY); } catch (e) {}
+      go('login');
+      toast('Berhasil keluar', 'info');
+    });
+
+    document.getElementById('avatarFileInput').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 160;
+          canvas.height = 160;
+          const ctx = canvas.getContext('2d');
+          const size = Math.min(img.width, img.height);
+          const sx = (img.width - size) / 2;
+          const sy = (img.height - size) / 2;
+          ctx.drawImage(img, sx, sy, size, size, 0, 0, 160, 160);
+          const compressed = canvas.toDataURL('image/jpeg', 0.85);
+          try { localStorage.setItem(AVATAR_KEY + '_' + (state.user.email || 'default'), compressed); } catch (err) {}
+          renderHomeAvatar();
+          toast('Foto profil diperbarui', 'success');
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // Init
+    bindThousandFormatter(document.getElementById('fAmount'));
+    bindThousandFormatter(document.getElementById('fOtRate'));
+    try {
+      const lastRate = Number(localStorage.getItem('nexaflow_last_ot_rate'));
+      if (lastRate > 0) document.getElementById('fOtRate').value = lastRate.toLocaleString('id-ID');
+    } catch (e) {}
+    bindThousandFormatter(document.getElementById('topUpAmountInput'));
+    bindThousandFormatter(document.getElementById('setInitialBudget'));
+
+    document.getElementById('settingsForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const nm = document.getElementById('setName').value.trim();
+      const div = document.getElementById('setDivision').value.trim();
+      const comp = document.getElementById('setCompany').value.trim() || DEFAULT_COMPANY_NAME;
+      const ib = parseNominalInput(document.getElementById('setInitialBudget').value);
+      if (!nm) { toast('Nama lengkap tidak boleh kosong', 'error'); return; }
+      state.user.name = nm;
+      saveUserSettings({ name: nm, division: div, company: comp });
+      try { localStorage.setItem(INITIAL_BUDGET_KEY, String(ib)); } catch (err) {}
+      if (state.supabase && state.user.id) {
+        await state.supabase.auth.updateUser({ data: { full_name: nm } }).catch(() => {});
+        await state.supabase.from('kas_settings').upsert({
+          user_id: state.user.id,
+          company_name: comp,
+          initial_budget: ib
+        }).catch(() => {});
+      }
+      if (state.supabase && state.hrdEmployee) {
+        const phone = document.getElementById('setEmpPhone').value.trim();
+        const bank_name = document.getElementById('setEmpBank').value;
+        const bank_account = document.getElementById('setEmpBankAcc').value.trim();
+        await state.supabase.from('employees').update({ phone, bank_name, bank_account, full_name: nm }).eq('id', state.hrdEmployee.id).catch(() => {});
+        state.hrdEmployee.phone = phone;
+        state.hrdEmployee.bank_name = bank_name;
+        state.hrdEmployee.bank_account = bank_account;
+      }
+      renderAll();
+      toast('Pengaturan profil & kas disimpan!', 'success');
+      autoSyncAfterChange(state.entries);
+    });
+
+    document.getElementById('connectDriveBtn').addEventListener('click', async () => {
+      if (!state.supabase) { toast('Supabase belum terhubung', 'error'); return; }
+      const { error } = await state.supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: window.location.origin,
+          scopes: 'https://www.googleapis.com/auth/drive.file',
+          queryParams: { access_type: 'offline', prompt: 'consent' }
+        }
+      });
+      if (error) toast(error.message, 'error');
+    });
+
+    document.getElementById('refreshDataBtn').addEventListener('click', async () => {
+      if (state.supabase && state.user.id) {
+        await fetchEntriesFromSupabase();
+        toast('Data terbaru dimuat dari Supabase', 'success');
+      } else {
+        renderAll();
+        toast('Data lokal disegarkan', 'info');
+      }
+    });
+    document.getElementById('fDate').value = new Date().toISOString().slice(0, 10);
+    initSupabaseClient();
+    renderAll();
+    function renderMyLeaves() {
+      const box = document.getElementById('myLeavesList');
+      if (!box) return;
+      box.innerHTML = state.myLeaves.length ? state.myLeaves.map(l => {
+        const st = l.approval_status || 'pending';
+        const badge = st === 'approved'
+          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">Disetujui</span>'
+          : st === 'rejected'
+          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">Ditolak</span>'
+          : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700">Menunggu</span>';
+        return `
+          <div class="p-2.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
+            <div class="flex items-center justify-between">
+              <b>${l.leave_type} (${l.start_date} s/d ${l.end_date})</b>
+              ${badge}
+            </div>
+            <div class="text-slate-600">${l.reason || '-'}</div>
+            ${st === 'rejected' && l.reject_reason ? `<div class="text-[11px] text-rose-600 font-medium">Alasan: ${l.reject_reason}</div>` : ''}
+          </div>
+        `;
+      }).join('') : '<div class="text-slate-400 text-center py-2">Belum ada pengajuan cuti/izin.</div>';
+    }
+
+    function openLeaveModal() {
+      const today = new Date().toISOString().slice(0, 10);
+      if (!document.getElementById('lvStart').value) document.getElementById('lvStart').value = today;
+      if (!document.getElementById('lvEnd').value) document.getElementById('lvEnd').value = today;
+      renderMyLeaves();
+      const m = document.getElementById('leaveModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    document.getElementById('homeOpenLeaveBtn').addEventListener('click', openLeaveModal);
+    document.getElementById('openLeaveFromProfileBtn').addEventListener('click', openLeaveModal);
+    document.getElementById('closeLeaveModal').addEventListener('click', () => {
+      const m = document.getElementById('leaveModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    });
+
+    document.getElementById('docUploadInput').addEventListener('change', async e => {
+      const file = e.target.files && e.target.files[0];
+      if (!file || !state.supabase || !state.user.id || !state.hrdEmployee) return;
+      const docType = document.getElementById('docTypeSelect').value;
+      const ext = (file.name.split('.').pop() || 'jpg').replace(/[^a-z0-9]/gi, '');
+      const path = `${state.user.id}/doc_${docType.replace(/\s+/g, '_')}_${Date.now()}.${ext}`;
+      toast('Mengunggah dokumen privat...', 'info');
+      const { error: upErr } = await state.supabase.storage.from('employee_docs').upload(path, file, { contentType: file.type || 'application/octet-stream' });
+      if (upErr) { toast('Gagal upload dokumen: ' + upErr.message, 'error'); return; }
+      const existing = Array.isArray(state.hrdEmployee.docs) ? state.hrdEmployee.docs : [];
+      const updated = existing.concat([{ type: docType, path, name: file.name, uploaded_at: new Date().toISOString().slice(0, 10) }]);
+      const { error: dbErr } = await state.supabase.from('employees').update({ docs: updated }).eq('id', state.hrdEmployee.id);
+      if (dbErr) { toast('Gagal simpan info dokumen: ' + dbErr.message, 'error'); return; }
+      state.hrdEmployee.docs = updated;
+      renderSettings();
+      e.target.value = '';
+      toast(`${docType} berhasil diunggah ke arsip privat HRD`, 'success');
+    });
+
+    document.getElementById('leaveForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      if (!state.supabase || !state.user.id) return;
+      let attachment_url = '';
+      const attFile = document.getElementById('lvAttachment').files && document.getElementById('lvAttachment').files[0];
+      if (attFile) {
+        const ext = (attFile.name.split('.').pop() || 'jpg').replace(/[^a-z0-9]/gi, '');
+        const path = `${state.user.id}/leave_${Date.now()}.${ext}`;
+        const { error: upErr } = await state.supabase.storage.from('employee_docs').upload(path, attFile, { contentType: attFile.type || 'application/octet-stream' });
+        if (!upErr) attachment_url = path;
+      }
+      const { error } = await state.supabase.from('leave_requests').insert([{
+        user_id: state.user.id,
+        employee_name: state.user.name,
+        leave_type: document.getElementById('lvType').value,
+        start_date: document.getElementById('lvStart').value,
+        end_date: document.getElementById('lvEnd').value,
+        reason: document.getElementById('lvReason').value.trim(),
+        attachment_url,
+        approval_status: 'pending'
+      }]);
+      if (error) { toast('Gagal kirim pengajuan: ' + error.message, 'error'); return; }
+      e.target.reset();
+      await fetchEntriesFromSupabase();
+      toast('Pengajuan cuti/izin terkirim ke HRD!', 'success');
+    });
+
+    document.addEventListener('click', e => {
+      const slipBtn = e.target.closest('[data-emp-print-slip]');
+      if (!slipBtn) return;
+      const sl = state.myPayslips.find(x => x.id === slipBtn.dataset.empPrintSlip);
+      if (!sl) return;
+      const company = loadCompanyName();
+      const w = window.open('', '_blank', 'width=720,height=840');
+      if (!w) { toast('Izinkan popup untuk cetak PDF', 'error'); return; }
+      w.document.write(`<!DOCTYPE html><html><head><title>Slip Gaji ${sl.period_month}</title>
+        <style>body{font-family:Arial,sans-serif;padding:28px;color:#0f172a}table{width:100%;border-collapse:collapse;margin-top:16px}td,th{padding:8px;border-bottom:1px solid #e2e8f0;font-size:13px}.right{text-align:right}</style>
+      </head><body>
+        <h2 style="margin:0">${company}</h2>
+        <p style="margin:4px 0 16px;color:#475569;font-size:13px">SLIP GAJI · ${sl.period_month} · ${state.user.name}</p>
+        <table>
+          <tr><th>Komponen</th><th class="right">Nominal</th></tr>
+          <tr><td>Gaji Pokok</td><td class="right">${rp(sl.base_salary)}</td></tr>
+          <tr><td>Lembur Disetujui HRD</td><td class="right">${rp(sl.overtime_total)}</td></tr>
+          <tr><td>Tunjangan / Bonus</td><td class="right">${rp(sl.allowances)}</td></tr>
+          <tr><td>Potongan / Kasbon</td><td class="right">-${rp(sl.deductions)}</td></tr>
+          <tr style="font-weight:bold;background:#f8fafc"><td>Total Gaji Diterima</td><td class="right">${rp(sl.net_salary)}</td></tr>
+        </table>
+        <script>window.onload=function(){window.print();}<\/script>
+      </body></html>`);
+      w.document.close();
+    });
+
+    // === LAPORAN REIMBURSE TEKNISI (OUTPUT PDF) ===
+    let pendingTrPhoto = '';
+
+    function getTrStorageKey() {
+      return 'nexaflow_tech_reports_' + (state.user.id || state.user.email || 'default');
+    }
+    function loadTechReports() {
+      try {
+        const raw = localStorage.getItem(getTrStorageKey());
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch (e) {}
+      return [];
+    }
+    function saveTechReports(list) {
+      try { localStorage.setItem(getTrStorageKey(), JSON.stringify(list)); } catch (e) {
+        toast('Penyimpanan penuh, coba hapus laporan lama', 'error');
+      }
+    }
+    function fmtTrDayDate(iso) {
+      if (!iso) return '-';
+      const d = new Date(iso + 'T00:00:00');
+      if (isNaN(d)) return iso;
+      return d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
+    }
+    function setTrMonthRange() {
+      const now = new Date();
+      const y = now.getFullYear(), m = String(now.getMonth() + 1).padStart(2, '0');
+      const lastDay = new Date(y, now.getMonth() + 1, 0).getDate();
+      const sEl = document.getElementById('trPdfStart');
+      const eEl = document.getElementById('trPdfEnd');
+      if (sEl) sEl.value = `${y}-${m}-01`;
+      if (eEl) eEl.value = `${y}-${m}-${String(lastDay).padStart(2, '0')}`;
+    }
+    function getFilteredTechReports() {
+      const all = loadTechReports();
+      const s = document.getElementById('trPdfStart').value;
+      const e = document.getElementById('trPdfEnd').value;
+      return all.filter(r => (!s || r.date >= s) && (!e || r.date <= e));
+    }
+    function openTechReportPdf(items, titleLabel) {
+      const company = loadCompanyName() || 'PT ADI SANGGORO (ASNET)';
+      const w = window.open('', '_blank', 'width=820,height=920');
+      if (!w) { toast('Izinkan popup browser untuk mencetak PDF', 'error'); return; }
+      const rowsHtml = items.map((r, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td style="white-space:nowrap">${fmtTrDayDate(r.date)}</td>
+          <td><b>${r.jobType}</b>${r.notes ? `<div style="color:#64748b;font-size:11px;margin-top:2px">${r.notes}</div>` : ''}</td>
+          <td><b>${r.teamCount} Orang</b><div style="color:#475569;font-size:11px;margin-top:2px">${r.teamNames}</div></td>
+          <td style="text-align:center">${r.afterPhoto ? `<img src="${r.afterPhoto}" style="max-width:115px;max-height:90px;border-radius:6px;border:1px solid #cbd5e1" />` : '<span style="color:#94a3b8;font-size:11px">-</span>'}</td>
+        </tr>
+      `).join('');
+      w.document.write(`<!DOCTYPE html><html><head><title>${titleLabel}</title>
+        <style>
+          body{font-family:Arial,sans-serif;padding:28px;color:#0f172a}
+          h2{margin:0;font-size:18px}
+          table{width:100%;border-collapse:collapse;margin-top:16px}
+          th,td{border:1px solid #cbd5e1;padding:8px;font-size:12px;vertical-align:top}
+          th{background:#f1f5f9;text-align:left}
+        </style>
+      </head><body>
+        <h2>${company}</h2>
+        <p style="margin:4px 0 14px;color:#475569;font-size:13px">${titleLabel}</p>
+        <table>
+          <thead><tr><th>No</th><th>Hari / Tanggal</th><th>Jenis Pekerjaan &amp; Keterangan</th><th>Tim yang Ikut</th><th style="text-align:center">Foto After</th></tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:44px;font-size:11px;text-align:center">
+          <div>Diajukan Oleh,<br/><br/><br/><br/>( _______________ )<br/><b>Teknisi Lapangan</b></div>
+          <div>Diketahui Oleh,<br/><br/><br/><br/>( _______________ )<br/><b>Kepala Teknisi</b></div>
+          <div>Diketahui Oleh,<br/><br/><br/><br/>( _______________ )<br/><b>HRD</b></div>
+          <div>Diketahui Oleh,<br/><br/><br/><br/>( _______________ )<br/><b>Finance</b></div>
+        </div>
+        <script>window.onload=function(){window.print();}<\/script>
+      </body></html>`);
+      w.document.close();
+    }
+    function renderTechReports() {
+      const all = loadTechReports();
+      const list = getFilteredTechReports();
+      const badge = document.getElementById('trCountBadge');
+      if (badge) badge.textContent = `${list.length} dari ${all.length} laporan tampil`;
+      const box = document.getElementById('techReportList');
+      if (!box) return;
+      box.innerHTML = list.length ? list.map(r => `
+        <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-xs space-y-2 text-xs">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="font-bold text-slate-900">${r.jobType}</div>
+              <div class="text-[11px] text-slate-500 mt-0.5">${fmtTrDayDate(r.date)} · <b>${r.teamCount} Orang</b> (${r.teamNames})</div>
+            </div>
+            <span class="px-2 py-0.5 rounded-full bg-blue-50 text-brand-700 text-[10px] font-bold whitespace-nowrap">${r.teamCount} Org</span>
+          </div>
+          ${r.afterPhoto ? `<img src="${r.afterPhoto}" alt="After" class="max-h-28 rounded-xl border border-slate-200 object-cover" />` : ''}
+          <div class="flex items-center justify-between pt-1 border-t border-slate-100 text-[11px]">
+            <span class="text-slate-500 truncate pr-2">${r.notes || 'Siap cetak PDF'}</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-tr-pdf="${r.id}" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 font-bold">PDF</button>
+              <button type="button" data-tr-edit="${r.id}" class="px-2.5 py-1 rounded-lg bg-brand-50 text-brand-700 font-semibold">Edit</button>
+              <button type="button" data-tr-del="${r.id}" class="px-2 py-1 rounded-lg bg-slate-100 text-slate-600 font-semibold">Hapus</button>
+            </div>
+          </div>
+        </div>
+      `).join('') : '<div class="bg-white rounded-2xl p-5 text-center text-xs text-slate-400 border border-slate-200">Belum ada laporan teknisi pada periode ini.</div>';
+    }
+
+    function compressTrImage(file, cb) {
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 900;
+          let w = img.width, h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) { h = Math.round(h * maxDim / w); w = maxDim; }
+            else { w = Math.round(w * maxDim / h); h = maxDim; }
+          }
+          const c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          c.getContext('2d').drawImage(img, 0, 0, w, h);
+          cb(c.toDataURL('image/jpeg', 0.72));
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    document.getElementById('trDate').value = new Date().toISOString().slice(0, 10);
+    setTrMonthRange();
+
+    document.getElementById('trAfterPhoto').addEventListener('change', e => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) { pendingTrPhoto = ''; return; }
+      compressTrImage(f, dataUrl => {
+        pendingTrPhoto = dataUrl;
+        document.getElementById('trAfterPreviewImg').src = dataUrl;
+        document.getElementById('trAfterPreview').classList.remove('hidden');
+      });
+    });
+
+    document.getElementById('trSetMonthBtn').addEventListener('click', () => {
+      setTrMonthRange();
+      renderTechReports();
+      toast('Periode disetel ke bulan ini', 'info');
+    });
+    ['trPdfStart', 'trPdfEnd'].forEach(id => document.getElementById(id).addEventListener('change', renderTechReports));
+
+    document.getElementById('trPrintAllPdfBtn').addEventListener('click', () => {
+      const list = getFilteredTechReports();
+      if (!list.length) { toast('Tidak ada laporan pada rentang tanggal ini', 'error'); return; }
+      const sD = document.getElementById('trPdfStart').value;
+      const eD = document.getElementById('trPdfEnd').value;
+      const periodText = sD && eD ? `Periode: ${fmtTrDayDate(sD)} s/d ${fmtTrDayDate(eD)}` : 'Semua Periode';
+      openTechReportPdf(list, `LAPORAN REIMBURSE TEKNISI · ${periodText}`);
+    });
+
+    document.getElementById('trCancelEditBtn').addEventListener('click', () => {
+      document.getElementById('trEditId').value = '';
+      document.getElementById('techReportForm').reset();
+      document.getElementById('trDate').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('trTeamCount').value = '2';
+      pendingTrPhoto = '';
+      document.getElementById('trAfterPreview').classList.add('hidden');
+      document.getElementById('trCancelEditBtn').classList.add('hidden');
+      document.getElementById('trSubmitBtn').textContent = 'Simpan Laporan Teknisi';
+    });
+
+    document.getElementById('techReportForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const all = loadTechReports();
+      const editId = document.getElementById('trEditId').value;
+      const obj = {
+        id: editId || ('tr_' + Date.now()),
+        date: document.getElementById('trDate').value,
+        teamCount: Number(document.getElementById('trTeamCount').value || 1),
+        jobType: document.getElementById('trJobType').value.trim(),
+        teamNames: document.getElementById('trTeamNames').value.trim(),
+        notes: document.getElementById('trNotes').value.trim(),
+        afterPhoto: pendingTrPhoto
+      };
+      if (editId) {
+        const idx = all.findIndex(x => x.id === editId);
+        if (idx >= 0) {
+          if (!obj.afterPhoto) obj.afterPhoto = all[idx].afterPhoto || '';
+          all[idx] = obj;
+        }
+      } else {
+        all.unshift(obj);
+      }
+      saveTechReports(all);
+      document.getElementById('trEditId').value = '';
+      e.target.reset();
+      document.getElementById('trDate').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('trTeamCount').value = '2';
+      pendingTrPhoto = '';
+      document.getElementById('trAfterPreview').classList.add('hidden');
+      document.getElementById('trCancelEditBtn').classList.add('hidden');
+      document.getElementById('trSubmitBtn').textContent = 'Simpan Laporan Teknisi';
+      renderTechReports();
+      toast(editId ? 'Laporan teknisi diperbarui' : 'Laporan teknisi tersimpan!', 'success');
+    });
+
+    document.addEventListener('click', e => {
+      const pdfBtn = e.target.closest('[data-tr-pdf]');
+      if (pdfBtn) {
+        const r = loadTechReports().find(x => x.id === pdfBtn.dataset.trPdf);
+        if (r) openTechReportPdf([r], `LAPORAN REIMBURSE TEKNISI · ${fmtTrDayDate(r.date)}`);
+        return;
+      }
+      const edBtn = e.target.closest('[data-tr-edit]');
+      if (edBtn) {
+        const r = loadTechReports().find(x => x.id === edBtn.dataset.trEdit);
+        if (!r) return;
+        document.getElementById('trEditId').value = r.id;
+        document.getElementById('trDate').value = r.date;
+        document.getElementById('trTeamCount').value = r.teamCount;
+        document.getElementById('trJobType').value = r.jobType;
+        document.getElementById('trTeamNames').value = r.teamNames;
+        document.getElementById('trNotes').value = r.notes || '';
+        pendingTrPhoto = r.afterPhoto || '';
+        if (pendingTrPhoto) {
+          document.getElementById('trAfterPreviewImg').src = pendingTrPhoto;
+          document.getElementById('trAfterPreview').classList.remove('hidden');
+        } else {
+          document.getElementById('trAfterPreview').classList.add('hidden');
+        }
+        document.getElementById('trCancelEditBtn').classList.remove('hidden');
+        document.getElementById('trSubmitBtn').textContent = 'Simpan Perubahan';
+        document.getElementById('techReportForm').scrollIntoView({ behavior: 'smooth' });
+        return;
+      }
+      const delBtn = e.target.closest('[data-tr-del]');
+      if (delBtn) {
+        const next = loadTechReports().filter(x => x.id !== delBtn.dataset.trDel);
+        saveTechReports(next);
+        renderTechReports();
+        toast('Laporan teknisi dihapus', 'info');
+      }
+    });
+  </script>
+</body>
+</html>
