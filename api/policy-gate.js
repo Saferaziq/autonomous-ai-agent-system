@@ -25,6 +25,42 @@ const ANTI_TAKEOVER_PATTERNS = [
   FORBIDDEN_HRD_KAS_REGEX
 ];
 
+const DIVISION_ALLOWED_TOOLS = {
+  SALES_CRM: new Set([
+    'web_search', 'browse_url', 'crm_action', 'gmail_list', 'gmail_read',
+    'gmail_draft', 'drive_search', 'drive_create', 'drive_read',
+    'supabase_query', 'handoff_task', 'update_task', 'save_memory'
+  ]),
+  DEVELOPER: new Set([
+    'github_action', 'supabase_query', 'supabase_admin', 'manage_skill',
+    'web_search', 'browse_url', 'drive_search', 'drive_create', 'drive_read',
+    'run_js_sandbox', 'handoff_task', 'update_task', 'save_memory'
+  ]),
+  FINANCE: new Set([
+    'crm_action', 'drive_search', 'drive_create', 'drive_read',
+    'gmail_list', 'gmail_read', 'supabase_query', 'handoff_task', 'update_task', 'save_memory'
+  ]),
+  SECURITY_QA: new Set([
+    'supabase_query', 'device_diagnostic', 'read_screen', 'read_notifications',
+    'take_screenshot', 'web_search', 'browse_url', 'handoff_task', 'update_task', 'save_memory'
+  ]),
+  RESEARCH_CORE: new Set([
+    'web_search', 'browse_url', 'drive_search', 'drive_create', 'drive_read',
+    'save_memory', 'supabase_query', 'handoff_task', 'update_task'
+  ])
+};
+
+function normalizeDivision(rawDivision) {
+  const d = String(rawDivision || '').trim().toUpperCase();
+  if (!d || d === 'UJANG MASTER' || d === 'UJANG_MASTER' || d === 'OWNER' || d === 'ALL') return 'MASTER';
+  if (d.includes('SALES') || d.includes('MARKETING') || d.includes('CRM')) return 'SALES_CRM';
+  if (d.includes('DEV') || d.includes('TECH') || d.includes('INFRA')) return 'DEVELOPER';
+  if (d.includes('FIN') || d.includes('KEUANGAN')) return 'FINANCE';
+  if (d.includes('SEC') || d.includes('QA') || d.includes('AUDIT')) return 'SECURITY_QA';
+  if (d.includes('RES') || d.includes('RISET')) return 'RESEARCH_CORE';
+  return d;
+}
+
 export function computePayloadHash(action, args = {}) {
   const canonical = JSON.stringify({ action: String(action || ''), args: args || {} });
   return crypto.createHash('sha256').update(canonical).digest('hex');
@@ -61,6 +97,7 @@ export default async function handler(req, res) {
   const action = String(body.action || '').trim();
   const args = body.args || {};
   const agentId = String(body.agent_id || '').trim();
+  const division = normalizeDivision(body.division || body.agent_role || '');
   const executionId = String(body.execution_id || ('EX-' + Date.now().toString(36).toUpperCase()));
   const approvalId = String(body.approval_id || '').trim();
   const payloadStr = JSON.stringify({ action, args });
@@ -90,7 +127,32 @@ export default async function handler(req, res) {
     }
   }
 
-  // 2. Master STOP + Emergency STOP + Agent STOP Fail-Closed Check
+  // 2. Division Role-Based Access Control (Tahap 5 Agent Integration)
+  if (division !== 'MASTER' && DIVISION_ALLOWED_TOOLS[division]) {
+    if (!DIVISION_ALLOWED_TOOLS[division].has(action)) {
+      await fetch(`${sbUrl}/rest/v1/ujang_audit_logs`, {
+        method: 'POST',
+        headers: { apikey: sbAnon, Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          owner_id: user.id,
+          actor: division,
+          event_type: 'DIVISION_POLICY_BLOCKED',
+          detail: `[${executionId}] Divisi ${division} ditolak menjalankan tool ${action}`,
+          status: 'BLOCKED'
+        })
+      }).catch(() => {});
+      return res.status(403).json({
+        ok: false,
+        allowed: false,
+        status: 'DIVISION_FORBIDDEN',
+        division,
+        execution_id: executionId,
+        reason: `Divisi ${division} tidak memiliki kewenangan untuk menjalankan tool "${action}".`
+      });
+    }
+  }
+
+  // 3. Master STOP + Emergency STOP + Agent STOP Fail-Closed Check
   const stopCheck = await checkRuntimeStops({ sbUrl, sbAnon, bearer, ownerId: user.id, agentId });
   if (!stopCheck.ok) {
     return res.status(stopCheck.status).json({
@@ -102,10 +164,10 @@ export default async function handler(req, res) {
     });
   }
 
-  // 3. Risk Evaluation & Bound Single-Use Approval Verification (aligned to live ujang_approvals)
+  // 4. Risk Evaluation & Bound Single-Use Approval Verification (aligned to live ujang_approvals)
   const { risk, requireApproval } = classifyRisk(action);
   if (!requireApproval) {
-    return res.status(200).json({ ok: true, allowed: true, risk, requireApproval: false, execution_id: executionId, payload_hash: payloadHash });
+    return res.status(200).json({ ok: true, allowed: true, risk, division, requireApproval: false, execution_id: executionId, payload_hash: payloadHash });
   }
 
   if (!approvalId) {
@@ -114,6 +176,7 @@ export default async function handler(req, res) {
       allowed: false,
       status: 'WAITING_APPROVAL',
       risk,
+      division,
       requireApproval: true,
       execution_id: executionId,
       payload_hash: payloadHash,
@@ -184,6 +247,7 @@ export default async function handler(req, res) {
       ok: true,
       allowed: true,
       risk,
+      division,
       execution_id: executionId,
       payload_hash: payloadHash,
       approval_id: approvalId,
