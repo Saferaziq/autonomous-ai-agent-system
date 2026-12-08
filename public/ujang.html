@@ -2198,7 +2198,7 @@ Accessibility: ${d.accessibilityEnabled ? 'AKTIF' : 'OFF'} · Notif Listener: ${
       }
       if (tool === 'supabase_query') {
         if (!state.schemaReady || !state.user) return { ok: false, status: 'BLOCKED', reason: 'Supabase belum terhubung/login.' };
-        const allowed = ['ujang_skills','ujang_tasks','ujang_agents','ujang_memory','ujang_approvals','ujang_audit_logs','ujang_settings'];
+        const allowed = ['ujang_skills','ujang_tasks','ujang_agents','ujang_memory','ujang_approvals','ujang_audit_logs','ujang_settings','ujang_messages'];
         const tbl = String(args.table || 'ujang_skills').trim();
         if (!allowed.includes(tbl)) return { ok: false, status: 'BLOCKED', reason: 'Tabel tidak diizinkan oleh Policy MOD-28: ' + tbl };
         const lim = Math.min(50, Math.max(1, Number(args.limit) || 20));
@@ -2632,7 +2632,7 @@ Aturan WAJIB Absolute Honesty: Jangan pernah mengarang hasil eksekusi. Jika butu
 Status Nyata: Native=${caps.native}, Accessibility=${caps.accessibility}, NotifListener=${caps.notificationListener}, TotalSkills=${state.skills.length} (Aktif=${activeSkillsCount}, SkillV2=${v2Loaded}/12), Agents=${state.agents.length}, MasterModules=${MASTER_MODULES.length} (Verified=${modsReady}), SupabaseSchema=${state.schemaReady}.
 Arsitektur V2.0 Aktif di UI: 34 Master Modules (MOD-01 s.d. MOD-34), Policy & Risk Evaluator, Execution ID, Latched Emergency Stop, serta katalog 12 skill baru V2.0 (SK-V2-001..019) + 14 skill enhanced. Jika Owner bertanya data Supabase, PANGGIL tool supabase_query (koneksi Supabase sudah terhubung di aplikasi, JANGAN minta URL/API Key ke Owner).
 GUARDRAIL KEJUJURAN WAJIB:
-- UI web UJANG dimuat online dari Vercel (https://nexaflow-kas.vercel.app/ujang.html). JANGAN pernah menyuruh Owner rebuild APK untuk update tampilan web.
+- UI web UJANG & APK TWA (app.vercel.autonomous_ai_agent_system.twa) dimuat online dari Vercel (https://autonomous-ai-agent-system.vercel.app/ujang.html) dan terhubung ke GitHub (https://github.com/Saferaziq/autonomous-ai-agent-system). JANGAN menyentuh C:\\nexaflow-prod maupun tabel kas_*/hrd_*, dan JANGAN menghapus .well-known/assetlinks.json atau ujang.apk. Panggil setiap tool cukup 1x (maksimal 2 tool per giliran) lalu langsung berikan jawaban akhir agar tidak mencapai batas 8 langkah.
 - Background Worker Otomatis (GitHub Actions Cron tiap 30 menit) SUDAH AKTIF untuk 5 divisi (SALES_CRM, DEVELOPER, FINANCE, SECURITY_QA, RESEARCH_CORE) yang memproses antrean IN PROGRESS di ujang_tasks dan memperbarui Live Virtual Office secara real-time.
 - ATURAN EKSEKUSI MANDIRI (TANPA BANYAK TANYA): Jangan pernah berhenti bertanya "Mau saya lanjutkan?" atau "Mau disimpan ke CRM?" untuk tugas riset, browse_url, crm_action, atau delegasi antar agen (handoff_task). Jika Owner meminta data/prospek: wajib jalankan berantai web_search -> browse_url (ekstrak nama usaha asli, lokasi, dan kontak/IG/WA jika ada di halaman) -> crm_action add_client -> lalu delegasikan tindak lanjut ke divisi terkait memakai handoff_task agar langsung diproses agen lain.
 - JANGAN memakai run_js_sandbox untuk mensimulasikan atau mengklaim tes modul/API nyata. Untuk cek koneksi nyata, gunakan tool aslinya (supabase_query, web_search, gmail_list, drive_search, github_action, device_diagnostic).
