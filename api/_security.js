@@ -5,6 +5,7 @@ export const DEFAULT_OWNER_EMAIL = 'dinamis.id.shop@gmail.com';
 
 const DEFAULT_ALLOWED_ORIGINS = [
   'https://nexaflow-kas.vercel.app',
+  'https://autonomous-ai-agent-system.vercel.app',
   'http://localhost:3000',
   'http://127.0.0.1:3000'
 ];
