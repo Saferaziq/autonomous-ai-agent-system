@@ -770,7 +770,7 @@
       return {
         ok: false,
         status: 'BLOCKED',
-        reason: `Token Google untuk ${provider} ditolak (HTTP ${httpStatus}). Hubungkan ulang akun Google melalui tombol Masuk dengan Google agar izin Gmail/Drive diterbitkan ulang.${detail ? ' Detail: ' + detail : ''}`
+        reason: `Token Google untuk ${provider} ditolak (HTTP ${httpStatus}). Klik tombol Hubungkan / Perbarui Izin Gmail & Drive di tab System untuk menerbitkan ulang izin.${detail ? ' Detail: ' + detail : ''}`
       };
     }
 
@@ -2349,7 +2349,7 @@ Accessibility: ${d.accessibilityEnabled ? 'AKTIF' : 'OFF'} · Notif Listener: ${
             headers: { Authorization: `Bearer ${state.googleToken}` }
           });
           const list = await r.json();
-          if (r.status === 401 || r.status === 403) return googleReauthorizationRequired('Google Drive', r.status, d.error?.message || 'Akses ditolak');
+          if (r.status === 401 || r.status === 403) return googleReauthorizationRequired('Gmail', r.status, list.error?.message || 'Akses ditolak');
           if (!r.ok) return { ok: false, status: 'FAILED', reason: list.error?.message || `Gmail HTTP ${r.status}` };
           const msgs = [];
           for (const m of (list.messages || []).slice(0, 5)) {
@@ -2405,7 +2405,7 @@ Accessibility: ${d.accessibilityEnabled ? 'AKTIF' : 'OFF'} · Notif Listener: ${
             headers: { Authorization: `Bearer ${state.googleToken}` }
           });
           const d = await r.json();
-          if (r.status === 401) return { ok: false, status: 'BLOCKED', reason: 'Token Google kedaluwarsa. Klik Hubungkan Ulang Google di tab System.' };
+          if (r.status === 401 || r.status === 403) return googleReauthorizationRequired('Google Drive', r.status, d.error?.message || 'Akses ditolak');
           if (!r.ok) return { ok: false, status: 'FAILED', reason: d.error?.message || `Drive HTTP ${r.status}` };
           state.lastGoogleContext = 'Drive Terbaru: ' + (d.files || []).slice(0, 5).map((f, idx) => `#${idx+1} [id:${f.id}] ${f.name}`).join(' ; ');
           return { ok: true, status: 'VERIFIED', count: (d.files || []).length, files: d.files || [] };
@@ -4034,6 +4034,7 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
     };
 
     async function connectGoogleWorkspace() {
+      invalidateGoogleOAuthToken();
       const { error } = await state.supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
