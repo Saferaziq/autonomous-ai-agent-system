@@ -1977,21 +1977,64 @@ Accessibility: ${d.accessibilityEnabled ? 'AKTIF' : 'OFF'} · Notif Listener: ${
     }
 
     async function runWebSearch(query) {
+      const diagnostics = [];
       try {
         const hdrs = await getOwnerAuthHeaders();
+        const hasOwnerToken = Boolean(hdrs && hdrs.Authorization);
         const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`, { headers: hdrs });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.ok && (data.results || []).length) return data;
+        const raw = await res.text();
+        let data = null;
+        try { data = raw ? JSON.parse(raw) : null; } catch { data = null; }
+        diagnostics.push({
+          provider: 'vercel_api',
+          http_status: res.status,
+          ok: res.ok,
+          response_status: data?.status || null,
+          count: Number(data?.count || 0),
+          owner_token_present: hasOwnerToken,
+          reason: data?.reason || (!data ? 'Respons bukan JSON atau kosong.' : null)
+        });
+        if (res.ok && data?.ok && Array.isArray(data.results) && data.results.length) {
+          return { ...data, diagnostics };
         }
-      } catch {}
+      } catch (err) {
+        diagnostics.push({
+          provider: 'vercel_api',
+          error_name: err?.name || 'Error',
+          error_message: String(err?.message || err || 'Unknown fetch error')
+        });
+      }
       if (state.supabase) {
         try {
           const { data, error } = await state.supabase.functions.invoke('ujang-search', { body: { query } });
-          if (!error && data && data.ok) return data;
-        } catch {}
+          diagnostics.push({
+            provider: 'supabase_function',
+            http_status: error?.context?.status || error?.status || null,
+            error_name: error?.name || null,
+            error_message: error?.message || null,
+            response_status: data?.status || null,
+            count: Number(data?.count || (Array.isArray(data?.results) ? data.results.length : 0))
+          });
+          if (!error && data?.ok && Array.isArray(data.results) && data.results.length) {
+            return { ...data, diagnostics };
+          }
+        } catch (err) {
+          diagnostics.push({
+            provider: 'supabase_function',
+            error_name: err?.name || 'Error',
+            error_message: String(err?.message || err || 'Unknown function error')
+          });
+        }
+      } else {
+        diagnostics.push({ provider: 'supabase_function', skipped: 'Supabase client tidak tersedia.' });
       }
-      return { ok: false, status: 'FAILED', reason: 'Pencarian web tidak mengembalikan hasil atau endpoint belum aktif.' };
+      return {
+        ok: false,
+        status: 'FAILED',
+        reason: 'Semua jalur pencarian gagal atau tidak mengembalikan hasil.',
+        query,
+        diagnostics
+      };
     }
 
     async function executeAgentTool(tool, args = {}) {
