@@ -2150,7 +2150,7 @@ Accessibility: ${d.accessibilityEnabled ? 'AKTIF' : 'OFF'} · Notif Listener: ${
           }
         }
         try {
-          const gRes = await fetch('/api/github', {
+          const gRes = await fetch('https://autonomous-ai-agent-system.vercel.app/api/github', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${accessToken}` },
             body: JSON.stringify({ ...args, approved })
@@ -3839,7 +3839,7 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
           if (!tok) {
             lines.push('GitHub API      : UNVERIFIED (Belum login Owner)');
           } else {
-            const ghRes = await fetch('/api/github', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${tok}` }, body: JSON.stringify({ action: 'status' }) });
+            const ghRes = await fetch('https://autonomous-ai-agent-system.vercel.app/api/github', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${tok}` }, body: JSON.stringify({ action: 'status' }) });
             const ghJson = await ghRes.json();
             lines.push(`GitHub API      : ${ghJson.ok ? 'VERIFIED (' + ghJson.login + ')' : (ghJson.status + ' - ' + (ghJson.reason || ''))}`);
           }
