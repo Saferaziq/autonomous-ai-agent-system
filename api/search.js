@@ -13,9 +13,9 @@ export default async function handler(req, res) {
 
   const ua = 'Mozilla/5.0 (compatible; UJANGSearch/1.0)';
   const providerDiagnostics = [];
-  const cleanHtml = (t) => String(t || '').replace(/<!\\[CDATA\\[|\\]\\]>/g, '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/\\s+/g, ' ').trim();
+  const cleanHtml = (t) => String(t || '').replace(/<!\[CDATA\[|\]\]>/g, '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/\s+/g, ' ').trim();
   const stop = new Set(['yang','dan','di','ke','dari','untuk','atau','dengan','kota','area','ini','itu','terbaru','hits','2025','2026']);
-  const keywords = q.toLowerCase().replace(/[^a-z0-9\\s]/g, ' ').split(/\\s+/).filter(w => w.length >= 3 && !stop.has(w));
+  const keywords = q.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length >= 3 && !stop.has(w));
   const isRelevant = (title, snippet) => {
     if (!keywords.length) return true;
     const hay = `${title} ${snippet}`.toLowerCase();
@@ -64,8 +64,8 @@ export default async function handler(req, res) {
   const googleNews = await fetchText('google_news_rss', `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=id&gl=ID&ceid=ID:id`);
   if (googleNews) {
     for (const it of googleNews.split('<item>').slice(1, 8)) {
-      const title = cleanHtml((it.match(/<title>([\\s\\S]*?)<\\/title>/i) || [])[1]);
-      const url = cleanHtml((it.match(/<link>([\\s\\S]*?)<\\/link>/i) || [])[1]);
+      const title = cleanHtml((it.match(/<title>([\s\S]*?)<\/title>/i) || [])[1]);
+      const url = cleanHtml((it.match(/<link>([\s\S]*?)<\/link>/i) || [])[1]);
       pushUnique({ title, url, snippet: 'Google News ID', category: 'news' });
     }
   }
@@ -78,9 +78,9 @@ export default async function handler(req, res) {
     for (const [provider, endpoint] of bingEndpoints) {
       const xml = await fetchText(provider, endpoint, { 'Accept-Language': 'id-ID,id;q=0.9' });
       if (xml) for (const it of xml.split('<item>').slice(1, 8)) {
-        const title = cleanHtml((it.match(/<title>([\\s\\S]*?)<\\/title>/i) || [])[1]);
-        const url = cleanHtml((it.match(/<link>([\\s\\S]*?)<\\/link>/i) || [])[1]);
-        const snippet = cleanHtml((it.match(/<description>([\\s\\S]*?)<\\/description>/i) || [])[1]);
+        const title = cleanHtml((it.match(/<title>([\s\S]*?)<\/title>/i) || [])[1]);
+        const url = cleanHtml((it.match(/<link>([\s\S]*?)<\/link>/i) || [])[1]);
+        const snippet = cleanHtml((it.match(/<description>([\s\S]*?)<\/description>/i) || [])[1]);
         pushUnique({ title, url, snippet, category: provider === 'bing_news_rss' ? 'news' : 'web' });
       }
       if (results.length >= 6) break;
