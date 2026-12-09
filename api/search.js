@@ -11,108 +11,114 @@ export default async function handler(req, res) {
   const q = String((req.query && req.query.q) || '').trim();
   if (!q) return res.status(400).json({ ok: false, status: 'FAILED', reason: 'Query pencarian kosong.' });
 
-  const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
-  const cleanHtml = (t) => String(t || '').replace(/<!\[CDATA\[|\]\]>/g, '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/\s+/g, ' ').trim();
+  const ua = 'Mozilla/5.0 (compatible; UJANGSearch/1.0)';
+  const providerDiagnostics = [];
+  const cleanHtml = (t) => String(t || '').replace(/<!\\[CDATA\\[|\\]\\]>/g, '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/\\s+/g, ' ').trim();
   const stop = new Set(['yang','dan','di','ke','dari','untuk','atau','dengan','kota','area','ini','itu','terbaru','hits','2025','2026']);
-  const keywords = q.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length >= 3 && !stop.has(w));
+  const keywords = q.toLowerCase().replace(/[^a-z0-9\\s]/g, ' ').split(/\\s+/).filter(w => w.length >= 3 && !stop.has(w));
   const isRelevant = (title, snippet) => {
     if (!keywords.length) return true;
     const hay = `${title} ${snippet}`.toLowerCase();
     return keywords.some(k => hay.includes(k));
   };
-
   const results = [];
   const pushUnique = (item) => {
     if (!item.title || !item.url || !isRelevant(item.title, item.snippet || '')) return;
     if (!results.some(r => r.url === item.url)) results.push(item);
   };
+  const recordFailure = (provider, err) => providerDiagnostics.push({
+    provider,
+    outcome: 'ERROR',
+    error_name: err?.name || 'Error',
+    error_message: String(err?.message || err || 'Unknown provider error').slice(0, 240)
+  });
+  const fetchText = async (provider, url, headers = {}) => {
+    try {
+      const response = await fetch(url, { headers: { 'User-Agent': ua, ...headers } });
+      providerDiagnostics.push({ provider, http_status: response.status, outcome: response.ok ? 'HTTP_OK' : 'HTTP_ERROR' });
+      if (!response.ok) return null;
+      return await response.text();
+    } catch (err) {
+      recordFailure(provider, err);
+      return null;
+    }
+  };
 
-  // 0. Google Custom Search JSON API (Primary Google Web Search if configured)
+  // Google Custom Search JSON API (only when configured).
   const cseKey = (process.env.GOOGLE_CSE_API_KEY || '').trim();
   const cseCx = (process.env.GOOGLE_CSE_CX || '').trim();
   if (cseKey && cseCx) {
     try {
       const gUrl = `https://www.googleapis.com/customsearch/v1?key=${encodeURIComponent(cseKey)}&cx=${encodeURIComponent(cseCx)}&q=${encodeURIComponent(q)}&gl=id&hl=id&num=6`;
       const gRes = await fetch(gUrl, { headers: { 'User-Agent': ua } });
+      providerDiagnostics.push({ provider: 'google_cse', http_status: gRes.status, outcome: gRes.ok ? 'HTTP_OK' : 'HTTP_ERROR' });
       if (gRes.ok) {
         const gData = await gRes.json();
-        for (const it of (gData.items || [])) {
-          pushUnique({ title: it.title, url: it.link, snippet: it.snippet || 'Google Search', category: 'google_web' });
-        }
+        for (const it of (gData.items || [])) pushUnique({ title: it.title, url: it.link, snippet: it.snippet || 'Google Search', category: 'google_web' });
       }
-    } catch {}
+    } catch (err) { recordFailure('google_cse', err); }
+  } else {
+    providerDiagnostics.push({ provider: 'google_cse', outcome: 'SKIPPED', reason: 'GOOGLE_CSE_API_KEY atau GOOGLE_CSE_CX tidak tersedia.' });
   }
 
-  // 1. Google News RSS Indonesia (reliable from Vercel)
-  try {
-    const gn = await fetch(`https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=id&gl=ID&ceid=ID:id`, { headers: { 'User-Agent': ua } });
-    if (gn.ok) {
-      const xml = await gn.text();
-      for (const it of xml.split('<item>').slice(1, 8)) {
-        const title = cleanHtml((it.match(/<title>([\s\S]*?)<\/title>/i) || [])[1]);
-        const url = cleanHtml((it.match(/<link>([\s\S]*?)<\/link>/i) || [])[1]);
-        pushUnique({ title, url, snippet: 'Google News ID', category: 'news' });
-      }
+  const googleNews = await fetchText('google_news_rss', `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=id&gl=ID&ceid=ID:id`);
+  if (googleNews) {
+    for (const it of googleNews.split('<item>').slice(1, 8)) {
+      const title = cleanHtml((it.match(/<title>([\\s\\S]*?)<\\/title>/i) || [])[1]);
+      const url = cleanHtml((it.match(/<link>([\\s\\S]*?)<\\/link>/i) || [])[1]);
+      pushUnique({ title, url, snippet: 'Google News ID', category: 'news' });
     }
-  } catch {}
+  }
 
-  // 2. Bing News & Web RSS Indonesia (strictly filtered by isRelevant)
   if (results.length < 4) {
-    for (const ep of [
-      `https://www.bing.com/news/search?q=${encodeURIComponent(q)}&format=rss&cc=ID&setlang=id&mkt=id-ID`,
-      `https://www.bing.com/search?q=${encodeURIComponent(q)}&format=rss&cc=ID&setlang=id&mkt=id-ID`
-    ]) {
-      try {
-        const b = await fetch(ep, { headers: { 'User-Agent': ua, 'Accept-Language': 'id-ID,id;q=0.9' } });
-        if (b.ok) {
-          const xml = await b.text();
-          for (const it of xml.split('<item>').slice(1, 8)) {
-            const title = cleanHtml((it.match(/<title>([\s\S]*?)<\/title>/i) || [])[1]);
-            const url = cleanHtml((it.match(/<link>([\s\S]*?)<\/link>/i) || [])[1]);
-            const snippet = cleanHtml((it.match(/<description>([\s\S]*?)<\/description>/i) || [])[1]);
-            pushUnique({ title, url, snippet, category: ep.includes('/news/') ? 'news' : 'web' });
-          }
-        }
-      } catch {}
+    const bingEndpoints = [
+      ['bing_news_rss', `https://www.bing.com/news/search?q=${encodeURIComponent(q)}&format=rss&cc=ID&setlang=id&mkt=id-ID`],
+      ['bing_web_rss', `https://www.bing.com/search?q=${encodeURIComponent(q)}&format=rss&cc=ID&setlang=id&mkt=id-ID`]
+    ];
+    for (const [provider, endpoint] of bingEndpoints) {
+      const xml = await fetchText(provider, endpoint, { 'Accept-Language': 'id-ID,id;q=0.9' });
+      if (xml) for (const it of xml.split('<item>').slice(1, 8)) {
+        const title = cleanHtml((it.match(/<title>([\\s\\S]*?)<\\/title>/i) || [])[1]);
+        const url = cleanHtml((it.match(/<link>([\\s\\S]*?)<\\/link>/i) || [])[1]);
+        const snippet = cleanHtml((it.match(/<description>([\\s\\S]*?)<\\/description>/i) || [])[1]);
+        pushUnique({ title, url, snippet, category: provider === 'bing_news_rss' ? 'news' : 'web' });
+      }
+      if (results.length >= 6) break;
     }
   }
 
-  // 3. DuckDuckGo Instant Answer JSON API (never CAPTCHA-blocked)
   if (results.length < 3) {
     try {
-      const ddg = await fetch(`https://api.duckduckgo.com/?q=${encodeURIComponent(q)}&format=json&no_html=1&skip_disambig=1`, { headers: { 'User-Agent': ua } });
-      if (ddg.ok) {
-        const d = await ddg.json();
+      const ddgRes = await fetch(`https://api.duckduckgo.com/?q=${encodeURIComponent(q)}&format=json&no_html=1&skip_disambig=1`, { headers: { 'User-Agent': ua } });
+      providerDiagnostics.push({ provider: 'duckduckgo_instant_answer', http_status: ddgRes.status, outcome: ddgRes.ok ? 'HTTP_OK' : 'HTTP_ERROR' });
+      if (ddgRes.ok) {
+        const d = await ddgRes.json();
         if (d.AbstractText && d.AbstractURL) pushUnique({ title: d.Heading || q, url: d.AbstractURL, snippet: d.AbstractText, category: 'general' });
-        for (const rt of (d.RelatedTopics || []).slice(0, 5)) {
-          if (rt.Text && rt.FirstURL) pushUnique({ title: rt.Text.slice(0, 90), url: rt.FirstURL, snippet: rt.Text, category: 'general' });
-        }
+        for (const rt of (d.RelatedTopics || []).slice(0, 5)) if (rt.Text && rt.FirstURL) pushUnique({ title: rt.Text.slice(0, 90), url: rt.FirstURL, snippet: rt.Text, category: 'general' });
       }
-    } catch {}
+    } catch (err) { recordFailure('duckduckgo_instant_answer', err); }
   }
 
-  // 4. Wikipedia ID/EN OpenSearch fallback
   if (results.length < 3) {
     for (const lang of ['id', 'en']) {
-      try {
-        const wk = await fetch(`https://${lang}.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(q)}&limit=4&namespace=0&format=json`, { headers: { 'User-Agent': ua } });
-        if (wk.ok) {
-          const arr = await wk.json();
+      const body = await fetchText(`wikipedia_${lang}`, `https://${lang}.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(q)}&limit=4&namespace=0&format=json`);
+      if (body) {
+        try {
+          const arr = JSON.parse(body);
           const titles = arr[1] || [], descs = arr[2] || [], urls = arr[3] || [];
-          for (let i = 0; i < titles.length; i++) {
-            pushUnique({ title: titles[i], url: urls[i], snippet: descs[i] || `Wikipedia (${lang.toUpperCase()})`, category: 'reference' });
-          }
-        }
-      } catch {}
+          for (let i = 0; i < titles.length; i++) pushUnique({ title: titles[i], url: urls[i], snippet: descs[i] || `Wikipedia (${lang.toUpperCase()})`, category: 'reference' });
+        } catch (err) { recordFailure(`wikipedia_${lang}_parse`, err); }
+      }
     }
   }
 
   return res.status(200).json({
     ok: results.length > 0,
-    status: results.length > 0 ? 'VERIFIED' : 'EMPTY',
+    status: results.length > 0 ? 'RESULTS_FOUND' : 'EMPTY',
     query: q,
     fetched_at: new Date().toISOString(),
     count: results.length,
-    results: results.slice(0, 6)
+    results: results.slice(0, 6),
+    diagnostics: providerDiagnostics
   });
 }
