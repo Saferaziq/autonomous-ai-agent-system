@@ -1711,19 +1711,32 @@ Accessibility: ${d.accessibilityEnabled ? 'AKTIF' : 'OFF'} · Notif Listener: ${
           if (!state.schemaReady) {
             pushChat('assistant', '[BLOCKED] Database UJANG belum siap.' );
           } else {
-            const match = matchSkillsAndAgent(intent.raw);
-            const skillList = match.matchedSkills.map(s => s.skill_code).join(', ') || 'General';
-            await state.supabase.from('ujang_tasks').insert({
-              owner_id: state.user.id,
-              title: intent.raw,
-              objective: `Matched Skills: ${skillList}`,
-              assigned_agent: match.suggestedAgent,
-              risk_level: 'LOW',
-              status: 'IN PROGRESS'
-            });
-            await logAudit('TASK_AUTO_CREATE', `${intent.raw} -> ${match.suggestedAgent}`, 'VERIFIED');
-            await refreshAllData();
-            pushChat('assistant', `[VERIFIED] Tugas dibuat otomatis.\nAgent: ${match.suggestedAgent}\nSkill cocok: ${skillList}` );
+            if (!state.user) {
+              pushChat('assistant', '[BLOCKED] Sesi Owner belum tersedia. Silakan login ulang.');
+            } else {
+              const match = matchSkillsAndAgent(intent.raw);
+              const skillList = match.matchedSkills.map(s => s.skill_code).join(', ') || 'General';
+              const { data: createdTask, error: taskInsertError } = await state.supabase
+                .from('ujang_tasks')
+                .insert({
+                  owner_id: state.user.id,
+                  title: intent.raw,
+                  objective: `Matched Skills: ${skillList}`,
+                  assigned_agent: match.suggestedAgent,
+                  risk_level: 'LOW',
+                  status: 'IN PROGRESS'
+                })
+                .select('id,title,status')
+                .single();
+              if (taskInsertError || !createdTask) {
+                console.error('[TASK_AUTO_CREATE] INSERT failed:', taskInsertError);
+                pushChat('assistant', '[FAILED] Task tidak tersimpan: ' + (taskInsertError?.message || 'Tidak ada data task yang dikembalikan.'));
+              } else {
+                await logAudit('TASK_AUTO_CREATE', `${intent.raw} -> ${match.suggestedAgent} [${createdTask.id}]`, 'CREATED');
+                await refreshAllData();
+                pushChat('assistant', `[CREATED] Task tersimpan.\nID: ${createdTask.id}\nAgent: ${match.suggestedAgent}\nSkill cocok: ${skillList}` );
+              }
+            }
           }
           renderChat(main);
           return;
@@ -2053,15 +2066,24 @@ Accessibility: ${d.accessibilityEnabled ? 'AKTIF' : 'OFF'} · Notif Listener: ${
         return { ok: true, notifications: JSON.parse(window.UjangNative.getRecentNotifications()).slice(0, 10) };
       }
       if (tool === 'create_task') {
-        if (!state.schemaReady) return { ok: false, reason: 'Database belum siap' };
-        const title = args.title || 'Tugas Baru';
+        if (!state.schemaReady || !state.user) return { ok: false, status: 'BLOCKED', reason: 'Database atau sesi Owner belum siap.' };
+        const title = String(args.title || 'Tugas Baru').trim();
+        if (!title) return { ok: false, status: 'FAILED', reason: 'Judul task wajib diisi.' };
         const match = matchSkillsAndAgent(title);
-        await state.supabase.from('ujang_tasks').insert({
-          owner_id: state.user.id, title, objective: match.matchedSkills.map(s => s.skill_code).join(', '),
-          assigned_agent: match.suggestedAgent, risk_level: 'LOW', status: 'IN PROGRESS'
-        });
+        const { data, error } = await state.supabase.from('ujang_tasks').insert({
+          owner_id: state.user.id,
+          title,
+          objective: match.matchedSkills.map(s => s.skill_code).join(', '),
+          assigned_agent: match.suggestedAgent,
+          risk_level: 'LOW',
+          status: 'IN PROGRESS'
+        }).select('id,title,status').single();
+        if (error || !data) {
+          console.error('[create_task] INSERT failed:', error);
+          return { ok: false, status: 'FAILED', reason: error?.message || 'Supabase tidak mengembalikan data task.' };
+        }
         await refreshAllData();
-        return { ok: true, status: 'VERIFIED', title, agent: match.suggestedAgent };
+        return { ok: true, status: 'CREATED', task: data, agent: match.suggestedAgent };
       }
       if (tool === 'save_memory') {
         if (!state.schemaReady) return { ok: false, reason: 'Database belum siap' };
@@ -2914,14 +2936,24 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
           const risk = document.getElementById('taskRisk').value;
           const match = matchSkillsAndAgent(title);
           const needsApproval = risk === 'HIGH' || risk === 'CRITICAL';
-          await state.supabase.from('ujang_tasks').insert({
-            owner_id: state.user.id,
-            title,
-            objective: match.matchedSkills.map(s => s.skill_code).join(', '),
-            assigned_agent: match.suggestedAgent,
-            risk_level: risk,
-            status: needsApproval ? 'WAITING APPROVAL' : 'IN PROGRESS'
-          });
+          if (!state.user) { toast('Sesi Owner belum tersedia. Silakan login ulang.', 'error'); return; }
+          const { data: createdTask, error: taskInsertError } = await state.supabase
+            .from('ujang_tasks')
+            .insert({
+              owner_id: state.user.id,
+              title,
+              objective: match.matchedSkills.map(s => s.skill_code).join(', '),
+              assigned_agent: match.suggestedAgent,
+              risk_level: risk,
+              status: needsApproval ? 'WAITING APPROVAL' : 'IN PROGRESS'
+            })
+            .select('id,title,status')
+            .single();
+          if (taskInsertError || !createdTask) {
+            console.error('[TASK_CREATE] INSERT failed:', taskInsertError);
+            toast('Task gagal disimpan: ' + (taskInsertError?.message || 'Supabase tidak mengembalikan data task.'), 'error');
+            return;
+          }
           if (needsApproval) {
             await state.supabase.from('ujang_approvals').insert({
               owner_id: state.user.id,
