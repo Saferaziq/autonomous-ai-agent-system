@@ -758,6 +758,21 @@
     function safeStorageSet(k, v) {
       try { localStorage.setItem(k, v); } catch {}
     }
+    function safeStorageRemove(k) {
+      try { localStorage.removeItem(k); } catch {}
+    }
+    function invalidateGoogleOAuthToken() {
+      state.googleToken = '';
+      safeStorageRemove('ujang_google_token');
+    }
+    function googleReauthorizationRequired(provider, httpStatus, detail = '') {
+      invalidateGoogleOAuthToken();
+      return {
+        ok: false,
+        status: 'BLOCKED',
+        reason: `Token Google untuk ${provider} ditolak (HTTP ${httpStatus}). Hubungkan ulang akun Google melalui tombol Masuk dengan Google agar izin Gmail/Drive diterbitkan ulang.${detail ? ' Detail: ' + detail : ''}`
+      };
+    }
 
     function toast(msg, type = 'info') {
       const box = document.getElementById('toastBox');
@@ -966,17 +981,17 @@
       const { data: { session } } = await state.supabase.auth.getSession();
       if (session?.provider_token) {
         state.googleToken = session.provider_token;
-        safeStorageSet('ujang_google_token', session.provider_token);
       } else {
-        state.googleToken = safeStorageGet('ujang_google_token', '');
+        state.googleToken = '';
       }
+      // Google provider_token is short-lived; never restore it from localStorage.
+      safeStorageRemove('ujang_google_token');
       if (session?.user) await onSignedIn(session.user);
       else showLogin();
 
       state.supabase.auth.onAuthStateChange(async (_event, session) => {
         if (session?.provider_token) {
           state.googleToken = session.provider_token;
-          safeStorageSet('ujang_google_token', session.provider_token);
         }
         if (session?.user) await onSignedIn(session.user);
         else showLogin();
@@ -2334,7 +2349,7 @@ Accessibility: ${d.accessibilityEnabled ? 'AKTIF' : 'OFF'} · Notif Listener: ${
             headers: { Authorization: `Bearer ${state.googleToken}` }
           });
           const list = await r.json();
-          if (r.status === 401) return { ok: false, status: 'BLOCKED', reason: 'Token Google kedaluwarsa. Klik Hubungkan Ulang Google di tab System.' };
+          if (r.status === 401 || r.status === 403) return googleReauthorizationRequired('Google Drive', r.status, d.error?.message || 'Akses ditolak');
           if (!r.ok) return { ok: false, status: 'FAILED', reason: list.error?.message || `Gmail HTTP ${r.status}` };
           const msgs = [];
           for (const m of (list.messages || []).slice(0, 5)) {
@@ -2514,7 +2529,11 @@ Accessibility: ${d.accessibilityEnabled ? 'AKTIF' : 'OFF'} · Notif Listener: ${
             body: multipartBlob
           });
           const data = await res.json();
-          if (!res.ok) return { ok: false, status: 'FAILED', reason: data.error?.message || `HTTP ${res.status}` };
+          if (!res.ok) {
+          const detail = data.error?.message || `HTTP ${res.status}`;
+          if (res.status === 401 || res.status === 403) return googleReauthorizationRequired('Google Drive', res.status, detail);
+          return { ok: false, status: 'FAILED', reason: detail };
+        }
           await logAudit('DRIVE_CREATE_PDF', `PDF dibuat & dikirim ke Drive: ${data.name}`, 'VERIFIED');
           return { ok: true, status: 'VERIFIED', id: data.id, name: data.name, mimeType: data.mimeType || 'application/pdf', url: data.webViewLink || '' };
         }
@@ -2534,7 +2553,11 @@ Accessibility: ${d.accessibilityEnabled ? 'AKTIF' : 'OFF'} · Notif Listener: ${
           body: multipart
         });
         const data = await res.json();
-        if (!res.ok) return { ok: false, status: 'FAILED', reason: data.error?.message || `HTTP ${res.status}` };
+        if (!res.ok) {
+          const detail = data.error?.message || `HTTP ${res.status}`;
+          if (res.status === 401 || res.status === 403) return googleReauthorizationRequired('Google Drive', res.status, detail);
+          return { ok: false, status: 'FAILED', reason: detail };
+        }
         await logAudit('DRIVE_CREATE', `File dibuat di Drive: ${data.name}`, 'VERIFIED');
         return { ok: true, status: 'VERIFIED', id: data.id, name: data.name, url: data.webViewLink || '' };
       }
