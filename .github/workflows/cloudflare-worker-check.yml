@@ -4,7 +4,7 @@ on:
   pull_request:
     paths: ["api/**", "cloudflare/**", "database/**", "tests/**", "wrangler.toml", "ujang.html", "public/ujang.html", ".github/workflows/cloudflare-worker-check.yml"]
   push:
-    branches: [main, feat/ujang-platform-execution-layer, ujang/phase1-core-engine-hardening, ujang/integration-center-provider-diagnostics]
+    branches: [main, feat/ujang-platform-execution-layer, ujang/phase1-core-engine-hardening, ujang/integration-center-provider-diagnostics, ujang/cloudflare-connection-diagnostics]
     paths: ["api/**", "cloudflare/**", "database/**", "tests/**", "wrangler.toml", "ujang.html", "public/ujang.html", ".github/workflows/cloudflare-worker-check.yml"]
 
 jobs:
