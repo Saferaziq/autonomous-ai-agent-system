@@ -10,6 +10,10 @@ set search_path = pg_catalog, public
 as $function$
 declare
   v_owner_id uuid := auth.uid();
+  v_owner_email text := lower(coalesce(auth.jwt() ->> 'email', ''));
+  -- Must match DEFAULT_OWNER_UUID / DEFAULT_OWNER_EMAIL in api/_security.js.
+  v_expected_owner_id constant uuid := 'fa2c2a90-46b7-4633-bd89-6571aa6f9e37';
+  v_expected_owner_email constant text := 'dinamis.id.shop@gmail.com';
   v_status text;
   v_locked_by text;
   v_lease_expires_at timestamptz;
@@ -18,6 +22,12 @@ declare
 begin
   if v_owner_id is null then
     raise exception 'AUTHENTICATION_REQUIRED' using errcode = '42501';
+  end if;
+
+  -- Database-side Owner allowlist: API checks alone are not sufficient because
+  -- this RPC is reachable through the authenticated PostgREST surface.
+  if v_owner_id <> v_expected_owner_id or v_owner_email <> v_expected_owner_email then
+    raise exception 'OWNER_AUTHORITY_REQUIRED' using errcode = '42501';
   end if;
 
   if p_task_id is null then
