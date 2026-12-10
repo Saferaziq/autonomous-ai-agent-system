@@ -50,8 +50,8 @@ test("worker reclaims an expired lease and stores AI output as UNVERIFIED", asyn
     const taskGet = calls.find(call => call.url.pathname.endsWith("/ujang_tasks") && call.method === "GET");
     const patches = calls.filter(call => call.url.pathname.endsWith("/ujang_tasks") && call.method === "PATCH");
     const claim = patches[0], save = patches[1];
-    assert.ok(taskGet.url.searchParams.getAll("or").some(value => value.includes("lease_expires_at.lt.")));
-    assert.ok(claim.url.searchParams.getAll("or").some(value => value.includes("lease_expires_at.lt.")));
+    assert.ok(taskGet.url.searchParams.get("and")?.includes("lease_expires_at.lt."));
+    assert.ok(claim.url.searchParams.get("and")?.includes("lease_expires_at.lt."));
     assert.equal(claim.body.locked_by, "CLOUDFLARE_AUTONOMOUS_EXECUTOR");
     assert.ok(Date.parse(claim.body.lease_expires_at) > Date.now());
     assert.equal(save.body.status, "UNVERIFIED");
