@@ -8,16 +8,16 @@ const DIVISION_TOOLS = Object.freeze({
 
 const READ_ONLY_TOOLS = new Set([
   "web_search","browse_url","gmail_list","gmail_read","drive_search","drive_read",
-  "supabase_query","device_diagnostic","read_screen","read_notifications","take_screenshot"
+  "supabase_query","device_diagnostic","read_screen","read_notifications","take_screenshot","list_installed_apps","request_approval"
 ]);
 const HIGH_RISK_TOOLS = new Set([
-  "gmail_draft","webhook_call","run_js_sandbox","click_text","input_text","open_app",
+  "gmail_draft","webhook_call","run_js_sandbox","click_text","input_text","open_app","scroll_screen","press_back",
   "create_repo","upsert_file","drive_create","crm_action","github_action","manage_skill",
-  "supabase_admin","update_task","save_memory","handoff_task"
+  "update_task","save_memory","handoff_task","create_task"
 ]);
 const CRITICAL_TOOLS = new Set([
   "create_agent","run_migration","delete_email","transfer_ownership","modify_owner_identity",
-  "delete_record","delete_task","execute_sql","run_shell","deploy_production","toggle_master_stop"
+  "delete_record","delete_task","execute_sql","run_shell","deploy_production","toggle_master_stop","supabase_admin"
 ]);
 const FORBIDDEN_PATTERNS = [
   /ujang_owner_identity/i,
