@@ -19,7 +19,7 @@ function makeResponse() {
   };
 }
 
-function mockFetch({ agent, emergencyStopped = false, masterStop = false, rules = [] } = {}) {
+function mockFetch({ agent, emergencyStopped = false, masterStop = false, rules = [], capabilities = true } = {}) {
   const calls = [];
   globalThis.fetch = async (input, init = {}) => {
     const url = new URL(input);
@@ -32,6 +32,7 @@ function mockFetch({ agent, emergencyStopped = false, masterStop = false, rules 
       if (url.searchParams.has("id")) return Response.json(agent ? [agent] : []);
       return Response.json(agent ? [agent] : []);
     }
+    if (url.pathname.endsWith("/ujang_agent_capabilities")) return Response.json(capabilities ? [{ id: "capability-1" }] : []);
     if (url.pathname.endsWith("/ujang_policy_rules")) return Response.json(rules);
     if (url.pathname.endsWith("/ujang_settings")) return Response.json([{ emergency_stopped: emergencyStopped }]);
     if (url.pathname.endsWith("/ujang_connector_runtime_controls")) return Response.json([{ master_stop: masterStop }]);
@@ -140,4 +141,15 @@ test("active Owner policy rules can deny requesters outside allowed_roles", asyn
   });
   assert.equal(res.statusCode, 403);
   assert.equal(res.body.status, "POLICY_ROLE_FORBIDDEN");
+});
+
+test("agent cannot execute a tool without an explicitly verified capability", async () => {
+  const { res } = await invoke({
+    action: "web_search", args: {}, agent_id: "agent-research", division: "RESEARCH_CORE"
+  }, {
+    agent: { id: "agent-research", role: "Riset web, GitHub & verifikasi sumber", status: "STANDBY" },
+    capabilities: false
+  });
+  assert.equal(res.statusCode, 403);
+  assert.equal(res.body.status, "AGENT_CAPABILITY_UNVERIFIED");
 });
