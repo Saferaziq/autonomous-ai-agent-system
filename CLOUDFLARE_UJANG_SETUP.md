@@ -19,6 +19,21 @@ The executor:
 - saves generated AI text as `UNVERIFIED` draft only; it does not mark the task COMPLETED or VERIFIED;
 - records failures as FAILED and does not claim independent QA.
 
+## Transactional task deletion RPC (branch artifact only)
+
+The SQL definition is stored at `database/rpc/ujang_delete_task_transactional.sql`.
+It is **not a Supabase migration and has not been applied to Production**.
+
+The function:
+- runs as `SECURITY INVOKER`, derives the Owner from `auth.uid()`, and relies on existing RLS;
+- is executable only by `authenticated` (PUBLIC and `anon` execution are revoked);
+- locks the Owner-scoped task row, returns NOT_FOUND for another Owner's task, and blocks tasks with child tasks;
+- blocks a task with a live or indeterminate worker lease;
+- deletes related approvals before the task, then writes the audit record in the same database transaction;
+- returns explicit outcomes; a failed audit insert rolls back the delete.
+
+The API path remains fail-closed unless `UJANG_TASK_DELETE_RPC_ENABLED=true` is deliberately configured after the SQL has been reviewed and deployed with separate Owner approval. Keep this variable unset/false until then. CI contract tests validate the SQL's declared security and ordering; they are not a live PostgreSQL integration test.
+
 ## Required Cloudflare runtime secrets
 Add these under Worker > Settings > Variables and Secrets (Secrets, not plaintext variables):
 - `SUPABASE_URL`
