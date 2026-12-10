@@ -13,7 +13,7 @@ test("agent capability verification RPC is SECURITY INVOKER and Owner-scoped", (
 test("capability verification checks role allowlists and independent evidence", () => {
   assert.match(sql, /capability_outside_division_allowlist/);
   assert.match(sql, /independent_verifier_required/);
-  assert.match(sql, /p_evidence_url !~ '\^https:///);
+  assert.ok(sql.includes("p_evidence_url !~ '^https://"));
   assert.match(sql, /jsonb_array_elements\(p_test_cases\)/);
 });
 
