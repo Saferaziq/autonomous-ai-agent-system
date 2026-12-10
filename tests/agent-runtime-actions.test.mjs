@@ -55,16 +55,80 @@ test("deleteRecord blocks non-allowlisted tables before any database call", asyn
   assert.equal(calls, 0);
 });
 
-test("deleteRecord blocks task deletion until transactional RPC exists", async () => {
+test("deleteRecord keeps task deletion disabled until the deployed RPC is explicitly enabled", async () => {
   let calls = 0;
   const result = await deleteRecord({
     ...base, table: "ujang_tasks", recordId: "task-2", ownerId,
     ownerRest: async () => { calls++; return { ok: true, status: 200, data: [{ id: "task-2" }] }; },
+    ownerRpc: async () => { calls++; return { ok: true, data: { status: "DELETED" } }; },
     writeAuditLog: async () => ({ ok: true })
   });
   assert.equal(result.statusCode, 409);
   assert.equal(result.body.status, "TRANSACTION_REQUIRED");
   assert.equal(calls, 0);
+});
+
+test("deleteRecord calls the exact transactional RPC and requires matching task plus audit confirmation", async () => {
+  const rpcCalls = [];
+  let auditCalls = 0;
+  const result = await deleteRecord({
+    ...base, table: "ujang_tasks", recordId: "task-3", ownerId,
+    taskDeleteRpcEnabled: true,
+    ownerRpc: async args => {
+      rpcCalls.push(args);
+      return { ok: true, status: 200, data: {
+        status: "DELETED", task_id: "task-3", approvals_deleted: 2, audit_recorded: true
+      } };
+    },
+    ownerRest: async () => { throw new Error("REST delete must not be used for task deletion"); },
+    writeAuditLog: async () => { auditCalls++; return { ok: true }; }
+  });
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.body.status, "EXECUTED");
+  assert.equal(result.body.approvalsDeleted, 2);
+  assert.equal(result.body.auditRecorded, true);
+  assert.deepEqual(rpcCalls, [{
+    ...base, functionName: "ujang_delete_task_transactional", body: { p_task_id: "task-3" }
+  }]);
+  assert.equal(auditCalls, 0);
+});
+
+test("deleteRecord reports child-task and active-lease blockers without claiming deletion", async () => {
+  for (const status of ["BLOCKED_CHILD_TASKS", "BLOCKED_ACTIVE_LEASE"]) {
+    const result = await deleteRecord({
+      ...base, table: "ujang_tasks", recordId: "task-4", ownerId,
+      taskDeleteRpcEnabled: true,
+      ownerRpc: async () => ({ ok: true, data: { status } }),
+      ownerRest: async () => ({ ok: true, data: [] }),
+      writeAuditLog: async () => ({ ok: true })
+    });
+    assert.equal(result.statusCode, 409);
+    assert.equal(result.body.status, "BLOCKED");
+  }
+});
+
+test("deleteRecord never reports task deletion when the RPC or audit confirmation fails", async () => {
+  const rpcFailure = await deleteRecord({
+    ...base, table: "ujang_tasks", recordId: "task-5", ownerId,
+    taskDeleteRpcEnabled: true,
+    ownerRpc: async () => ({ ok: false, status: 404, data: { message: "function missing" } }),
+    ownerRest: async () => ({ ok: true, data: [] }),
+    writeAuditLog: async () => ({ ok: true })
+  });
+  assert.equal(rpcFailure.statusCode, 503);
+  assert.equal(rpcFailure.body.status, "FAILED");
+
+  const incomplete = await deleteRecord({
+    ...base, table: "ujang_tasks", recordId: "task-5", ownerId,
+    taskDeleteRpcEnabled: true,
+    ownerRpc: async () => ({ ok: true, data: {
+      status: "DELETED", task_id: "task-5", approvals_deleted: 0, audit_recorded: false
+    } }),
+    ownerRest: async () => ({ ok: true, data: [] }),
+    writeAuditLog: async () => ({ ok: true })
+  });
+  assert.equal(incomplete.statusCode, 502);
+  assert.equal(incomplete.body.status, "UNCONFIRMED");
 });
 
 test("deleteRecord never claims deletion when database returns no deleted row", async () => {
