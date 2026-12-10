@@ -1,5 +1,6 @@
 import { applyStrictCors, verifyOwnerSession, checkRuntimeStops, safeHashEqual } from './_security.js';
 import crypto from 'node:crypto';
+import { normalizeProviderError } from './provider-error.js';
 
 const ALLOWED_READ_TABLES = new Set([
   'ujang_settings', 'ujang_tasks', 'ujang_memory', 'ujang_agents', 'ujang_skills',
@@ -157,6 +158,7 @@ export default async function handler(req, res) {
       const msg = (data && data.message) ? data.message : (typeof data === 'string' ? data : `HTTP ${r.status}`);
       const err = new Error(msg);
       err.httpStatus = r.status >= 400 ? r.status : 502;
+      err.providerDiagnostic = normalizeProviderError('Supabase Management API', r.status, data);
       throw err;
     }
     return data;
@@ -184,6 +186,11 @@ export default async function handler(req, res) {
   } catch (err) {
     const code = err.httpStatus && err.httpStatus >= 400 ? err.httpStatus : 502;
     await writeAudit('SQL_ADMIN_ERROR', err.message || 'Management API error', 'FAILED');
-    return res.status(code).json({ ok: false, status: 'FAILED', reason: err.message || 'Supabase Management API error' });
+    return res.status(code).json({
+      ok: false,
+      status: code === 401 || code === 403 ? 'BLOCKED_BY_PERMISSION' : 'FAILED',
+      reason: err.message || 'Supabase Management API error',
+      ...(err.providerDiagnostic ? { provider_diagnostic: err.providerDiagnostic } : {})
+    });
   }
 }
