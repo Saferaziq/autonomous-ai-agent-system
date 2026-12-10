@@ -352,8 +352,8 @@
       </div>
 
       <div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-3.5 text-xs text-slate-300 space-y-1">
-        <div class="font-semibold text-[#22D3EE]">Isolasi Infrastruktur Aktif</div>
-        <p class="text-slate-400">Menggunakan project Supabase UJANG yang sudah ada dan tabel <code class="text-emerald-300">ujang_*</code>. HRD dan APK Kas tetap di luar cakupan akses; isolasi backend harus dibuktikan melalui grants, RLS, dan pengujian staging.</p>
+        <div class="font-semibold text-amber-300">Koneksi Backend Menunggu Verifikasi</div>
+        <p id="supabaseConnectionNotice" class="text-slate-400">Koneksi database dinonaktifkan sampai Owner mengidentifikasi project Supabase UJANG yang benar. Proyek APK Kas dan HRD tidak boleh digunakan oleh UJANG.</p>
       </div>
 
       <form id="loginForm" class="space-y-3.5">
@@ -405,6 +405,7 @@
 
     
 
+    <div id="previewBanner" class="hidden mx-4 md:mx-6 mt-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-xs text-amber-100"><strong>LOCAL UI PREVIEW</strong> · Backend, Supabase, AI provider, dan seluruh aksi tulis dinonaktifkan. Tampilan menggunakan state kosong agar tidak menampilkan data contoh sebagai data nyata.</div>
     <main id="mainContent" class="flex-1 p-4 md:p-6 max-w-6xl w-full mx-auto space-y-4 pb-24 lg:pb-8"></main>
 
     <!-- V2.0 Collapsible 7-Category Command Center Drawer -->
@@ -646,6 +647,8 @@
     const state = {
       supabase: null,
       user: null,
+      previewMode: false,
+      connectionBlocked: false,
       tab: 'home',
       skillSearch: '',
       tasksSubTab: 'tasks',
@@ -739,7 +742,7 @@
 
     async function callRuntimeAction(payload) {
       try {
-        if (!state.supabase) return null;
+        if (state.previewMode || !state.supabase) return null;
         const { data: { session } } = await state.supabase.auth.getSession();
         if (!session?.access_token) return null;
         const r = await fetch('/api/agent-runtime', {
@@ -1001,12 +1004,33 @@
       try { const ch = safeStorageGet('ujang_chat_history'); if (ch) state.chatHistory = JSON.parse(ch); } catch {}
       try {
         const pb = safeStorageGet('ujang_playbooks');
-        state.playbooks = pb ? JSON.parse(pb) : [
-          { title: 'Audit HP', cmd: 'Cek perangkat dan laporkan kondisi HP serta izin yang aktif' },
-          { title: 'Cek Email', cmd: 'Periksa 5 email terbaru di Gmail saya dan rangkum yang penting' },
-          { title: 'Cari Drive', cmd: 'Cari file terbaru di Google Drive saya' }
-        ];
-      } catch {}
+        const saved = pb ? JSON.parse(pb) : [];
+        const retired = /audit hp|cek email|cari drive|buka wa|cek perangkat|cek notifikasi|ringkas sesi/i;
+        state.playbooks = Array.isArray(saved) ? saved.filter(item => !retired.test(String(item.title || '') + ' ' + String(item.cmd || ''))) : [];
+      } catch { state.playbooks = []; }
+      const localPreviewRequested = new URLSearchParams(window.location.search).get('preview') === '1' && ['localhost', '127.0.0.1'].includes(window.location.hostname);
+      if (localPreviewRequested) {
+        state.previewMode = true;
+        state.user = { email: 'LOCAL PREVIEW' };
+        await Promise.resolve();
+        document.getElementById('loginView').classList.add('hidden');
+        document.getElementById('appShell').classList.remove('hidden');
+        document.getElementById('ownerBadge').textContent = 'LOCAL PREVIEW · BACKEND DISCONNECTED';
+        document.getElementById('previewBanner').classList.remove('hidden');
+        updateStatusPill();
+        renderNav();
+        renderDrawerNav();
+        renderView();
+        return;
+      }
+      const configuredProjectRef = new URL(SUPABASE_URL).hostname.split('.')[0];
+      if (configuredProjectRef === 'lhqinxxgwsrduzdcxpox') {
+        state.connectionBlocked = true;
+        showLogin();
+        const notice = document.getElementById('supabaseConnectionNotice');
+        if (notice) notice.textContent = 'Koneksi diblokir: referensi Supabase yang tertanam mengarah ke proyek APK Kas (lhqinxxgwsrduzdcxpox), bukan database UJANG yang telah dikonfirmasi. Tidak ada request database yang dikirim.';
+        return;
+      }
       state.supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
       const { data: { session } } = await state.supabase.auth.getSession();
       if (session?.provider_token) {
@@ -1160,6 +1184,12 @@
     function updateStatusPill() {
       const pill = document.getElementById('systemStatusPill');
       const banner = document.getElementById('emergencyBanner');
+      if (state.previewMode) {
+        pill.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-200 border border-amber-500/30';
+        pill.textContent = 'LOCAL PREVIEW';
+        banner.classList.add('hidden');
+        return;
+      }
       if (state.stopStateUnknown) {
         pill.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/25 text-amber-200 border border-amber-500/50';
         pill.textContent = 'STOP STATE UNKNOWN';
@@ -1923,6 +1953,7 @@
     }
 
     async function executeAgentTool(tool, args = {}) {
+      if (state.previewMode) return { ok: false, status: 'BLOCKED', reason: 'Aksi dinonaktifkan pada Local UI Preview.' };
       const execId = genExecId();
       const pol = evaluateActionPolicy(tool, args);
       if (!pol.allowed) {
