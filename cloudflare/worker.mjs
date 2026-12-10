@@ -1,4 +1,5 @@
 const VERCEL_ORIGIN = "https://autonomous-ai-agent-system.vercel.app";
+const MAX_TASK_ATTEMPTS = 3;
 const ALLOWED_TABLES = new Set([
   "ujang_settings",
   "ujang_connector_runtime_controls",
@@ -118,7 +119,7 @@ async function executeOneTask(env) {
   const tasks = await db(
     env,
     "ujang_tasks",
-    `select=id,title,objective,owner_id,status,locked_by,lease_expires_at&owner_id=eq.${owner}&status=eq.IN%20PROGRESS&or=(locked_by.is.null,lease_expires_at.lt.${encodeURIComponent(new Date().toISOString())})&order=created_at.asc&limit=1`
+    `select=id,title,objective,owner_id,status,locked_by,lease_expires_at,retry_count&owner_id=eq.${owner}&status=eq.IN%20PROGRESS&retry_count=lt.${MAX_TASK_ATTEMPTS}&or=(locked_by.is.null,lease_expires_at.lt.${encodeURIComponent(new Date().toISOString())})&order=created_at.asc&limit=1`
   );
   if (!Array.isArray(tasks) || tasks.length === 0) {
     await writeHeartbeat(env, "IDLE");
@@ -127,10 +128,13 @@ async function executeOneTask(env) {
 
   const task = tasks[0];
   const executionId = `cf_${crypto.randomUUID()}`;
+  const retryCount = Number.isInteger(Number(task.retry_count)) ? Number(task.retry_count) : 0;
+  if (retryCount >= MAX_TASK_ATTEMPTS) return;
+  const retryGuard = retryCount === 0 ? "or=(retry_count.is.null,retry_count.eq.0)" : `retry_count=eq.${retryCount}`;
   const claimed = await db(
     env,
     "ujang_tasks",
-    `id=eq.${encodeURIComponent(task.id)}&owner_id=eq.${owner}&status=eq.IN%20PROGRESS&or=(locked_by.is.null,lease_expires_at.lt.${encodeURIComponent(new Date().toISOString())})&select=id`,
+    `id=eq.${encodeURIComponent(task.id)}&owner_id=eq.${owner}&status=eq.IN%20PROGRESS&${retryGuard}&or=(locked_by.is.null,lease_expires_at.lt.${encodeURIComponent(new Date().toISOString())})&select=id`,
     {
       method: "PATCH",
       headers: { Prefer: "return=representation" },
@@ -192,6 +196,8 @@ async function executeOneTask(env) {
     console.log("TASK_AI_DRAFT_SAVED_UNVERIFIED", task.id, executionId, result.provider);
   } catch (error) {
     try {
+      const nextRetryCount = retryCount + 1;
+      const retryScheduled = nextRetryCount < MAX_TASK_ATTEMPTS;
       const failed = await db(
         env,
         "ujang_tasks",
@@ -200,9 +206,10 @@ async function executeOneTask(env) {
           method: "PATCH",
           headers: { Prefer: "return=representation" },
           body: {
-            status: "FAILED",
+            status: retryScheduled ? "IN PROGRESS" : "FAILED",
+            retry_count: nextRetryCount,
             qa_status: "UNVERIFIED",
-            verification_note: `Cloudflare executor error: ${error.message}`.slice(0, 1000),
+            verification_note: `Cloudflare executor error (attempt ${nextRetryCount}/${MAX_TASK_ATTEMPTS}): ${error.message}${retryScheduled ? " Retry akan dicoba pada siklus berikutnya." : " Batas percobaan tercapai."}`.slice(0, 1000),
             locked_by: null,
             lease_expires_at: null
           }
@@ -210,6 +217,8 @@ async function executeOneTask(env) {
       );
       if (!Array.isArray(failed) || failed.length !== 1) {
         console.log("STALE_EXECUTION_FAILURE_DISCARDED", task.id, executionId);
+      } else {
+        console.log(retryScheduled ? "TASK_RETRY_SCHEDULED" : "TASK_RETRY_EXHAUSTED", task.id, nextRetryCount);
       }
     } catch (saveError) {
       console.error("TASK_FAILURE_WRITE_FAILED", saveError.message);
