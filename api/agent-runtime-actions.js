@@ -15,15 +15,25 @@ export async function cancelTask({ taskId, ownerId, ownerRest, writeAuditLog, sb
     return { statusCode: 404, body: { ok: false, status: 'NOT_FOUND', reason: 'Task tidak ditemukan untuk akun Owner ini.' } };
   }
 
-  const approvals = await ownerRest({
-    sbUrl, sbAnon, bearer, table: 'ujang_approvals',
-    query: `task_id=eq.${encodeURIComponent(id)}&owner_id=eq.${encodeURIComponent(ownerId)}&status=eq.WAITING%20APPROVAL`,
-    method: 'PATCH', prefer: 'return=minimal', body: { status: 'REJECTED' }
-  });
-  const audit = await writeAuditLog({
-    sbUrl, sbAnon, bearer, ownerId, eventType: 'RUNTIME_TASK_CANCEL',
-    detail: `Task ${id} dibatalkan Owner`, status: 'EXECUTED'
-  });
+  let approvals = { ok: false };
+  try {
+    approvals = await ownerRest({
+      sbUrl, sbAnon, bearer, table: 'ujang_approvals',
+      query: `task_id=eq.${encodeURIComponent(id)}&owner_id=eq.${encodeURIComponent(ownerId)}&status=eq.WAITING%20APPROVAL`,
+      method: 'PATCH', prefer: 'return=minimal', body: { status: 'REJECTED' }
+    });
+  } catch (error) {
+    approvals = { ok: false, error: error.message };
+  }
+  let audit = { ok: false };
+  try {
+    audit = await writeAuditLog({
+      sbUrl, sbAnon, bearer, ownerId, eventType: 'RUNTIME_TASK_CANCEL',
+      detail: `Task ${id} dibatalkan Owner`, status: 'EXECUTED'
+    });
+  } catch (error) {
+    audit = { ok: false, error: error.message };
+  }
   const fullyRecorded = approvals.ok && audit.ok;
   return {
     statusCode: fullyRecorded ? 200 : 207,
@@ -68,12 +78,21 @@ export async function deleteRecord({ table, recordId, ownerId, ownerRest, writeA
     return { statusCode: 404, body: { ok: false, status: 'NOT_FOUND', reason: 'Record tidak ditemukan untuk akun Owner ini.' } };
   }
 
-  const audit = await writeAuditLog({
-    sbUrl, sbAnon, bearer, ownerId, eventType: 'RUNTIME_DELETE',
-    detail: `Hapus ${target}:${id}`, status: 'EXECUTED'
-  });
+  let audit = { ok: false };
+  try {
+    audit = await writeAuditLog({
+      sbUrl, sbAnon, bearer, ownerId, eventType: 'RUNTIME_DELETE',
+      detail: `Hapus ${target}:${id}`, status: 'EXECUTED'
+    });
+  } catch (error) {
+    audit = { ok: false, error: error.message };
+  }
   return {
-    statusCode: 200,
-    body: { ok: true, status: 'EXECUTED', table: target, id, auditRecorded: audit.ok }
+    statusCode: audit.ok ? 200 : 207,
+    body: {
+      ok: true, status: audit.ok ? 'EXECUTED' : 'PARTIAL',
+      table: target, id, auditRecorded: audit.ok,
+      reason: audit.ok ? undefined : 'Record terhapus, tetapi pencatatan audit belum terkonfirmasi.'
+    }
   };
 }
