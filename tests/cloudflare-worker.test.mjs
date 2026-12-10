@@ -68,7 +68,7 @@ test("worker reclaims an expired lease and stores AI output as UNVERIFIED", asyn
     const url = new URL(input);
     const method = init.method || "GET";
     calls.push({ url, method, body: init.body ? JSON.parse(init.body) : null });
-    if (url.hostname === "supabase.test") {
+    if (url.hostname === "ujang-test-project.supabase.co") {
       const table = url.pathname.split("/").pop();
       if (table === "ujang_settings") return json([{ emergency_stopped: false, monthly_budget_usd: 20 }]);
       if (table === "ujang_connector_runtime_controls") return json([{ master_stop: false }]);
@@ -142,7 +142,7 @@ test("worker does not generate output when atomic claim loses a concurrent race"
     const url = new URL(input);
     const method = init.method || "GET";
     calls.push({ url, method });
-    if (url.hostname === "supabase.test") {
+    if (url.hostname === "ujang-test-project.supabase.co") {
       const table = url.pathname.split("/").pop();
       if (table === "ujang_settings") return json([{ emergency_stopped: false, monthly_budget_usd: 20 }]);
       if (table === "ujang_connector_runtime_controls") return json([{ master_stop: false }]);
@@ -179,7 +179,7 @@ test("worker discards a completed draft when its execution lease is no longer cu
     const url = new URL(input);
     const method = init.method || "GET";
     calls.push({ url, method, body: init.body ? JSON.parse(init.body) : null });
-    if (url.hostname === "supabase.test") {
+    if (url.hostname === "ujang-test-project.supabase.co") {
       const table = url.pathname.split("/").pop();
       if (table === "ujang_settings") return json([{ emergency_stopped: false, monthly_budget_usd: 20 }]);
       if (table === "ujang_connector_runtime_controls") return json([{ master_stop: false }]);
@@ -226,7 +226,7 @@ test("worker schedules a bounded retry after provider failure", async () => {
     const method = init.method || "GET";
     const body = init.body ? JSON.parse(init.body) : null;
     calls.push({ url, method, body });
-    if (url.hostname === "supabase.test") {
+    if (url.hostname === "ujang-test-project.supabase.co") {
       const table = url.pathname.split("/").pop();
       if (table === "ujang_settings") return json([{ emergency_stopped: false, monthly_budget_usd: 20 }]);
       if (table === "ujang_connector_runtime_controls") return json([{ master_stop: false }]);
@@ -268,7 +268,7 @@ test("worker marks task FAILED after the bounded retry budget is exhausted", asy
     const method = init.method || "GET";
     const body = init.body ? JSON.parse(init.body) : null;
     calls.push({ url, method, body });
-    if (url.hostname === "supabase.test") {
+    if (url.hostname === "ujang-test-project.supabase.co") {
       const table = url.pathname.split("/").pop();
       if (table === "ujang_settings") return json([{ emergency_stopped: false, monthly_budget_usd: 20 }]);
       if (table === "ujang_connector_runtime_controls") return json([{ master_stop: false }]);
@@ -309,7 +309,7 @@ test("worker skips tasks whose retry budget is already exhausted", async () => {
     const url = new URL(input);
     const method = init.method || "GET";
     calls.push({ url, method });
-    if (url.hostname === "supabase.test") {
+    if (url.hostname === "ujang-test-project.supabase.co") {
       const table = url.pathname.split("/").pop();
       if (table === "ujang_settings") return json([{ emergency_stopped: false, monthly_budget_usd: 20 }]);
       if (table === "ujang_connector_runtime_controls") return json([{ master_stop: false }]);
