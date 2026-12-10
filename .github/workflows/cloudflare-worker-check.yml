@@ -5,6 +5,8 @@ on:
     paths:
       - "api/**"
       - "cloudflare/**"
+      - "database/**"
+      - "tests/**"
       - "wrangler.toml"
       - ".github/workflows/cloudflare-worker-check.yml"
   push:
