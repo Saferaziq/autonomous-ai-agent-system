@@ -1,21 +1,11 @@
-name: UJANG Platform Adapter and Worker checks
+name: UJANG Platform Adapter, Worker, and PostgreSQL integration checks
 
 on:
   pull_request:
-    paths:
-      - "api/**"
-      - "cloudflare/**"
-      - "wrangler.toml"
-      - ".github/workflows/cloudflare-worker-check.yml"
+    paths: ["api/**", "cloudflare/**", "database/**", "tests/**", "wrangler.toml", "ujang.html", "public/ujang.html", ".github/workflows/cloudflare-worker-check.yml"]
   push:
-    branches:
-      - main
-      - feat/ujang-platform-execution-layer
-    paths:
-      - "api/**"
-      - "cloudflare/**"
-      - "wrangler.toml"
-      - ".github/workflows/cloudflare-worker-check.yml"
+    branches: [main, feat/ujang-platform-execution-layer, ujang/phase1-core-engine-hardening]
+    paths: ["api/**", "cloudflare/**", "database/**", "tests/**", "wrangler.toml", "ujang.html", "public/ujang.html", ".github/workflows/cloudflare-worker-check.yml"]
 
 jobs:
   syntax-and-worker-validation:
@@ -23,8 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with:
-          node-version: 22
+        with: { node-version: 22 }
       - name: Check all API JavaScript syntax
         shell: bash
         run: |
@@ -33,5 +22,41 @@ jobs:
             echo "Checking $file"
             node --input-type=module --check < "$file"
           done
+      - name: Run runtime, worker, and RPC contract tests
+        run: node --test tests/*.test.mjs
       - name: Validate Worker and Wrangler configuration
         run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/ujang-wrangler-dry-run
+
+  postgres-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env: { POSTGRES_USER: ujang_test, POSTGRES_PASSWORD: ujang_test_only, POSTGRES_DB: ujang_staging }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ujang_test -d ujang_staging"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: ujang_test
+      PGPASSWORD: ujang_test_only
+      PGDATABASE: ujang_staging
+      UJANG_TEST_DATABASE_URL: postgresql://ujang_test:ujang_test_only@127.0.0.1:5432/ujang_staging
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Fail-closed staging target validation
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = "127.0.0.1"
+          test "$PGDATABASE" = "ujang_staging"
+          test "$UJANG_TEST_DATABASE_URL" = "postgresql://ujang_test:ujang_test_only@127.0.0.1:5432/ujang_staging"
+          psql -v ON_ERROR_STOP=1 -c "SELECT current_database(), inet_server_addr(), version();"
+      - name: Create isolated UJANG-only staging schema
+        run: psql -v ON_ERROR_STOP=1 -f database/testing/ujang_phase1_staging.sql
+      - name: Run PostgreSQL integration checks
+        run: bash tests/postgres-integration.sh

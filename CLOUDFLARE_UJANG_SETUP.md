@@ -14,9 +14,25 @@ The executor:
 - fails closed unless Emergency STOP is explicitly false and Master STOP is explicitly false;
 - checks the configured monthly budget;
 - only reads/writes the UJANG allowlisted tables;
-- atomically claims at most one unlocked `IN PROGRESS` task;
-- records `COMPLETED` with `qa_status=UNVERIFIED`, never VERIFIED;
+- atomically claims at most one `IN PROGRESS` task whose lock is empty or lease has expired;
+- assigns a 15-minute lease and reclaims expired leases safely using the execution ID as a write guard;
+- saves generated AI text as `UNVERIFIED` draft only; it does not mark the task COMPLETED or VERIFIED;
 - records failures as FAILED and does not claim independent QA.
+
+## Transactional task deletion RPC (branch artifact only)
+
+The SQL definition is stored at `database/rpc/ujang_delete_task_transactional.sql`.
+It is **not a Supabase migration and has not been applied to Production**.
+
+The function:
+- runs as `SECURITY INVOKER`, checks both `auth.uid()` and the JWT email against the single Owner allowlist in `api/_security.js`, then relies on existing RLS;
+- is executable only by `authenticated` (PUBLIC and `anon` execution are revoked);
+- locks the Owner-scoped task row, returns NOT_FOUND for another Owner's task, and blocks tasks with child tasks;
+- blocks a task with a live or indeterminate worker lease;
+- deletes related approvals before the task, then writes the audit record in the same database transaction;
+- returns explicit outcomes; a failed audit insert rolls back the delete.
+
+The API path remains fail-closed unless `UJANG_TASK_DELETE_RPC_ENABLED=true` is deliberately configured after the SQL has been reviewed and deployed with separate Owner approval. Keep this variable unset/false until then. If `UJANG_OWNER_USER_ID` or `UJANG_OWNER_EMAIL` is overridden in Vercel, the SQL allowlist must be reviewed and synchronized before deployment. CI contract tests validate the SQL's declared security and ordering; they are not a live PostgreSQL integration test.
 
 ## Required Cloudflare runtime secrets
 Add these under Worker > Settings > Variables and Secrets (Secrets, not plaintext variables):
