@@ -118,7 +118,7 @@ async function executeOneTask(env) {
   const tasks = await db(
     env,
     "ujang_tasks",
-    `select=id,title,objective,owner_id,status,locked_by&owner_id=eq.${owner}&status=eq.IN%20PROGRESS&locked_by=is.null&order=created_at.asc&limit=1`
+    `select=id,title,objective,owner_id,status,locked_by,lease_expires_at&owner_id=eq.${owner}&status=eq.IN%20PROGRESS&or=(locked_by.is.null,lease_expires_at.lt.${encodeURIComponent(new Date().toISOString())})&order=created_at.asc&limit=1`
   );
   if (!Array.isArray(tasks) || tasks.length === 0) {
     await writeHeartbeat(env, "IDLE");
@@ -130,14 +130,15 @@ async function executeOneTask(env) {
   const claimed = await db(
     env,
     "ujang_tasks",
-    `id=eq.${encodeURIComponent(task.id)}&owner_id=eq.${owner}&status=eq.IN%20PROGRESS&locked_by=is.null&select=id`,
+    `id=eq.${encodeURIComponent(task.id)}&owner_id=eq.${owner}&status=eq.IN%20PROGRESS&or=(locked_by.is.null,lease_expires_at.lt.${encodeURIComponent(new Date().toISOString())})&select=id`,
     {
       method: "PATCH",
       headers: { Prefer: "return=representation" },
       body: {
         locked_by: "CLOUDFLARE_AUTONOMOUS_EXECUTOR",
         execution_id: executionId,
-        started_at: new Date().toISOString()
+        started_at: new Date().toISOString(),
+        lease_expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString()
       }
     }
   );
