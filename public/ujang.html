@@ -669,6 +669,7 @@
       chatStyle: 'santai',
       opMode: 'agent',
       voiceReply: true,
+      ttsVoiceURI: safeStorageGet('ujang_tts_voice', ''),
       autoMic: false,
       pendingShotResolver: null,
       googleToken: '',
@@ -843,27 +844,54 @@
       return s;
     }
 
+    function getUjangTtsVoices() {
+      if (!('speechSynthesis' in window)) return [];
+      return window.speechSynthesis.getVoices() || [];
+    }
+
+    function getPreferredUjangTtsVoice() {
+      const voices = getUjangTtsVoices();
+      if (!voices.length) return null;
+      if (state.ttsVoiceURI) {
+        const selected = voices.find(v => v.voiceURI === state.ttsVoiceURI);
+        if (selected) return selected;
+      }
+      const idVoices = voices.filter(v => /^id(-|_)/i.test(v.lang || ''));
+      return idVoices.find(v => !/google/i.test(v.name || ''))
+        || idVoices.find(v => /indonesia|indonesian/i.test(v.name || ''))
+        || idVoices[0] || null;
+    }
+
     function speakUjang(text) {
       if (!state.voiceReply) return;
-      const clean = String(text || '').replace(/\[[A-Z_ ]+\]/g, '').replace(/[#*`]/g, '').trim();
+      const clean = String(text || '').replace(/\[[A-Z_ ]+\]/g, '').replace(/[#*\x60]/g, '').trim();
       if (!clean) return;
-      if (hasNativeBridge() && typeof window.UjangNative.speakText === 'function') {
-        window.UjangNative.speakText(clean);
-      } else if ('speechSynthesis' in window) {
+      if ('speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined') {
         try {
           window.speechSynthesis.cancel();
-          const u = new SpeechSynthesisUtterance(clean.slice(0, 600));
-          u.lang = 'id-ID';
+          const u = new SpeechSynthesisUtterance(clean.slice(0, 1200));
+          const voice = getPreferredUjangTtsVoice();
+          if (voice) { u.voice = voice; u.lang = voice.lang || 'id-ID'; }
+          else u.lang = 'id-ID';
+          u.rate = 0.94;
+          u.pitch = 0.88;
+          u.volume = 1;
+          u.onend = () => { if (typeof window.onUjangTtsDone === 'function') window.onUjangTtsDone(); };
           window.speechSynthesis.speak(u);
-        } catch {}
+          return;
+        } catch (error) {
+          console.warn('Browser TTS unavailable; trying native fallback.', error);
+        }
       }
+      if (hasNativeBridge() && typeof window.UjangNative.speakText === 'function') window.UjangNative.speakText(clean);
     }
 
     function stopSpeakUjang() {
-      if (hasNativeBridge() && typeof window.UjangNative.stopSpeaking === 'function') {
-        window.UjangNative.stopSpeaking();
-      } else if ('speechSynthesis' in window) {
+      if ('speechSynthesis' in window) {
         try { window.speechSynthesis.cancel(); } catch {}
+      }
+      if (hasNativeBridge() && typeof window.UjangNative.stopSpeaking === 'function') {
+        try { window.UjangNative.stopSpeaking(); } catch {}
       }
     }
 
@@ -4486,23 +4514,49 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
     function renderV2VoicePage(main) {
       document.getElementById('pageTitle').textContent = 'Voice Assistant (MOD-06)';
       const caps = getNativeCapabilities();
+      const voices = getUjangTtsVoices();
+      const selectedVoice = getPreferredUjangTtsVoice();
+      const voiceOptions = voices.map(v => `<option value="${escapeHtml(v.voiceURI)}" ${state.ttsVoiceURI === v.voiceURI ? 'selected' : ''}>${escapeHtml(v.name + ' · ' + v.lang)}</option>`).join('');
       main.innerHTML = `
         <div class="panel rounded-2xl p-5 space-y-4">
           <div class="flex items-center justify-between flex-wrap gap-2">
-            <div>
-              <h2 class="text-sm font-bold text-white">Voice &amp; Conversation Engine</h2>
-              <p class="text-xs text-[#9CA3AF]">Speech-to-Text &amp; Text-to-Speech Bahasa Indonesia (${caps.native ? 'Native TTS Ready' : 'Web Speech Browser'})</p>
-            </div>
+            <div><h2 class="text-sm font-bold text-white">Voice &amp; Conversation Engine</h2>
+            <p class="text-xs text-[#9CA3AF]">TTS Bahasa Indonesia · profil bicara dewasa, tenang, dan lebih lambat</p></div>
             ${statusBadge(caps.micGranted || !caps.native ? 'READY' : 'IZIN MIC DIPERLUKAN', true)}
+          </div>
+          <div class="rounded-xl panel-inset p-3 space-y-2">
+            <label for="ujangTtsVoiceSelect" class="block text-xs font-semibold text-white">Pilih suara perangkat</label>
+            <select id="ujangTtsVoiceSelect" class="w-full rounded-lg bg-[#090A0C] border border-[#39536E] text-white text-xs p-2">
+              <option value="">Otomatis · suara Indonesia terbaik tersedia</option>${voiceOptions}
+            </select>
+            <p id="ujangTtsVoiceStatus" class="text-[10px] text-[#9CA3AF]">${selectedVoice ? 'Suara aktif: ' + escapeHtml(selectedVoice.name) + ' (' + escapeHtml(selectedVoice.lang) + ')' : 'Belum ditemukan suara Indonesia tambahan; browser memakai suara sistem id-ID bila tersedia.'}</p>
+            <p class="text-[10px] text-amber-300">Timbre suara mengikuti voice pack yang tersedia di perangkat. Suara neural premium non-Google memerlukan provider TTS eksternal dan kredensial layanan.</p>
           </div>
           <div class="flex flex-wrap gap-2">
             <button id="btnTestTtsVoice" type="button" class="px-4 py-2 rounded-xl bg-[#22D3EE] text-[#0B0C0F] text-xs font-bold">Tes Suara UJANG</button>
-            <button id="btnGoVoiceCmd" type="button" class="px-4 py-2 rounded-xl bg-[#161920] border border-[#1F222A] text-xs font-semibold text-white">Buka Command Console (Mic &amp; TTS)</button>
+            <button id="btnRefreshTtsVoices" type="button" class="px-4 py-2 rounded-xl bg-[#161920] border border-[#1F222A] text-xs font-semibold text-white">Muat Ulang Suara</button>
+            <button id="btnGoVoiceCmd" type="button" class="px-4 py-2 rounded-xl bg-[#161920] border border-[#1F222A] text-xs font-semibold text-white">Buka Command Console</button>
           </div>
-        </div>
-      `;
-      document.getElementById('btnTestTtsVoice').onclick = () => speakUjang('Halo Owner, sistem suara UJANG Command Center siap menerima perintah Anda.');
-      document.getElementById('btnGoVoiceCmd').onclick = () => { state.tab = 'chat'; renderNav(); renderView(); };
+        </div>`;
+      const select=document.getElementById('ujangTtsVoiceSelect');
+      select.onchange=()=>{
+        state.ttsVoiceURI=select.value;
+        safeStorageSet('ujang_tts_voice',state.ttsVoiceURI);
+        const chosen=getPreferredUjangTtsVoice();
+        const status=document.getElementById('ujangTtsVoiceStatus');
+        if(status) status.textContent=chosen ? `Suara aktif: ${chosen.name} (${chosen.lang})` : 'Mode otomatis aktif.';
+        toast('Preferensi suara UJANG disimpan.','success');
+      };
+      document.getElementById('btnTestTtsVoice').onclick=()=>speakUjang('Halo Owner. Saya UJANG. Saya siap membantu dengan suara yang tenang, jelas, dan profesional.');
+      document.getElementById('btnRefreshTtsVoices').onclick=()=>renderV2VoicePage(main);
+      document.getElementById('btnGoVoiceCmd').onclick=()=>{state.tab='chat';renderNav();renderView();};
+      if('speechSynthesis' in window) window.speechSynthesis.onvoiceschanged=()=>{
+        const el=document.getElementById('ujangTtsVoiceSelect');
+        if(!el)return;
+        const selected=state.ttsVoiceURI;
+        el.innerHTML='<option value="">Otomatis · suara Indonesia terbaik tersedia</option>'+getUjangTtsVoices().map(v=>`<option value="${escapeHtml(v.voiceURI)}">${escapeHtml(v.name+' · '+v.lang)}</option>`).join('');
+        el.value=selected;
+      };
     }
 
     function renderV2AndroidPage(main) {
