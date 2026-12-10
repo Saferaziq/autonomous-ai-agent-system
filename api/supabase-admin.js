@@ -12,6 +12,12 @@ const ALLOWED_READ_TABLES = new Set([
   'ujang_agent_capabilities', 'ujang_agent_assignments', 'ujang_agent_performance'
 ]);
 
+// Explicit fail-closed guard: this Supabase project is the isolated APK Kas database.
+const BLOCKED_SUPABASE_PROJECT_REFS = new Set(["lhqinxxgwsrduzdcxpox"]);
+export function isBlockedUjangSupabaseProject(projectRef) {
+  return BLOCKED_SUPABASE_PROJECT_REFS.has(String(projectRef || "").trim());
+}
+
 const FORBIDDEN_IDENTIFIERS = [
   'kas_entries', 'kas_settings', 'employees', 'hrd_settings', 'payslips',
   'leave_requests', 'technician_assets', 'auth.users', 'pg_shadow', 'pg_roles'
@@ -66,6 +72,13 @@ export default async function handler(req, res) {
   const sbPat = (process.env.SUPABASE_ACCESS_TOKEN || '').trim();
   const projectRef = String(process.env.SUPABASE_PROJECT_REF || '').trim();
   if (!projectRef) return res.status(503).json({ ok: false, status: 'CONFIG_MISSING', reason: 'SUPABASE_PROJECT_REF belum diset di environment.' });
+  if (isBlockedUjangSupabaseProject(projectRef)) {
+    return res.status(503).json({
+      ok: false,
+      status: 'CONFIG_TARGET_BLOCKED',
+      reason: 'Target Supabase ini terdaftar sebagai database APK Kas yang terisolasi. Akses UJANG dihentikan sampai project database UJANG yang benar dikonfigurasi.'
+    });
+  }
   if (!sbPat) {
     return res.status(503).json({
       ok: false,
