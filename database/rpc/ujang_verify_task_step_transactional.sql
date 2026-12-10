@@ -37,8 +37,8 @@ BEGIN
     RAISE EXCEPTION 'QA_TEST_CASES_INVALID' USING ERRCODE = '22023';
   END IF;
   IF EXISTS (
-    SELECT 1 FROM jsonb_array_elements(p_test_cases) AS test_case
-    WHERE upper(coalesce(test_case->>'result', '')) <> 'PASSED'
+    SELECT 1 FROM jsonb_array_elements(p_test_cases) AS test_case(value)
+    WHERE upper(coalesce(value->>'result', '')) <> 'PASSED'
   ) THEN
     RAISE EXCEPTION 'QA_TEST_CASE_FAILED' USING ERRCODE = '22023';
   END IF;
