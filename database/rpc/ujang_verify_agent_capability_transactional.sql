@@ -54,8 +54,7 @@ BEGIN
 
   SELECT * INTO v_agent
   FROM public.ujang_agents
-  WHERE id = v_cap.agent_id AND owner_id = auth.uid()
-  FOR SHARE;
+  WHERE id = v_cap.agent_id AND owner_id = auth.uid();
   IF NOT FOUND OR upper(coalesce(v_agent.status, '')) IN ('PAUSED','DISABLED') THEN
     RAISE EXCEPTION 'AGENT_NOT_AVAILABLE' USING ERRCODE = '42501';
   END IF;
