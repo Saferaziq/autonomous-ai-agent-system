@@ -38,7 +38,7 @@ export default async function handler(req, res) {
   if (!stops.ok) return res.status(stops.status).json({ ok: false, status: stops.code, reason: stops.reason });
 
   const parentResult = await readRows(
-    `${sbUrl}/rest/v1/ujang_tasks?select=id,status&owner_id=eq.${encodeURIComponent(user.id)}&id=eq.${encodeURIComponent(taskId)}&limit=1`,
+    `${sbUrl}/rest/v1/ujang_tasks?select=id,status,title&owner_id=eq.${encodeURIComponent(user.id)}&id=eq.${encodeURIComponent(taskId)}&limit=1`,
     sbAnon, bearer
   );
   if (!parentResult.ok) return res.status(503).json({ ok: false, status: "TASK_LOOKUP_FAILED" });
