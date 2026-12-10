@@ -3762,7 +3762,7 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
           lines.push('PEMERIKSAAN DIBLOKIR: ' + String(err.message || err).slice(0, 300));
           platformStatus.textContent = 'BELUM TERVERIFIKASI — periksa sesi Owner atau STOP.';
         } finally {
-          platformOutput.textContent = lines.join('\\n');
+          platformOutput.textContent = lines.join('\n');
           platformRunBtn.disabled = false;
           platformRunBtn.textContent = 'Jalankan Tes Read-only';
         }
