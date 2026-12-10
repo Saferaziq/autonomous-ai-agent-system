@@ -36,6 +36,13 @@ export default async function handler(req, res) {
   const stops = await checkRuntimeStops({ sbUrl, sbAnon, bearer, ownerId: user.id });
   if (!stops.ok) return res.status(stops.status).json({ ok: false, status: stops.code, reason: stops.reason });
 
+  if (process.env.UJANG_TASK_STEP_QA_RPC_ENABLED !== "true") {
+    return res.status(503).json({
+      ok: false, status: "RPC_NOT_DEPLOYED",
+      reason: "Verifikasi transaksional belum diaktifkan. SQL RPC tersedia di branch; Production DB belum diubah."
+    });
+  }
+
   try {
     const stepRes = await fetch(
       `${sbUrl}/rest/v1/ujang_task_steps?select=id,task_id,step_id,execution_id,step_status,input_payload&owner_id=eq.${encodeURIComponent(user.id)}&id=eq.${encodeURIComponent(stepId)}&limit=1`,
@@ -57,13 +64,6 @@ export default async function handler(req, res) {
     });
     if (!evidence.valid) {
       return res.status(400).json({ ok: false, status: "EVIDENCE_REJECTED", reasons: evidence.reasons });
-    }
-
-    if (process.env.UJANG_TASK_STEP_QA_RPC_ENABLED !== "true") {
-      return res.status(503).json({
-        ok: false, status: "RPC_NOT_DEPLOYED",
-        reason: "Verifikasi transaksional belum diaktifkan. SQL RPC tersedia di branch; Production DB belum diubah."
-      });
     }
 
     const rpc = await fetch(`${sbUrl}/rest/v1/rpc/ujang_verify_task_step_transactional`, {
