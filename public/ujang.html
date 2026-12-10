@@ -1676,9 +1676,10 @@
       }));
       document.getElementById('prdSaveBtn')?.addEventListener('click',()=>{
         const all=readUjangPrdDraft(); all[section]=document.getElementById('prdSectionBody')?.value||'';
-        const ok=safeStorageSet(UJANG_PRD_KEY,JSON.stringify(all));
-        const el=document.getElementById('prdSaveState'); if(el) el.textContent=ok===false?'Gagal menyimpan draft':'Draft tersimpan di browser';
-        toast(ok===false?'Draft gagal disimpan':'Draft PRD tersimpan lokal',ok===false?'error':'success');
+        const serialized=JSON.stringify(all); safeStorageSet(UJANG_PRD_KEY,serialized);
+        const ok=safeStorageGet(UJANG_PRD_KEY)===serialized;
+        const el=document.getElementById('prdSaveState'); if(el) el.textContent=ok?'Draft tersimpan di browser':'Gagal memverifikasi penyimpanan';
+        toast(ok?'Draft PRD tersimpan lokal':'Draft gagal diverifikasi',ok?'success':'error');
       });
       document.getElementById('prdExportBtn')?.addEventListener('click',()=>{
         const all=readUjangPrdDraft(); all[section]=document.getElementById('prdSectionBody')?.value||'';
