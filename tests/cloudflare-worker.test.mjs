@@ -278,3 +278,92 @@ test("worker skips tasks whose retry budget is already exhausted", async () => {
     globalThis.fetch = originalFetch;
   }
 });
+
+test("worker does not claim a task while dependencies are not independently VERIFIED", async () => {
+  const originalFetch = globalThis.fetch;
+  const dependencyId = "123e4567-e89b-42d3-a456-426614174000";
+  const calls = [];
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(input);
+    const method = init.method || "GET";
+    const body = init.body ? JSON.parse(init.body) : null;
+    calls.push({ url, method, body });
+    if (url.hostname === "supabase.test") {
+      const table = url.pathname.split("/").pop();
+      if (table === "ujang_settings") return json([{ emergency_stopped: false, monthly_budget_usd: 20 }]);
+      if (table === "ujang_connector_runtime_controls") return json([{ master_stop: false }]);
+      if (table === "ujang_agents") return json([]);
+      if (table === "ujang_worker_heartbeats") return new Response(null, { status: 201 });
+      if (table === "ujang_tasks" && method === "GET" && url.searchParams.has("status")) return json([{
+        id: "task-dependent-001", title: "Dependent task", objective: "Wait for verified dependency",
+        owner_id: "owner-test", status: "IN PROGRESS", locked_by: null,
+        lease_expires_at: null, dependencies: [dependencyId]
+      }]);
+      if (table === "ujang_tasks" && method === "GET" && url.searchParams.has("id")) return json([{
+        id: dependencyId, status: "COMPLETED", qa_status: "UNVERIFIED"
+      }]);
+      if (table === "ujang_tasks" && method === "PATCH") throw new Error("Blocked dependency must not be claimed");
+    }
+    throw new Error("Unexpected fetch: " + url.href);
+  };
+  try {
+    let scheduled;
+    worker.scheduled({}, {
+      CLOUDFLARE_CRON_ENABLED: "true", SUPABASE_URL: "https://supabase.test",
+      SUPABASE_SERVICE_ROLE_KEY: "test-only", UJANG_OWNER_USER_ID: "owner-test"
+    }, { waitUntil(promise) { scheduled = promise; } });
+    await scheduled;
+    assert.equal(calls.filter(call => call.url.pathname.endsWith("/ujang_tasks") && call.method === "PATCH").length, 0);
+    const heartbeat = calls.find(call => call.url.pathname.endsWith("/ujang_worker_heartbeats"));
+    assert.equal(heartbeat.body.status, "BLOCKED_DEPENDENCY");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("worker proceeds only after every dependency is VERIFIED with passed QA", async () => {
+  const originalFetch = globalThis.fetch;
+  const dependencyId = "123e4567-e89b-42d3-a456-426614174000";
+  const calls = [];
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(input);
+    const method = init.method || "GET";
+    const body = init.body ? JSON.parse(init.body) : null;
+    calls.push({ url, method, body });
+    if (url.hostname === "supabase.test") {
+      const table = url.pathname.split("/").pop();
+      if (table === "ujang_settings") return json([{ emergency_stopped: false, monthly_budget_usd: 20 }]);
+      if (table === "ujang_connector_runtime_controls") return json([{ master_stop: false }]);
+      if (table === "ujang_agents") return json([]);
+      if (table === "ujang_worker_heartbeats") return new Response(null, { status: 201 });
+      if (table === "ujang_tasks" && method === "GET" && url.searchParams.has("status")) return json([{
+        id: "task-dependent-002", title: "Dependent task", objective: "Run after verified dependency",
+        owner_id: "owner-test", status: "IN PROGRESS", locked_by: null,
+        lease_expires_at: null, dependencies: [dependencyId]
+      }]);
+      if (table === "ujang_tasks" && method === "GET" && url.searchParams.has("id")) return json([{
+        id: dependencyId, status: "VERIFIED", qa_status: "PASSED"
+      }]);
+      if (table === "ujang_tasks" && method === "PATCH") return json([{ id: "task-dependent-002" }]);
+    }
+    if (url.hostname === "generativelanguage.googleapis.com") return json({
+      candidates: [{ content: { parts: [{ text: "Draft hasil tugas dependen yang cukup panjang." }] } }]
+    });
+    throw new Error("Unexpected fetch: " + url.href);
+  };
+  try {
+    let scheduled;
+    worker.scheduled({}, {
+      CLOUDFLARE_CRON_ENABLED: "true", SUPABASE_URL: "https://supabase.test",
+      SUPABASE_SERVICE_ROLE_KEY: "test-only", UJANG_OWNER_USER_ID: "owner-test",
+      GEMINI_API_KEY: "test-only"
+    }, { waitUntil(promise) { scheduled = promise; } });
+    await scheduled;
+    const patches = calls.filter(call => call.url.pathname.endsWith("/ujang_tasks") && call.method === "PATCH");
+    assert.equal(patches.length, 2);
+    assert.equal(patches[0].body.locked_by, "CLOUDFLARE_AUTONOMOUS_EXECUTOR");
+    assert.equal(patches[1].body.status, "UNVERIFIED");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
