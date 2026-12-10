@@ -429,6 +429,123 @@
     }
   </style>
 
+ 
+  <style id="nexaflow-full-workspace-redesign">
+    :root{--nf-bg:#080e19;--nf-surface:#101a2a;--nf-surface-2:#142238;--nf-surface-3:#1a2a42;--nf-border:rgba(148,170,202,.16);--nf-ink:#edf3fc;--nf-muted:#93a4bd;--nf-accent:#78a9ff;--nf-accent-2:#9c8cff;--nf-good:#43c9a1;--nf-warn:#efbd65;--nf-danger:#ef7d86}
+    body{background:var(--nf-bg)!important;color:var(--nf-ink)!important;font-family:Inter,system-ui,sans-serif!important}
+    #appShell{padding-left:296px!important;background:var(--nf-bg);min-height:100vh}
+    #appShell>header{height:76px;padding:0 34px!important;background:rgba(9,16,29,.88)!important;border-bottom:1px solid var(--nf-border)!important;backdrop-filter:blur(22px)}
+    #appShell>header h2{font-size:15px!important;font-weight:700!important;letter-spacing:-.02em}
+    #appShell>header .w-8{background:linear-gradient(145deg,#8fb8ff,#8f82e9)!important;color:#101a2a!important;border:0!important}
+    #mainContent{max-width:1600px!important;padding:30px 34px 48px!important}
+    #ccDrawer{width:296px!important;background:#0c1524!important;border-right:1px solid var(--nf-border)!important;padding-bottom:18px}
+    #ccDrawer>div:first-child{padding:24px 20px!important;border-color:var(--nf-border)!important}
+    #ccDrawer>div:nth-child(2){padding:14px 16px!important;border-color:var(--nf-border)!important}
+    #ccDrawerSearch{height:42px;background:#121f32!important;border:1px solid var(--nf-border)!important;border-radius:12px!important;padding:0 13px!important;color:var(--nf-ink)!important}
+    #ccDrawerNav{padding:12px 14px!important}
+    .nf-nav-section{padding:18px 11px 7px;color:#657995;font-size:9px;font-weight:800;letter-spacing:.15em}
+    .nf-nav-item{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;padding:10px 12px;margin:2px 0;border-radius:10px;color:#9aabc3;font-size:12px;font-weight:550;transition:background .18s,color .18s}
+    .nf-nav-item:hover{background:#16253a;color:#edf3fc}
+    .nf-nav-item.is-active{background:linear-gradient(90deg,rgba(103,151,239,.2),rgba(103,151,239,.06));color:#c6dcff;box-shadow:inset 2px 0 #79aaff}
+    .nf-nav-active-dot{width:6px;height:6px;border-radius:50%;background:#7eafff;box-shadow:0 0 12px #7eafff}
+    .nf-nav-console{padding:18px 5px 6px}
+    .nf-nav-console button{width:100%;display:flex;justify-content:space-between;padding:12px 13px;border:1px solid rgba(120,169,255,.32);border-radius:11px;background:rgba(120,169,255,.1);color:#bcd5ff;font-size:11px;font-weight:700}
+    .nf-dashboard{display:flex;flex-direction:column;gap:28px}
+    .nf-welcome{display:flex;justify-content:space-between;align-items:center;gap:22px;padding:30px 32px;border:1px solid var(--nf-border);border-radius:20px;background:radial-gradient(ellipse at 80% 0%,rgba(104,143,226,.19),transparent 45%),linear-gradient(120deg,#14243b,#101b2d 65%,#111a2a);box-shadow:0 20px 55px rgba(0,0,0,.18)}
+    .nf-eyebrow,.nf-section-kicker,.nf-panel-label{font-size:9px;letter-spacing:.16em;font-weight:800;color:#8ba8d1}
+    .nf-eyebrow{display:flex;align-items:center;gap:8px}
+    .nf-eyebrow-dot{width:7px;height:7px;border-radius:50%;background:#52d6b1;box-shadow:0 0 12px #52d6b1}
+    .nf-eyebrow-sep{opacity:.4}
+    .nf-welcome h1{font-size:30px;line-height:1.2;letter-spacing:-.045em;font-weight:750;margin:12px 0 7px;color:#f3f7ff}
+    .nf-welcome-copy>p{font-size:12px;color:#a5b5ca}
+    .nf-owner-line{display:flex;align-items:center;gap:10px;margin-top:20px}
+    .nf-avatar{width:32px;height:32px;display:grid;place-items:center;border-radius:10px;background:linear-gradient(145deg,#91b8ff,#9a8ce8);color:#101a2a;font-size:10px;font-weight:900}
+    .nf-owner-line b,.nf-owner-line small{display:block}.nf-owner-line b{font-size:10px;color:#e4edfc}.nf-owner-line small{font-size:10px;color:#91a4c0;margin-top:2px}
+    .nf-connection{margin-left:8px;padding:5px 8px;border:1px solid rgba(120,169,255,.25);border-radius:30px;color:#9dc0ff;font-size:8px;font-weight:800;letter-spacing:.08em}
+    .nf-welcome-actions{display:flex;gap:9px;flex-wrap:wrap}
+    .nf-primary-action,.nf-secondary-action{padding:11px 15px;border-radius:10px;font-size:11px;font-weight:750}
+    .nf-primary-action{background:#83adf5;color:#0d1727;box-shadow:0 8px 22px rgba(92,139,220,.2)}
+    .nf-primary-action span{font-size:15px;margin-right:5px}
+    .nf-secondary-action{border:1px solid rgba(174,194,225,.2);background:rgba(255,255,255,.04);color:#d4e1f5}
+    .nf-secondary-action span{margin-left:8px}
+    .nf-section{display:flex;flex-direction:column;gap:13px}
+    .nf-section-heading{display:flex;align-items:end;justify-content:space-between;gap:12px}
+    .nf-section-heading h2{font-size:16px;font-weight:720;letter-spacing:-.025em;color:var(--nf-ink);margin-top:4px}
+    .nf-data-note{font-size:10px;color:var(--nf-muted)}
+    .nf-business-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+    .nf-business-card,.nf-panel{border:1px solid var(--nf-border);border-radius:15px;background:linear-gradient(145deg,var(--nf-surface),#101827);padding:17px;min-width:0}
+    .nf-business-card{min-height:145px;display:flex;flex-direction:column;align-items:flex-start}
+    .nf-card-top{display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px;color:var(--nf-muted);font-size:9px;font-weight:800;letter-spacing:.09em}
+    .nf-card-top i{font-style:normal;color:#91b7f6;font-size:14px}
+    .nf-business-card>strong{font-size:19px;letter-spacing:-.03em;margin:17px 0 4px;color:var(--nf-ink)}
+    .nf-business-card>p{font-size:10px;color:var(--nf-muted)}
+    .nf-card-foot{margin-top:auto;padding-top:14px;font-size:8px;letter-spacing:.12em;color:#657a98;font-weight:800}
+    .nf-ops-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .nf-panel{padding:19px}
+    .nf-panel-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+    .nf-panel-heading h3{font-size:13px;font-weight:700;margin-top:4px;color:var(--nf-ink)}
+    .nf-text-link{font-size:10px;color:#91b7f6;font-weight:700;white-space:nowrap}
+    .nf-status-dot{width:8px;height:8px;border-radius:50%;margin:4px}
+    .nf-status-dot.is-ok{background:var(--nf-good);box-shadow:0 0 12px var(--nf-good)}.nf-status-dot.is-warn{background:var(--nf-warn)}.nf-status-dot.is-danger{background:var(--nf-danger)}
+    .nf-health-value{font-size:22px;letter-spacing:-.04em;font-weight:800;margin:19px 0 15px;color:var(--nf-good)}
+    .nf-health-meta{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--nf-border);font-size:10px;color:var(--nf-muted)}
+    .nf-health-meta b{color:var(--nf-ink);text-align:right;font-weight:600}
+    .nf-task-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:20px 0 17px}
+    .nf-task-stats>div{padding:11px 9px;border-radius:10px;background:var(--nf-surface-2)}
+    .nf-task-stats strong,.nf-task-stats span{display:block}.nf-task-stats strong{font-size:21px;font-weight:800;color:var(--nf-ink)}.nf-task-stats span{font-size:9px;color:var(--nf-muted);margin-top:3px}
+    .nf-progress-track{height:5px;border-radius:10px;background:var(--nf-surface-3);overflow:hidden}.nf-progress-track span{display:block;height:100%;background:linear-gradient(90deg,#6e9de9,#55d0b2);border-radius:10px}
+    .nf-progress-caption{display:flex;justify-content:space-between;gap:8px;margin-top:8px;font-size:9px;color:var(--nf-muted)}.nf-progress-caption b{color:var(--nf-ink)}
+    .nf-agent-total{display:flex;align-items:baseline;gap:9px;margin:17px 0}.nf-agent-total strong{font-size:32px;font-weight:800;letter-spacing:-.05em}.nf-agent-total span{font-size:10px;color:var(--nf-muted)}
+    .nf-agent-bars>div{display:flex;justify-content:space-between;padding:7px 0;border-top:1px solid var(--nf-border);font-size:10px;color:var(--nf-muted)}.nf-agent-bars b{color:var(--nf-ink)}
+    .nf-agent-bars i{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:7px}.nf-dot-green{background:var(--nf-good)}.nf-dot-gray{background:#7d8ca3}.nf-dot-red{background:var(--nf-danger)}
+    .nf-approval-icon{display:grid;place-items:center;width:25px;height:25px;border-radius:8px;background:rgba(239,189,101,.12);color:var(--nf-warn);font-weight:900}
+    .nf-approval-number{font-size:36px;font-weight:800;letter-spacing:-.06em;margin:17px 0 1px}.nf-approval-panel>p{font-size:10px;color:var(--nf-muted)}
+    .nf-wide-link{display:flex;justify-content:space-between;width:100%;margin-top:18px;padding:10px 12px;border-radius:9px;background:rgba(120,169,255,.1);color:#a9caff;font-size:10px;font-weight:750}
+    .nf-module-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+    .nf-module-card{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid var(--nf-border);border-radius:12px;background:var(--nf-surface);text-align:left;transition:transform .16s,border-color .16s,background .16s}
+    .nf-module-card:hover{transform:translateY(-2px);border-color:rgba(120,169,255,.42);background:var(--nf-surface-2)}
+    .nf-module-icon{display:grid;place-items:center;flex:0 0 34px;height:34px;border-radius:10px;background:rgba(120,169,255,.12);color:#9dc0ff;font-size:14px;font-weight:800}
+    .nf-module-copy{min-width:0;flex:1}.nf-module-copy b,.nf-module-copy small{display:block}.nf-module-copy b{font-size:11px;color:var(--nf-ink)}.nf-module-copy small{font-size:9px;color:var(--nf-muted);margin-top:4px}
+    .nf-module-arrow{color:#7896bd;font-size:13px}
+    .nf-table-panel{padding:0;overflow:hidden}.nf-table-wrap{overflow-x:auto}.nf-table{width:100%;border-collapse:collapse;text-align:left;font-size:10px}.nf-table th{padding:13px 16px;background:var(--nf-surface-2);color:var(--nf-muted);font-size:8px;letter-spacing:.1em;text-transform:uppercase}.nf-table td{padding:12px 16px;border-top:1px solid var(--nf-border);color:var(--nf-muted);white-space:nowrap}.nf-table td:first-child{white-space:normal;min-width:220px}.nf-table td b,.nf-table td small{display:block}.nf-table td b{color:var(--nf-ink);font-size:10px}.nf-table td small{color:#70839f;font-size:8px;margin-top:3px}
+    .nf-empty{padding:24px!important;text-align:center;color:var(--nf-muted)!important}
+    .nf-bottom-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .nf-qa-summary{display:flex;align-items:baseline;gap:10px;margin:18px 0}.nf-qa-summary strong{font-size:32px}.nf-qa-summary span{font-size:10px;color:var(--nf-muted)}
+    .nf-activity-list{margin-top:14px}.nf-activity-row{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--nf-border)}.nf-activity-mark{width:7px;height:7px;flex:0 0 7px;border-radius:50%;margin-top:5px;background:#83adf5}.nf-activity-row b{font-size:10px;color:var(--nf-ink)}.nf-activity-row p{font-size:9px;color:var(--nf-muted);margin:3px 0}.nf-activity-row small{font-size:8px;color:#6f829e}
+    .nf-dashboard-foot{display:flex;justify-content:space-between;gap:10px;padding-top:14px;border-top:1px solid var(--nf-border);font-size:9px;color:#7f92ad}.nf-dashboard-foot span{text-align:right}
+    #mainContent .panel,#mainContent .panel-inset{border-radius:14px!important;border-color:var(--nf-border)!important;box-shadow:0 8px 24px rgba(0,0,0,.08)}
+    #mainContent input:not([type=checkbox]),#mainContent select,#mainContent textarea{border-radius:10px!important;border:1px solid var(--nf-border)!important;background:var(--nf-surface-2)!important;color:var(--nf-ink)!important;min-height:38px}
+    #mainContent button{transition:filter .15s,transform .15s,border-color .15s}
+    #mainContent button:hover{filter:brightness(1.08)}
+    #mainContent table th{font-size:9px;letter-spacing:.08em;text-transform:uppercase}
+    #mainContent .text-white{color:var(--nf-ink)!important}
+    #mainContent .text-slate-400,#mainContent .text-zinc-400{color:var(--nf-muted)!important}
+    #mainContent .bg-\[\#0B0C0F\],#mainContent .bg-\[\#090A0C\]{background:var(--nf-bg)!important}
+    #mainContent .bg-\[\#111318\],#mainContent .bg-\[\#161920\]{background:var(--nf-surface)!important}
+    #mainContent .border-\[\#1F222A\]{border-color:var(--nf-border)!important}
+    body[data-nf-theme="light"]{--nf-bg:#f2f5fa;--nf-surface:#fff;--nf-surface-2:#f5f7fb;--nf-surface-3:#e8edf5;--nf-border:rgba(43,65,97,.15);--nf-ink:#17243a;--nf-muted:#65758d;--nf-accent:#376fc5}
+    body[data-nf-theme="light"] #appShell>header{background:rgba(255,255,255,.9)!important}
+    body[data-nf-theme="light"] #ccDrawer{background:#fff!important}
+    body[data-nf-theme="light"] #ccDrawer>div:first-child,body[data-nf-theme="light"] #ccDrawer>div:nth-child(2){border-color:var(--nf-border)!important}
+    body[data-nf-theme="light"] #ccDrawer .text-white,body[data-nf-theme="light"] #ccDrawer .text-slate-300{color:#17243a!important}
+    body[data-nf-theme="light"] #ccDrawerSearch{background:#f5f7fb!important;color:#17243a!important}
+    body[data-nf-theme="light"] .nf-welcome{background:radial-gradient(ellipse at 80% 0%,rgba(104,143,226,.13),transparent 45%),linear-gradient(120deg,#e5edfb,#f6f8fd 70%,#edf2fa)}
+    body[data-nf-theme="light"] .nf-welcome h1,body[data-nf-theme="light"] .nf-module-copy b{color:#17243a}
+    body[data-nf-theme="light"] .nf-welcome-copy>p,body[data-nf-theme="light"] .nf-owner-line small{color:#5e6f88}
+    body[data-nf-theme="light"] .nf-business-card,body[data-nf-theme="light"] .nf-panel,body[data-nf-theme="light"] .nf-module-card{background:#fff}
+    body[data-nf-theme="light"] #mainContent .text-white{color:#17243a!important}
+    body[data-nf-theme="light"] #mainContent .text-slate-400,body[data-nf-theme="light"] #mainContent .text-zinc-400{color:#65758d!important}
+    body[data-nf-theme="light"] #mainContent .bg-\[\#0B0C0F\],body[data-nf-theme="light"] #mainContent .bg-\[\#090A0C\]{background:#f2f5fa!important}
+    body[data-nf-theme="light"] #mainContent .bg-\[\#111318\],body[data-nf-theme="light"] #mainContent .bg-\[\#161920\]{background:#fff!important}
+    body[data-nf-theme="light"] #mainContent input,body[data-nf-theme="light"] #mainContent select,body[data-nf-theme="light"] #mainContent textarea{background:#f5f7fb!important;color:#17243a!important}
+    body[data-nf-theme="light"] #mainContent .text-\[\#9CA3AF\],body[data-nf-theme="light"] #mainContent .text-\[\#6B7280\]{color:#65758d!important}
+    body[data-nf-theme="light"] #mainContent .border-\[\#1F222A\]{border-color:var(--nf-border)!important}
+    body[data-nf-theme="light"] #appShell>header h2{color:#17243a!important}
+    @media(max-width:1100px){#appShell{padding-left:0!important}#ccDrawer{width:min(320px,88vw)!important}.nf-business-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:700px){#appShell>header{height:64px;padding:0 14px!important}#mainContent{padding:18px 14px 34px!important}.nf-welcome{padding:22px 19px;align-items:flex-start;flex-direction:column}.nf-welcome h1{font-size:25px}.nf-welcome-actions{width:100%}.nf-welcome-actions button{flex:1}.nf-business-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.nf-business-card{padding:13px;min-height:140px}.nf-business-card>strong{font-size:16px}.nf-ops-grid,.nf-bottom-grid{grid-template-columns:1fr}.nf-module-grid{grid-template-columns:1fr}.nf-section-heading{align-items:flex-start;flex-direction:column}.nf-data-note{font-size:9px}.nf-dashboard-foot{flex-direction:column}.nf-dashboard-foot span{text-align:left}.nf-task-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(min-width:1101px){#ccDrawer{display:flex!important}#ccDrawerBackdrop{display:none!important}}
+  </style>
+
 </head>
 <body class="min-h-screen bg-[#0B0C0F] text-[#F3F4F6]">
   <div id="toastBox" class="fixed top-4 right-4 z-50 space-y-2 pointer-events-none"></div>
@@ -1399,248 +1516,115 @@
     }
 
     function renderHome(main) {
-      const activeSkills = state.skills.filter(s => s.status === 'ACTIVE').length;
-      const pendingApp = state.approvals.filter(a => a.status === 'WAITING APPROVAL').length;
-      const verifiedMods = MASTER_MODULES.filter(m => m.status === 'VERIFIED').length;
-      const ownerOk = !!(state.user && state.user.email);
-
-      const activeAgentsCount = (state.agents || []).filter(a => ['ACTIVE', 'RUNNING', 'ONLINE'].includes(String(a.status || '').toUpperCase())).length;
-      const standbyAgentsCount = (state.agents || []).filter(a => String(a.status || '').toUpperCase() === 'STANDBY').length;
-      const offlineAgentsCount = Math.max(0, (state.agents || []).length - activeAgentsCount - standbyAgentsCount);
-      const verifiedTasksCount = (state.tasks || []).filter(t => ['VERIFIED', 'COMPLETED'].includes(String(t.status || '').toUpperCase())).length;
-      const inProgTasksCount = (state.tasks || []).filter(t => String(t.status || '').toUpperCase() === 'IN PROGRESS').length;
+      const agents = state.agents || [];
+      const tasks = state.tasks || [];
+      const approvals = state.approvals || [];
+      const logs = state.logs || [];
+      const active = agents.filter(a => ['ACTIVE','RUNNING','ONLINE'].includes(String(a.status||'').toUpperCase())).length;
+      const standby = agents.filter(a => String(a.status||'').toUpperCase()==='STANDBY').length;
+      const offline = Math.max(0, agents.length-active-standby);
+      const running = tasks.filter(t => String(t.status||'').toUpperCase()==='IN PROGRESS').length;
+      const verified = tasks.filter(t => ['VERIFIED','COMPLETED'].includes(String(t.status||'').toUpperCase())).length;
+      const waiting = approvals.filter(a => ['WAITING APPROVAL','WAITING','PENDING'].includes(String(a.status||'').toUpperCase())).length;
+      const pending = tasks.filter(t => ['PENDING','WAITING','WAITING APPROVAL'].includes(String(t.status||'').toUpperCase())).length;
+      const failed = tasks.filter(t => ['FAILED','BLOCKED','ERROR'].includes(String(t.status||'').toUpperCase())).length;
+      const qa = state.qaRuns || [];
+      const qaPassed = qa.filter(q => String(q.status||'').toUpperCase()==='PASSED').length;
+      const health = state.emergencyStopped ? 'LOCKDOWN' : state.schemaReady ? 'CONNECTED' : 'LIMITED';
+      const owner = state.user && state.user.email ? escapeHtml(state.user.email) : 'Owner belum login';
       const hb = (state.heartbeats || [])[0];
-      const hbTime = hb && hb.last_heartbeat ? new Date(hb.last_heartbeat).toLocaleTimeString('id-ID', { hour12:false, timeZone:'Asia/Jakarta' }) + ' WIB' : 'Standby';
-      const qaPass = (state.qaRuns || []).filter(q => q.status === 'PASSED').length;
-      const qaTot = (state.qaRuns || []).length;
-      const totTok = (state.usageBilling || []).reduce((acc, x) => acc + Number(x.units_used || 0), 0) + Number(state.aiUsage.estTokens || 0);
-
+      const hbTime = hb && hb.last_heartbeat ? new Date(hb.last_heartbeat).toLocaleString('id-ID',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'})+' WIB' : 'Belum ada heartbeat';
+      const recent = logs.slice(0,5);
+      const nav = [
+        {tab:'biz-dash',label:'Opportunity Center',desc:'Peluang & validasi prospek',icon:'↗'},
+        {tab:'crm',label:'Sales & CRM',desc:'Pipeline dan relasi pelanggan',icon:'◎'},
+        {tab:'pm',label:'Project Management',desc:'Delivery dan milestone',icon:'▤'},
+        {tab:'finance',label:'Finance Center',desc:'Invoice, biaya, margin',icon:'Rp'},
+        {tab:'live-office',label:'Agent Center',desc:'Agen dan kapasitas kerja',icon:'◈'},
+        {tab:'workflows',label:'Workflow Center',desc:'Orkestrasi dan approval',icon:'⌘'},
+        {tab:'knowledge',label:'Memory & Skills',desc:'Pengetahuan dan kapabilitas',icon:'▧'},
+        {tab:'connectors',label:'Integration Center',desc:'Konektor dan akses layanan',icon:'⇄'},
+        {tab:'sec',label:'Security & Governance',desc:'Policy, QA dan audit',icon:'盾'},
+        {tab:'chat',label:'UJANG Command Console',desc:'Perintah teks dan suara',icon:'⌁'}
+      ];
       main.innerHTML = `
-        <div class="space-y-5">
-          <!-- MODERN COMMAND HEADER -->
-          <div class="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <div class="text-[10px] font-bold tracking-[0.18em] text-cyan-300 uppercase">NEXAFLOW DIGITAL SOLUSI · AUTONOMOUS BUSINESS</div>
-              <h2 class="text-xl sm:text-2xl font-extrabold text-white tracking-tight mt-0.5">Business Command Center</h2>
-              <p class="text-xs text-slate-400">UJANG Core · ${ownerOk ? escapeHtml(state.user.email) : 'Owner belum login'} · Supabase ${state.schemaReady ? 'Connected' : 'Pending'}</p>
+        <div class="nf-dashboard">
+          <section class="nf-welcome">
+            <div class="nf-welcome-copy">
+              <div class="nf-eyebrow"><span class="nf-eyebrow-dot"></span> NEXAFLOW DIGITAL SOLUSI <span class="nf-eyebrow-sep">/</span> BUSINESS OPERATIONS</div>
+              <h1>Business Overview</h1>
+              <p>Panel kendali bisnis yang dijalankan oleh UJANG Autonomous Core.</p>
+              <div class="nf-owner-line"><span class="nf-avatar">NF</span><span><b>Owner Workspace</b><small>${owner}</small></span><span class="nf-connection">${state.previewMode?'LOCAL PREVIEW':health}</span></div>
             </div>
-            <div class="flex items-center gap-2 flex-wrap">
-              <span class="px-2.5 py-1.5 rounded-lg bg-[#111318] border border-[#1F222A] text-[11px] font-semibold ${state.emergencyStopped ? 'text-rose-400' : 'text-emerald-400'}">
-                &bull; ${state.emergencyStopped ? 'EMERGENCY STOP ON' : 'System Online'}
-              </span>
-              <button type="button" data-qnav="live-office" class="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-xs font-bold text-emerald-300">Live Office</button>
-            </div>
-          </div>
-
-          <!-- BUSINESS SNAPSHOT: no fabricated revenue, lead, or customer metrics -->
-          <section class="space-y-2.5">
-            <div class="flex items-end justify-between gap-2 flex-wrap">
-              <div><div class="text-[10px] font-bold tracking-[0.16em] text-slate-500 uppercase">Business Snapshot</div><h3 class="text-sm font-semibold text-white mt-0.5">Kinerja bisnis NexaFlow</h3></div>
-              <span class="text-[10px] text-slate-500">Angka tampil setelah sumber data bisnis terverifikasi</span>
-            </div>
-            <div class="grid grid-cols-2 xl:grid-cols-4 gap-2.5">
-              <div class="nf-kpi rounded-2xl p-3.5 space-y-2"><div class="nf-kpi-label">Pendapatan terverifikasi</div><div class="text-lg font-bold text-white">Belum tersedia</div><div class="text-[10px] text-slate-500">Menunggu data invoice & pembayaran</div></div>
-              <div class="nf-kpi rounded-2xl p-3.5 space-y-2"><div class="nf-kpi-label">Pelanggan aktif</div><div class="text-lg font-bold text-white">Belum tersedia</div><div class="text-[10px] text-slate-500">CRM belum menjadi sumber angka resmi</div></div>
-              <div class="nf-kpi rounded-2xl p-3.5 space-y-2"><div class="nf-kpi-label">Peluang tervalidasi</div><div class="text-lg font-bold text-white">Belum tersedia</div><div class="text-[10px] text-slate-500">Menunggu sumber lead dengan bukti</div></div>
-              <div class="nf-kpi rounded-2xl p-3.5 space-y-2"><div class="nf-kpi-label">Margin bersih</div><div class="text-lg font-bold text-white">Belum tersedia</div><div class="text-[10px] text-slate-500">Perlu biaya, pajak & pembayaran aktual</div></div>
-            </div>
-          </section>
-          <section class="panel rounded-2xl p-4 space-y-3">
-            <div class="flex items-center justify-between gap-2 flex-wrap"><div><div class="text-[10px] font-bold tracking-[0.16em] text-cyan-300 uppercase">UJANG Autonomous Engine</div><h3 class="text-sm font-semibold text-white mt-0.5">Siklus operasi bisnis</h3></div><span class="text-[10px] text-slate-500">Model alur kerja · bukan status eksekusi real-time</span></div>
-            <div class="flex flex-wrap items-center gap-2">
-              <div class="nf-stage"><small>01 · DISCOVER</small><strong>Temukan peluang</strong></div>
-              <div class="nf-stage"><small>02 · ANALYZE</small><strong>Analisis kebutuhan</strong></div>
-              <div class="nf-stage"><small>03 · PLAN</small><strong>Susun rencana</strong></div>
-              <div class="nf-stage"><small>04 · APPROVE</small><strong>Persetujuan Owner</strong></div>
-              <div class="nf-stage"><small>05 · EXECUTE</small><strong>Eksekusi UJANG</strong></div>
-              <div class="nf-stage"><small>06 · VERIFY</small><strong>QA & bukti</strong></div>
-              <div class="nf-stage"><small>07 · DELIVER</small><strong>Serah terima</strong></div>
-              <div class="nf-stage"><small>08 · EARN</small><strong>Pembayaran</strong></div>
-              <div class="nf-stage"><small>09 · IMPROVE</small><strong>Evaluasi</strong></div>
-            </div>
-            <div class="flex flex-wrap gap-2 pt-1">
-              <button type="button" data-qnav="crm" class="px-3 py-2 rounded-lg bg-blue-500/10 border border-blue-400/25 text-blue-200 text-[11px] font-semibold">Sales & CRM</button>
-              <button type="button" data-qnav="pm" class="px-3 py-2 rounded-lg bg-blue-500/10 border border-blue-400/25 text-blue-200 text-[11px] font-semibold">Project Management</button>
-              <button type="button" data-qnav="finance" class="px-3 py-2 rounded-lg bg-blue-500/10 border border-blue-400/25 text-blue-200 text-[11px] font-semibold">Finance Center</button>
-              <button type="button" data-qnav="chat" class="px-3 py-2 rounded-lg bg-cyan-400/10 border border-cyan-300/25 text-cyan-200 text-[11px] font-semibold">Buka UJANG Command Console</button>
+            <div class="nf-welcome-actions">
+              <button type="button" data-qnav="chat" class="nf-primary-action"><span>＋</span> Perintah Baru</button>
+              <button type="button" data-qnav="tasks" class="nf-secondary-action">Lihat Task <span>↗</span></button>
             </div>
           </section>
 
-          <!-- 4 KPI CARDS (100% REAL STATE) -->
-          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <div class="panel rounded-2xl p-4 space-y-1.5">
-              <div class="flex items-center justify-between text-[11px] text-slate-400"><span>System Health</span><span class="w-2 h-2 rounded-full ${state.emergencyStopped ? 'bg-rose-400' : 'bg-emerald-400'}"></span></div>
-              <div class="text-2xl font-extrabold text-white tabular-nums">${state.emergencyStopped ? 'LOCKED' : (state.schemaReady ? 'ONLINE' : 'PENDING')}</div>
-              <div class="text-[11px] text-emerald-400 font-semibold">Worker: ${hb ? escapeHtml(hb.status) : 'STANDBY'} (${hbTime})</div>
+          <section class="nf-section">
+            <div class="nf-section-heading"><div><span class="nf-section-kicker">BUSINESS SNAPSHOT</span><h2>Ringkasan operasional</h2></div><span class="nf-data-note">Metrik bisnis hanya tampil setelah sumber data resmi terhubung</span></div>
+            <div class="nf-business-grid">
+              <article class="nf-business-card nf-business-revenue"><div class="nf-card-top"><span>PENDAPATAN TERVERIFIKASI</span><i>Rp</i></div><strong>Belum tersedia</strong><p>Menunggu invoice dan pembayaran aktual</p><span class="nf-card-foot">FINANCE DATA SOURCE</span></article>
+              <article class="nf-business-card"><div class="nf-card-top"><span>PELANGGAN AKTIF</span><i>◎</i></div><strong>Belum tersedia</strong><p>CRM belum menjadi sumber angka resmi</p><span class="nf-card-foot">CUSTOMER RECORDS</span></article>
+              <article class="nf-business-card"><div class="nf-card-top"><span>PELUANG TERVERIFIKASI</span><i>↗</i></div><strong>Belum tersedia</strong><p>Menunggu lead dengan sumber bukti</p><span class="nf-card-foot">OPPORTUNITY PIPELINE</span></article>
+              <article class="nf-business-card"><div class="nf-card-top"><span>MARGIN BERSIH</span><i>％</i></div><strong>Belum tersedia</strong><p>Perlu biaya, pajak dan pembayaran aktual</p><span class="nf-card-foot">PROFITABILITY</span></article>
             </div>
-            <div class="panel rounded-2xl p-4 space-y-1.5">
-              <div class="flex items-center justify-between text-[11px] text-slate-400"><span>Active Agents</span><span class="font-mono text-[10px] text-slate-500">${state.skills.length} skills</span></div>
-              <div class="text-2xl font-extrabold text-white tabular-nums">${state.agents.length}</div>
-              <div class="text-[11px] text-emerald-400 font-semibold">Aktif: ${activeAgentsCount} &bull; Standby: ${standbyAgentsCount}</div>
-            </div>
-            <div class="panel rounded-2xl p-4 space-y-1.5">
-              <div class="flex items-center justify-between text-[11px] text-slate-400"><span>Tasks Processed</span><span class="font-mono text-[10px] text-amber-300">${pendingApp} app</span></div>
-              <div class="text-2xl font-extrabold text-white tabular-nums">${state.tasks.length}</div>
-              <div class="text-[11px] text-emerald-400 font-semibold">Verified: ${verifiedTasksCount} &bull; Running: ${inProgTasksCount}</div>
-            </div>
-            <div class="panel rounded-2xl p-4 space-y-1.5">
-              <div class="flex items-center justify-between text-[11px] text-slate-400"><span>QA &amp; Token Usage</span><span class="font-mono text-[10px] text-slate-500">${verifiedMods}/${MASTER_MODULES.length} mod</span></div>
-              <div class="text-2xl font-extrabold text-white tabular-nums">${totTok.toLocaleString('id-ID')}</div>
-              <div class="text-[11px] text-emerald-400 font-semibold">QA Pass: ${qaPass}/${qaTot}</div>
-            </div>
-          </div>
+          </section>
 
-          <!-- OPERATIONS CHART + AGENT STATUS DONUT -->
-          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <div class="panel rounded-2xl p-4 sm:p-5 lg:col-span-2 space-y-3">
-              <div class="flex items-center justify-between">
-                <h3 class="text-sm font-semibold text-white">Operations Overview</h3>
-                <div class="flex items-center gap-3 text-[11px] text-slate-400">
-                  <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-white"></span>Tasks</span>
-                  <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>Verified</span>
+          <section class="nf-section">
+            <div class="nf-section-heading"><div><span class="nf-section-kicker">UJANG AUTONOMOUS CORE</span><h2>Status sistem & eksekusi</h2></div><button type="button" data-qnav="sec" class="nf-text-link">Buka Governance ↗</button></div>
+            <div class="nf-ops-grid">
+              <article class="nf-panel nf-health-panel">
+                <div class="nf-panel-heading"><div><span class="nf-panel-label">SYSTEM HEALTH</span><h3>Runtime status</h3></div><span class="nf-status-dot ${state.emergencyStopped?'is-danger':state.schemaReady?'is-ok':'is-warn'}"></span></div>
+                <div class="nf-health-value">${state.emergencyStopped?'EMERGENCY STOP':state.schemaReady?'CONNECTED':'LIMITED MODE'}</div>
+                <div class="nf-health-meta"><span>UJANG Core</span><b>${state.previewMode?'Backend disabled in preview':state.schemaReady?'Supabase connected':'Connection pending'}</b></div>
+                <div class="nf-health-meta"><span>Worker heartbeat</span><b>${hb?escapeHtml(hb.status||'UNKNOWN'):'NOT REPORTED'} · ${hbTime}</b></div>
+                <div class="nf-health-meta"><span>Owner authority</span><b>${state.user?'Authenticated':'Not authenticated'}</b></div>
+              </article>
+              <article class="nf-panel nf-metric-panel">
+                <div class="nf-panel-heading"><div><span class="nf-panel-label">EXECUTION QUEUE</span><h3>Task lifecycle</h3></div><button type="button" data-qnav="tasks" class="nf-text-link">Semua task ↗</button></div>
+                <div class="nf-task-stats">
+                  <div><strong>${pending}</strong><span>Pending</span></div><div><strong>${running}</strong><span>Running</span></div><div><strong>${verified}</strong><span>Verified</span></div><div><strong>${failed}</strong><span>Failed / Blocked</span></div>
                 </div>
-              </div>
-              <div class="relative h-52"><canvas id="ujangOpsChart"></canvas></div>
+                <div class="nf-progress-track"><span style="width:${tasks.length?Math.min(100,Math.round(verified/tasks.length*100)):0}%"></span></div>
+                <div class="nf-progress-caption"><span>Verifikasi task</span><b>${tasks.length?Math.round(verified/tasks.length*100):0}% dari task tercatat</b></div>
+              </article>
+              <article class="nf-panel nf-agent-panel">
+                <div class="nf-panel-heading"><div><span class="nf-panel-label">AGENT WORKFORCE</span><h3>Kapasitas agen</h3></div><button type="button" data-qnav="live-office" class="nf-text-link">Agent Center ↗</button></div>
+                <div class="nf-agent-total"><strong>${agents.length}</strong><span>Total entitas agen</span></div>
+                <div class="nf-agent-bars"><div><span><i class="nf-dot-green"></i>Active</span><b>${active}</b></div><div><span><i class="nf-dot-gray"></i>Standby</span><b>${standby}</b></div><div><span><i class="nf-dot-red"></i>Offline / lainnya</span><b>${offline}</b></div></div>
+              </article>
+              <article class="nf-panel nf-approval-panel">
+                <div class="nf-panel-heading"><div><span class="nf-panel-label">OWNER CONTROL</span><h3>Approval menunggu</h3></div><span class="nf-approval-icon">!</span></div>
+                <div class="nf-approval-number">${waiting}</div>
+                <p>Permintaan yang memerlukan keputusan Owner.</p>
+                <button type="button" data-qnav="tasks" class="nf-wide-link">Tinjau approval <span>→</span></button>
+              </article>
             </div>
-            <div class="panel rounded-2xl p-4 sm:p-5 flex flex-col justify-between space-y-3">
-              <div class="flex items-center justify-between">
-                <h3 class="text-sm font-semibold text-white">Agent Status</h3>
-                <button type="button" data-qnav="registry" class="text-[11px] text-slate-400 hover:text-white">View all &rarr;</button>
-              </div>
-              <div class="flex items-center justify-between gap-3 my-auto">
-                <div class="relative w-28 h-28 shrink-0">
-                  <canvas id="ujangAgentDonut"></canvas>
-                  <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                    <span class="text-lg font-bold text-white tabular-nums">${state.agents.length}</span>
-                    <span class="text-[10px] text-slate-400">Total</span>
-                  </div>
-                </div>
-                <div class="flex-1 space-y-1.5 text-xs">
-                  <div class="flex justify-between"><span class="text-slate-300">&bull; Active</span><strong class="text-emerald-400">${activeAgentsCount}</strong></div>
-                  <div class="flex justify-between"><span class="text-slate-300">&bull; Standby</span><strong class="text-slate-300">${standbyAgentsCount}</strong></div>
-                  <div class="flex justify-between"><span class="text-slate-300">&bull; Offline</span><strong class="text-rose-400">${offlineAgentsCount}</strong></div>
-                </div>
-              </div>
-            </div>
-          </div>
+          </section>
 
-          <!-- ACTIVE TASKS TABLE -->
-          <div class="panel rounded-2xl p-4 space-y-3">
-            <div class="flex items-center justify-between">
-              <h3 class="text-sm font-semibold text-white">Active &amp; Recent Tasks</h3>
-              <button type="button" data-qnav="tasks" class="text-[11px] text-slate-400 hover:text-white">Kelola Tasks &rarr;</button>
+          <section class="nf-section">
+            <div class="nf-section-heading"><div><span class="nf-section-kicker">BUSINESS WORKSPACE</span><h2>Akses modul utama</h2></div><span class="nf-data-note">Navigasi ke modul yang sudah tersedia</span></div>
+            <div class="nf-module-grid">
+              ${nav.map(n=>`<button type="button" data-qnav="${n.tab}" class="nf-module-card"><span class="nf-module-icon">${n.icon}</span><span class="nf-module-copy"><b>${n.label}</b><small>${n.desc}</small></span><span class="nf-module-arrow">↗</span></button>`).join('')}
             </div>
-            <div class="overflow-x-auto">
-              <table class="w-full text-left text-xs">
-                <thead><tr class="text-[11px] text-slate-500 border-b border-[#1F222A]"><th class="pb-2">Task</th><th class="pb-2">Agent</th><th class="pb-2">Risk</th><th class="pb-2 text-right">Status</th></tr></thead>
-                <tbody class="divide-y divide-[#1A1D24]">
-                  ${(state.tasks || []).slice(0, 5).map(t => `
-                    <tr>
-                      <td class="py-2 pr-2 font-medium text-slate-200 truncate max-w-[200px]">${escapeHtml(t.title)}</td>
-                      <td class="py-2 pr-2 text-slate-400 whitespace-nowrap">${escapeHtml(t.assigned_agent)}</td>
-                      <td class="py-2 pr-2">${escapeHtml(t.risk_level || 'LOW')}</td>
-                      <td class="py-2 text-right">${statusBadge(t.status, t.status === 'VERIFIED' || t.status === 'COMPLETED')}</td>
-                    </tr>
-                  `).join('') || '<tr><td colspan="4" class="py-3 text-slate-500">Belum ada task di Supabase.</td></tr>'}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          </section>
 
-          <!-- QUICK ACTIONS -->
-          <div class="panel rounded-2xl p-4 space-y-3">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-white uppercase">QUICK ACTIONS</span>
-              <span class="font-mono text-[10px] text-[#22D3EE]">COMMAND ROUTER V2</span>
-            </div>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <button type="button" data-qnav="live-office" class="panel-inset hover:border-[#22D3EE] rounded-xl p-2.5 text-left border-[#22D3EE]/40"><div class="text-xs font-semibold text-[#22D3EE]">Live Virtual Office</div><div class="text-[10px] text-[#9CA3AF]">22 Agen · 4 Zona Kantor</div></button>
-              <button type="button" data-qnav="chat" class="panel-inset hover:border-[#22D3EE] rounded-xl p-2.5 text-left"><div class="text-xs font-semibold text-white">Perintah Baru</div><div class="text-[10px] text-[#9CA3AF]">Buka Command Console</div></button>
-              <button type="button" data-qnav="mod-reg" class="panel-inset hover:border-[#22D3EE] rounded-xl p-2.5 text-left"><div class="text-xs font-semibold text-white">34 Master Modules</div><div class="text-[10px] text-[#9CA3AF]">Audit MOD-01 s.d. 34</div></button>
-              <button type="button" data-qnav="skill-registry" class="panel-inset hover:border-[#22D3EE] rounded-xl p-2.5 text-left"><div class="text-xs font-semibold text-white">Skill V2.0 (267+12)</div><div class="text-[10px] text-[#9CA3AF]">Sinkron &amp; Anti-Duplikasi</div></button>
-              <button type="button" data-qnav="tasks" class="panel-inset hover:border-[#22D3EE] rounded-xl p-2.5 text-left"><div class="text-xs font-semibold text-white">Approval &amp; Tasks</div><div class="text-[10px] text-[#9CA3AF]">${pendingApp} antrean approval</div></button>
-              <button type="button" data-qnav="sec" class="panel-inset hover:border-[#22D3EE] rounded-xl p-2.5 text-left"><div class="text-xs font-semibold text-white">Security &amp; Owner</div><div class="text-[10px] text-[#9CA3AF]">MOD-27 &amp; Policy Engine</div></button>
-              <button type="button" data-qnav="registry" class="panel-inset hover:border-[#22D3EE] rounded-xl p-2.5 text-left"><div class="text-xs font-semibold text-white">Agents &amp; Margin</div><div class="text-[10px] text-[#9CA3AF]">20 Agen &amp; Calc &gt;50%</div></button>
-              <button type="button" data-qnav="settings" class="panel-inset hover:border-[#22D3EE] rounded-xl p-2.5 text-left"><div class="text-xs font-semibold text-white">Tes Konektor</div><div class="text-[10px] text-[#9CA3AF]">Search, Gmail, Drive, DB</div></button>
-              <button type="button" data-qnav="crm" class="panel-inset hover:border-[#22D3EE] rounded-xl p-2.5 text-left"><div class="text-xs font-semibold text-[#22D3EE]">CRM &amp; Delivery</div><div class="text-[10px] text-[#9CA3AF]">Klien, Proyek &amp; Invoice</div></button>
-            </div>
-          </div>
+          <section class="nf-section">
+            <div class="nf-section-heading"><div><span class="nf-section-kicker">DELIVERY MONITOR</span><h2>Task terbaru</h2></div><button type="button" data-qnav="tasks" class="nf-text-link">Buka Task Center ↗</button></div>
+            <div class="nf-panel nf-table-panel"><div class="nf-table-wrap"><table class="nf-table"><thead><tr><th>Task</th><th>Assigned agent</th><th>Risk</th><th>Status</th></tr></thead><tbody>
+              ${tasks.slice(0,6).map(t=>`<tr><td><b>${escapeHtml(t.title||'Untitled task')}</b><small>${escapeHtml(t.id||'')}</small></td><td>${escapeHtml(t.assigned_agent||'Unassigned')}</td><td>${escapeHtml(t.risk_level||'UNSPECIFIED')}</td><td>${statusBadge(t.status||'UNKNOWN',['VERIFIED','COMPLETED'].includes(String(t.status||'').toUpperCase()))}</td></tr>`).join('')||'<tr><td colspan="4" class="nf-empty">Belum ada task pada sumber data yang tersedia.</td></tr>'}
+            </tbody></table></div></div>
+          </section>
 
-          <!-- AUTOPILOT + AI RESOURCE + TIMELINE -->
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
-            <!-- AI RESOURCE + BUSINESS EXECUTION TIMELINE -->
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
-            <div class="lg:col-span-6 panel rounded-2xl p-4 space-y-3">
-              <div class="flex items-start justify-between gap-2">
-                <div><div class="micro-label">AI INTELLIGENCE ENGINE</div><h3 class="text-sm font-bold text-white mt-0.5">Business Workflow Runtime</h3><p class="text-[11px] text-[#9CA3AF]">Agen, skill, riset, dan workflow berada di bawah kontrol Owner.</p></div>
-                <span class="px-2 py-1 rounded-full panel-inset text-[10px] text-[#22D3EE]">AI PROVIDER</span>
-              </div>
-              <div class="grid grid-cols-3 gap-2 text-center pt-1">
-                <div class="panel-inset rounded-xl p-2"><div class="micro-label">REQ</div><div class="font-mono text-sm font-bold text-white">${state.aiUsage.requests}</div></div>
-                <div class="panel-inset rounded-xl p-2"><div class="micro-label">TOKENS</div><div class="font-mono text-sm font-bold text-[#22D3EE]">${state.aiUsage.estTokens.toLocaleString('id-ID')}</div></div>
-                <div class="panel-inset rounded-xl p-2"><div class="micro-label">FAILOVER</div><div class="font-mono text-sm font-bold text-[#FBBF24]">${state.aiUsage.failovers}</div></div>
-              </div>
-              <div class="flex justify-end"><button id="refreshHomeBtn" class="px-3 py-2 rounded-xl bg-[#161920] border border-[#1F222A] font-mono text-[11px] text-[#22D3EE]">Refresh</button></div>
-            </div>
-
-            <div class="lg:col-span-6 panel rounded-2xl p-4 space-y-2.5">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-bold text-white uppercase">ACTIVITY TIMELINE</span>
-                <span class="font-mono text-[10px] text-[#9CA3AF]">${(state.logs || []).length} LOG</span>
-              </div>
-              <div class="space-y-2 max-h-56 overflow-y-auto">
-                ${((state.logs || []).slice(0, 5).map(l => `
-                  <div class="panel-inset rounded-xl p-2.5">
-                    <div class="flex items-center justify-between gap-2 text-[10px] font-mono mb-0.5">
-                      <span class="text-[#22D3EE]">${escapeHtml(l.actor || 'SYSTEM')} · ${escapeHtml(l.event_type || '')}</span>
-                      ${statusBadge(l.status || 'INFO', l.status === 'VERIFIED')}
-                    </div>
-                    <div class="text-xs text-[#F3F4F6]">${escapeHtml(l.detail || '')}</div>
-                  </div>
-                `).join('')) || '<div class="text-xs text-[#6B7280]">Belum ada log aktivitas tercatat.</div>'}
-              </div>
-            </div>
-          </div>
-        </div>
-      `;
-
-      main.querySelectorAll('[data-qnav]').forEach(b => {
-        b.onclick = () => { state.tab = b.dataset.qnav; renderNav(); renderDrawerNav(); renderView(); };
-      });
-
-      if (window.Chart) {
-        const oc = document.getElementById('ujangOpsChart');
-        if (oc) {
-          new Chart(oc, {
-            type: 'line',
-            data: {
-              labels: ['Pending', 'In Progress', 'Verified', 'Failed/Blocked'],
-              datasets: [
-                { label: 'Tasks', data: [
-                  (state.tasks||[]).filter(x=>x.status==='PENDING').length,
-                  inProgTasksCount,
-                  verifiedTasksCount,
-                  (state.tasks||[]).filter(x=>['FAILED','BLOCKED'].includes(x.status)).length
-                ], borderColor: '#22C55E', backgroundColor: 'rgba(34,197,94,0.16)', fill: true, tension: 0.35 }
-              ]
-            },
-            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#94A3B8', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.04)' } }, y: { beginAtZero: true, ticks: { color: '#94A3B8', font: { size: 10 }, precision: 0 }, grid: { color: 'rgba(255,255,255,0.05)' } } } }
-          });
-        }
-        const dc = document.getElementById('ujangAgentDonut');
-        if (dc) {
-          new Chart(dc, {
-            type: 'doughnut',
-            data: { labels: ['Active', 'Standby', 'Offline'], datasets: [{ data: [activeAgentsCount, standbyAgentsCount, offlineAgentsCount], backgroundColor: ['#22C55E', '#64748B', '#EF4444'], borderWidth: 0 }] },
-            options: { responsive: true, maintainAspectRatio: false, cutout: '74%', plugins: { legend: { display: false } } }
-          });
-        }
-      }
-      const refBtn = document.getElementById('refreshHomeBtn');
-      if (refBtn) refBtn.onclick = async () => {
-        if (state.previewMode) { toast('Local Preview tidak terhubung ke backend; tidak ada data yang disegarkan.', 'info'); return; }
-        await refreshAllData(); renderView(); toast('Data disegarkan.');
-      };
+          <section class="nf-section nf-bottom-grid">
+            <article class="nf-panel"><div class="nf-panel-heading"><div><span class="nf-panel-label">QUALITY ASSURANCE</span><h3>QA & module registry</h3></div><button type="button" data-qnav="mod-reg" class="nf-text-link">Module registry ↗</button></div><div class="nf-qa-summary"><strong>${qa.length?Math.round(qaPassed/qa.length*100):0}%</strong><span>QA pass rate · ${qaPassed}/${qa.length} run tercatat</span></div><div class="nf-health-meta"><span>Master modules</span><b>${MASTER_MODULES.filter(m=>m.status==='VERIFIED').length}/${MASTER_MODULES.length} berstatus VERIFIED pada registry statis</b></div><div class="nf-health-meta"><span>Skills aktif</span><b>${(state.skills||[]).filter(x=>x.status==='ACTIVE').length}</b></div></article>
+            <article class="nf-panel"><div class="nf-panel-heading"><div><span class="nf-panel-label">AUDIT TRAIL</span><h3>Aktivitas terbaru</h3></div><button type="button" data-qnav="logs" class="nf-text-link">Semua log ↗</button></div><div class="nf-activity-list">${recent.map(l=>`<div class="nf-activity-row"><span class="nf-activity-mark"></span><div><b>${escapeHtml(l.event_type||'SYSTEM EVENT')}</b><p>${escapeHtml(l.detail||'')}</p><small>${escapeHtml(l.actor||'SYSTEM')}</small></div></div>`).join('')||'<div class="nf-empty">Belum ada aktivitas audit yang tersedia.</div>'}</div></article>
+          </section>
+          <div class="nf-dashboard-foot">NexaFlow Business Workspace <span>UJANG Core remains the autonomous engine · Owner authority enforced</span></div>
+        </div>`;
+      main.querySelectorAll('[data-qnav]').forEach(b=>b.addEventListener('click',()=>{state.tab=b.dataset.qnav;renderNav();renderDrawerNav();renderView();}));
     }
 
     function formatBubbleHtml(m, idx = 0) {
@@ -4057,17 +4041,22 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
   
     let __navMode = 'modern';
     const MODERN_MENU_ITEMS = [
-      { label: 'Business Overview', tab: 'home' },
-      { label: 'Agent Center', tab: 'live-office' },
-      { label: 'Tasks & Evidence', tab: 'tasks' },
-      { label: 'Workflow Center', tab: 'workflows' },
-      { label: 'Sales & CRM', tab: 'crm' },
-      { label: 'Finance', tab: 'finance' },
-      { label: 'Memory & Skills', tab: 'knowledge' },
-      { label: 'Integrations', tab: 'connectors' },
-      { label: 'Governance', tab: 'sec' },
-      { label: 'Business Intelligence', tab: 'agent-perf' },
-      { label: 'Settings', tab: 'settings' }
+      { section:'WORKSPACE', label:'Business Overview', tab:'home' },
+      { section:'GROWTH', label:'Opportunity Center', tab:'biz-dash' },
+      { section:'GROWTH', label:'Sales & CRM', tab:'crm' },
+      { section:'DELIVERY', label:'Project Management', tab:'pm' },
+      { section:'DELIVERY', label:'Finance Center', tab:'finance' },
+      { section:'AUTONOMY', label:'Agent Center', tab:'live-office' },
+      { section:'AUTONOMY', label:'Task & Evidence', tab:'tasks' },
+      { section:'AUTONOMY', label:'Workflow Center', tab:'workflows' },
+      { section:'KNOWLEDGE', label:'Memory & Skills', tab:'knowledge' },
+      { section:'KNOWLEDGE', label:'Research Center', tab:'research' },
+      { section:'PLATFORM', label:'Integration Center', tab:'connectors' },
+      { section:'PLATFORM', label:'Business Intelligence', tab:'agent-perf' },
+      { section:'GOVERNANCE', label:'Security & QA', tab:'sec' },
+      { section:'GOVERNANCE', label:'Master Modules', tab:'mod-reg' },
+      { section:'SYSTEM', label:'UJANG Command Console', tab:'chat' },
+      { section:'SYSTEM', label:'Settings', tab:'settings' }
     ];
     function renderDrawerNav(filter = '') {
       const box = document.getElementById('ccDrawerNav');
@@ -4088,10 +4077,12 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
       }
       const q = String(filter || '').trim().toLowerCase();
       if (__navMode === 'modern' && !q) {
+        let lastSection = '';
         box.innerHTML = MODERN_MENU_ITEMS.map(it => {
           const active = state.tab === it.tab;
-          return `<button type="button" data-dtab="${it.tab}" class="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition ${active ? 'bg-[#1A1D24] text-white font-semibold' : 'text-slate-400 hover:text-white hover:bg-[#14161D]'}"><span>${it.label}</span>${active ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>' : ''}</button>`;
-        }).join('') + `<div class="pt-3 px-2"><button type="button" data-dtab="chat" class="w-full py-2 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-xs font-bold">Buka Chat UJANG</button></div>`;
+          const heading = it.section !== lastSection ? (lastSection = it.section, `<div class="nf-nav-section">${it.section}</div>`) : '';
+          return heading + `<button type="button" data-dtab="${it.tab}" class="nf-nav-item ${active?'is-active':''}"><span class="nf-nav-item-label">${it.label}</span>${active?'<span class="nf-nav-active-dot"></span>':''}</button>`;
+        }).join('') + `<div class="nf-nav-console"><button type="button" data-dtab="chat">＋ New command <span>↗</span></button></div>`;
         box.querySelectorAll('[data-dtab]').forEach(btn => {
           btn.onclick = () => {
             state.tab = btn.dataset.dtab;
