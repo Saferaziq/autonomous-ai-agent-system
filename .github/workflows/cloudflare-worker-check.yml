@@ -1,25 +1,37 @@
-name: Cloudflare Worker configuration check
+name: UJANG Platform Adapter and Worker checks
 
 on:
   pull_request:
     paths:
+      - "api/**"
       - "cloudflare/**"
       - "wrangler.toml"
       - ".github/workflows/cloudflare-worker-check.yml"
   push:
     branches:
-      - cloudflare-ujang-runtime
+      - main
+      - feat/ujang-platform-execution-layer
     paths:
+      - "api/**"
       - "cloudflare/**"
       - "wrangler.toml"
+      - ".github/workflows/cloudflare-worker-check.yml"
 
 jobs:
-  wrangler-dry-run:
+  syntax-and-worker-validation:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Check all API JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in api/*.js; do
+            echo "Checking $file"
+            node --input-type=module --check < "$file"
+          done
       - name: Validate Worker and Wrangler configuration
         run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/ujang-wrangler-dry-run
