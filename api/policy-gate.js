@@ -8,7 +8,13 @@ import {
 import { evaluatePolicy, normalizeDivision } from './policy-engine.js';
 
 export function computePayloadHash(action, args = {}) {
-  const canonical = JSON.stringify({ action: String(action || ''), args: args || {} });
+  const payloadArgs = args && typeof args === 'object' && !Array.isArray(args) ? { ...args } : (args || {});
+  // Approval and agent-routing metadata must not change the approved business payload.
+  delete payloadArgs.approval_id;
+  delete payloadArgs.agent_id;
+  delete payloadArgs.division;
+  delete payloadArgs.agent_role;
+  const canonical = JSON.stringify({ action: String(action || ''), args: payloadArgs });
   return crypto.createHash('sha256').update(canonical).digest('hex');
 }
 
