@@ -610,7 +610,6 @@
     ];
 
     function evaluateActionPolicy(toolName, args = {}) {
-      const highRisk = ['gmail_draft', 'webhook_call', 'run_js_sandbox', 'click_text', 'input_text', 'open_app', 'create_repo', 'upsert_file'];
       const critical = ['create_agent', 'run_migration', 'delete_email', 'transfer_ownership', 'modify_owner_identity'];
       const payloadStr = JSON.stringify({ toolName, args });
       if (/ujang_owner_identity|transfer.*owner|change.*owner_id|kas_entries|kas_settings|hrd_settings|employees|payslips|leave_requests|technician_assets/i.test(payloadStr)) {
@@ -889,26 +888,6 @@
 
     function hasNativeBridge() {
       return typeof window.UjangNative !== 'undefined' && typeof window.UjangNative.isNative === 'function' && window.UjangNative.isNative();
-    }
-
-    function getNativeCapabilities() {
-      if (!hasNativeBridge()) {
-        return {
-          native: false,
-          accessibility: false,
-          notificationListener: false,
-          autopilotRunning: false,
-          notificationsGranted: false,
-          micGranted: false,
-          cameraGranted: false,
-          mediaGranted: false
-        };
-      }
-      try {
-        return JSON.parse(window.UjangNative.getOperatorCapabilities());
-      } catch {
-        return { native: true, accessibility: false, notificationListener: false, autopilotRunning: false };
-      }
     }
 
     function loadAiConfig() {
@@ -1611,99 +1590,6 @@
         renderChat(main);
 
         const intent = detectCommandIntent(prompt);
-        if (intent.type === 'ANDROID_OPEN_APP') {
-          const res = await executeNativeOpenApp(intent.target);
-          let msg = '';
-          if (res.ok && res.status === 'VERIFIED') {
-            msg = `[VERIFIED] ${res.label || intent.target} berhasil dibuka dan terverifikasi tampil di layar (${res.package}).`;
-          } else if (res.ok && res.status === 'UNVERIFIED') {
-            msg = `[UNVERIFIED] Intent pembukaan ${res.label || intent.target} (${res.package}) sudah dikirim tanpa error, tetapi Accessibility Service belum aktif sehingga status foreground belum dapat diverifikasi.`;
-          } else {
-            msg = `[${res.status || 'FAILED'}] Gagal membuka ${intent.target}. Penyebab: ${res.reason || 'Tidak diketahui'}`;
-          }
-          pushChat('assistant', msg );
-          speakUjang(msg);
-          renderChat(main);
-          return;
-        }
-
-        if (intent.type === 'DEVICE_DIAGNOSTIC') {
-          const d = await executeDeviceDiagnostic();
-          if (d.ok === false) {
-            pushChat('assistant', `[${d.status}] ${d.reason}` );
-          } else {
-            const rootTxt = d.rootCheck?.suspected_root
-              ? `TERINDIKASI ROOT (${d.rootCheck.confidence} — ${d.rootCheck.indicators.join(', ')})`
-              : `Tidak ada indikasi root standar (${d.rootCheck?.confidence || 'MEDIUM'})`;
-            const msg = `[VERIFIED DEVICE DIAGNOSTIC]
-Perangkat : ${d.manufacturer} ${d.model}
-Android   : ${d.androidVersion} (SDK ${d.sdkInt})
-Koneksi   : ${d.network}
-Baterai   : ${d.batteryPercent}% (${d.isCharging ? 'Charging' : 'Tidak mengisi'})
-Storage   : Bebas ${d.storageFreeGb} GB / Total ${d.storageTotalGb} GB
-Status Root: ${rootTxt}
-Accessibility: ${d.accessibilityEnabled ? 'AKTIF' : 'OFF'} · Notif Listener: ${d.notificationListenerEnabled ? 'AKTIF' : 'OFF'}`;
-            pushChat('assistant', msg );
-          }
-          renderChat(main);
-          return;
-        }
-
-        if (intent.type === 'CHECK_NOTIFICATIONS') {
-          if (!hasNativeBridge()) {
-            pushChat('assistant', '[BLOCKED] Membaca notifikasi membutuhkan APK Native V1.2.' );
-          } else {
-            const list = JSON.parse(window.UjangNative.getRecentNotifications());
-            if (!list.length) {
-              pushChat('assistant', 'Belum ada notifikasi non-banking yang terekam (pastikan Izin Baca Notif aktif).' );
-            } else {
-              const lines = list.slice(0, 8).map(n => `- [${n.package}] ${n.title}: ${n.text}`).join('\n');
-              pushChat('assistant', `[VERIFIED NOTIFICATIONS]\n${lines}` );
-            }
-          }
-          renderChat(main);
-          return;
-        }
-
-        if (intent.type === 'AUTOPILOT_ON' || intent.type === 'AUTOPILOT_OFF') {
-          if (!hasNativeBridge()) {
-            pushChat('assistant', '[BLOCKED] Autopilot membutuhkan APK Native V1.2.' );
-          } else if (intent.type === 'AUTOPILOT_ON') {
-            window.UjangNative.startAutopilot();
-            await logAudit('AUTOPILOT_START', 'Diaktifkan via Command');
-            pushChat('assistant', '[VERIFIED] Autopilot Foreground Service diaktifkan.' );
-          } else {
-            window.UjangNative.stopAutopilot();
-            await logAudit('AUTOPILOT_STOP', 'Dimatikan via Command');
-            pushChat('assistant', '[VERIFIED] Autopilot Foreground Service dimatikan.' );
-          }
-          setTimeout(() => updateStatusPill(), 300);
-          renderChat(main);
-          return;
-        }
-
-        if (intent.type === 'TEST_NOTIF') {
-          if (!hasNativeBridge()) {
-            pushChat('assistant', '[BLOCKED] Membutuhkan APK Native V1.2.' );
-          } else {
-            const ok = window.UjangNative.sendNotification('UJANG COMMAND CENTER V2.0', 'Tes notifikasi dari Command Console berhasil.');
-            pushChat('assistant', ok ? '[VERIFIED] Notifikasi dikirim ke perangkat.' : '[FAILED] Izin notifikasi belum diaktifkan.' );
-          }
-          renderChat(main);
-          return;
-        }
-
-        if (intent.type === 'READ_SCREEN') {
-          if (!hasNativeBridge()) {
-            pushChat('assistant', '[BLOCKED] Membutuhkan APK Native V1.2.' );
-          } else {
-            const res = JSON.parse(window.UjangNative.uiReadScreenSummary());
-            pushChat('assistant', res.ok ? `[VERIFIED SCREEN (${res.package})]\n${res.text}` : `[${res.status}] ${res.reason}` );
-          }
-          renderChat(main);
-          return;
-        }
-
         if (intent.type === 'MEMORY_ADD') {
           if (!state.schemaReady) {
             pushChat('assistant', '[BLOCKED] Database UJANG belum siap.' );
@@ -1784,17 +1670,6 @@ Accessibility: ${d.accessibilityEnabled ? 'AKTIF' : 'OFF'} · Notif Listener: ${
           return;
         }
 
-        if (intent.type === 'OPEN_ACCESSIBILITY') {
-          if (!hasNativeBridge()) {
-            pushChat('assistant', '[BLOCKED] Hanya tersedia di APK Native V1.2.' );
-          } else {
-            window.UjangNative.openAccessibilitySettings();
-            pushChat('assistant', '[IN PROGRESS] Membuka Pengaturan Accessibility Android.' );
-          }
-          renderChat(main);
-          return;
-        }
-
         if (!state.aiConfig.apiKey) {
           pushChat('assistant', 'UNVERIFIED: API Key AI belum diatur di tab Settings.' );
           renderChat(main);
@@ -1813,51 +1688,8 @@ Accessibility: ${d.accessibilityEnabled ? 'AKTIF' : 'OFF'} · Notif Listener: ${
       };
     }
 
-    async function executeNativeOpenApp(target) {
-      if (!hasNativeBridge()) {
-        return { ok: false, status: 'BLOCKED', reason: 'Android Operator Bridge tidak tersedia di mode Web/TWA.' };
-      }
-      try {
-        const res = JSON.parse(window.UjangNative.openApp(target));
-        await logAudit('ANDROID_OPEN_APP', `${target} -> ${res.status} (${res.package || '-'})`, res.ok ? res.status : 'FAILED');
-        await refreshAllData();
-        return res;
-      } catch (err) {
-        return { ok: false, status: 'FAILED', reason: err.message };
-      }
-    }
-
-    async function executeDeviceDiagnostic() {
-      if (!hasNativeBridge()) {
-        return { ok: false, status: 'BLOCKED', reason: 'Device Diagnostic membutuhkan APK Native V1.2.' };
-      }
-      try {
-        const res = JSON.parse(window.UjangNative.getDeviceDiagnostic());
-        await logAudit('DEVICE_DIAGNOSTIC', `${res.manufacturer} ${res.model} (Android ${res.androidVersion})`, 'VERIFIED');
-        await refreshAllData();
-        return res;
-      } catch (err) {
-        return { ok: false, status: 'FAILED', reason: err.message };
-      }
-    }
-
     function detectCommandIntent(prompt) {
       const p = prompt.trim().toLowerCase();
-      if (/^(buka|open|jalankan|launch)\s+(wa|whatsapp|wa bisnis|whatsapp business|telegram|youtube|yt|instagram|ig|chrome|pengaturan|settings)/.test(p)) {
-        return { type: 'ANDROID_OPEN_APP', target: p.replace(/^(buka|open|jalankan|launch)\s+/, '').trim() };
-      }
-      if (/^(buka|open)\s+aplikasi\s+([a-z0-9_.]+)/.test(p)) {
-        return { type: 'ANDROID_OPEN_APP', target: p.replace(/^(buka|open)\s+aplikasi\s+/, '').trim() };
-      }
-      if (/(cek|periksa|check|status|diagnostik)\s*(root|perangkat|device|hp|baterai|storage|penyimpanan)/.test(p)) {
-        return { type: 'DEVICE_DIAGNOSTIC' };
-      }
-      if (/(cek|baca|lihat)\s*notifikasi/.test(p)) return { type: 'CHECK_NOTIFICATIONS' };
-      if (/(tes|kirim)\s*notifikasi/.test(p)) return { type: 'TEST_NOTIF' };
-      if (/(nyalakan|aktifkan|start)\s*autopilot/.test(p)) return { type: 'AUTOPILOT_ON' };
-      if (/(matikan|hentikan|stop)\s*autopilot/.test(p)) return { type: 'AUTOPILOT_OFF' };
-      if (/(baca|lihat)\s*layar/.test(p)) return { type: 'READ_SCREEN' };
-      if (/(aktifkan|buka)\s*(izin\s*)?accessibility/.test(p)) return { type: 'OPEN_ACCESSIBILITY' };
       if (/^(buat|tambah|bikin)\s*agen\s+(.+)/.test(p)) {
         return { type: 'AGENT_CREATE', raw: prompt.trim().replace(/^(buat|tambah|bikin)\s*agen\s+/i, '').trim() };
       }
@@ -1931,7 +1763,7 @@ Accessibility: ${d.accessibilityEnabled ? 'AKTIF' : 'OFF'} · Notif Listener: ${
     };
 
     window.onUjangTtsDone = function() {
-      if (state.autoMic && state.tab === 'chat' && !state.emergencyStopped && !state.safeBankingMode) {
+      if (state.autoMic && state.tab === 'chat' && !state.emergencyStopped) {
         const vb = document.getElementById('voiceBtn');
         if (vb) setTimeout(() => vb.click(), 250);
       }
@@ -2026,42 +1858,6 @@ Accessibility: ${d.accessibilityEnabled ? 'AKTIF' : 'OFF'} · Notif Listener: ${
         }
       }
       const nativeOk = hasNativeBridge();
-      if (tool === 'list_installed_apps') {
-        if (!nativeOk || typeof window.UjangNative.listInstalledApps !== 'function') {
-          return { ok: false, status: 'BLOCKED', reason: 'Butuh APK Native V1.4 untuk membaca daftar aplikasi.' };
-        }
-        return { ok: true, apps: JSON.parse(window.UjangNative.listInstalledApps()).slice(0, 60) };
-      }
-      if (tool === 'open_app') {
-        return await executeNativeOpenApp(args.target || '');
-      }
-      if (tool === 'read_screen') {
-        if (!nativeOk) return { ok: false, status: 'BLOCKED', reason: 'Butuh APK Native.' };
-        return JSON.parse(window.UjangNative.uiReadScreenSummary());
-      }
-      if (tool === 'click_text') {
-        if (!nativeOk || typeof window.UjangNative.uiClickByText !== 'function') return { ok: false, status: 'BLOCKED', reason: 'Butuh APK Native V1.4.' };
-        return JSON.parse(window.UjangNative.uiClickByText(args.text || ''));
-      }
-      if (tool === 'input_text') {
-        if (!nativeOk || typeof window.UjangNative.uiInputText !== 'function') return { ok: false, status: 'BLOCKED', reason: 'Butuh APK Native V1.4.' };
-        return JSON.parse(window.UjangNative.uiInputText(args.text || ''));
-      }
-      if (tool === 'scroll_screen') {
-        if (!nativeOk || typeof window.UjangNative.uiScroll !== 'function') return { ok: false, status: 'BLOCKED', reason: 'Butuh APK Native V1.4.' };
-        return JSON.parse(window.UjangNative.uiScroll(args.direction || 'down'));
-      }
-      if (tool === 'press_back') {
-        if (!nativeOk || typeof window.UjangNative.uiBack !== 'function') return { ok: false, status: 'BLOCKED', reason: 'Butuh APK Native V1.4.' };
-        return JSON.parse(window.UjangNative.uiBack());
-      }
-      if (tool === 'device_diagnostic') {
-        return await executeDeviceDiagnostic();
-      }
-      if (tool === 'read_notifications') {
-        if (!nativeOk) return { ok: false, status: 'BLOCKED', reason: 'Butuh APK Native.' };
-        return { ok: true, notifications: JSON.parse(window.UjangNative.getRecentNotifications()).slice(0, 10) };
-      }
       if (tool === 'create_task') {
         if (!state.schemaReady) return { ok: false, reason: 'Database belum siap' };
         const title = args.title || 'Tugas Baru';
@@ -2656,15 +2452,7 @@ GUARDRAIL KEJUJURAN WAJIB:
 Memori Owner:\n${memCtx}${state.lastGoogleContext ? '\nKonteks Google Terakhir: ' + state.lastGoogleContext : ''}\nRekomendasi Skill: ${match.matchedSkills.map(s => `${s.skill_code} (${s.name})`).join(', ') || 'Umum'}.
 
 DAFTAR TOOLS YANG BISA DIPANGGIL (balas HANYA 1 JSON valid jika ingin memanggil tool):
-- {"tool":"list_installed_apps","args":{}}
 - {"tool":"open_app","args":{"target":"whatsapp|tiktok|instagram|facebook|telegram|youtube|chrome|nama_app"}}
-- {"tool":"read_screen","args":{}}
-- {"tool":"click_text","args":{"text":"teks tombol"}}
-- {"tool":"input_text","args":{"text":"teks yang diketik"}}
-- {"tool":"scroll_screen","args":{"direction":"down|up"}}
-- {"tool":"press_back","args":{}}
-- {"tool":"device_diagnostic","args":{}}
-- {"tool":"read_notifications","args":{}}
 - {"tool":"create_task","args":{"title":"judul tugas"}}
 - {"tool":"save_memory","args":{"content":"isi memori"}}
 - {"tool":"create_agent","args":{"name":"nama agen","role":"peran"}}
@@ -4399,7 +4187,6 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
 
     function renderV2VoicePage(main) {
       document.getElementById('pageTitle').textContent = 'Voice Assistant (MOD-06)';
-      const caps = getNativeCapabilities();
       const voices = getUjangTtsVoices();
       const selectedVoice = getPreferredUjangTtsVoice();
       const voiceOptions = voices.map(v => `<option value="${escapeHtml(v.voiceURI)}" ${state.ttsVoiceURI === v.voiceURI ? 'selected' : ''}>${escapeHtml(v.name + ' · ' + v.lang)}</option>`).join('');
