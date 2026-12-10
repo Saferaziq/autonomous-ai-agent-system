@@ -141,6 +141,20 @@ export default async function handler(req, res) {
   policy.risk = governedPolicy.risk;
   policy.requireApproval = governedPolicy.requireApproval;
 
+  if (agentId) {
+    const capabilityRes = await fetch(
+      `${sbUrl}/rest/v1/ujang_agent_capabilities?select=id&owner_id=eq.${encodeURIComponent(user.id)}&agent_id=eq.${encodeURIComponent(agentId)}&capability_code=eq.${encodeURIComponent(action)}&verified=eq.true&limit=1`,
+      { headers: { apikey: sbAnon, Authorization: `Bearer ${bearer}` } }
+    );
+    if (!capabilityRes.ok) {
+      return res.status(503).json({ ok: false, allowed: false, status: 'AGENT_CAPABILITY_STATE_UNKNOWN', execution_id: executionId, reason: 'Capability agen tidak dapat diverifikasi.' });
+    }
+    const capabilityRows = await capabilityRes.json().catch(() => null);
+    if (!Array.isArray(capabilityRows) || capabilityRows.length !== 1) {
+      return res.status(403).json({ ok: false, allowed: false, status: 'AGENT_CAPABILITY_UNVERIFIED', execution_id: executionId, reason: `Agen belum memiliki capability ${action} yang diverifikasi.` });
+    }
+  }
+
   // Every execution is gated by current Emergency STOP, Master STOP and Agent STOP state.
   const stopCheck = await checkRuntimeStops({ sbUrl, sbAnon, bearer, ownerId: user.id, agentId });
   if (!stopCheck.ok) {
