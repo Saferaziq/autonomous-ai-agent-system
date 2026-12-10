@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { evaluatePolicy } from "./policy-engine.js";
+import { validateEvidence } from "./evidence-verifier.js";
 
 const TERMINAL = new Set(["VERIFIED","REJECTED","FAILED","CANCELLED"]);
 
@@ -76,7 +77,7 @@ export function getRunnableSteps(plan, stepStates = {}) {
   }).map(step => ({ ...step, status: "READY" }));
 }
 
-export function transitionStep(plan, stepId, nextStatus) {
+export function transitionStep(plan, stepId, nextStatus, verification = null) {
   const allowed = {
     PENDING: new Set(["RUNNING","REJECTED","CANCELLED"]),
     RUNNING: new Set(["UNVERIFIED","FAILED","CANCELLED"]),
@@ -85,6 +86,10 @@ export function transitionStep(plan, stepId, nextStatus) {
   };
   const step = plan?.steps?.find(item => item.id === stepId);
   if (!step || !allowed[step.status]?.has(nextStatus)) throw new Error("INVALID_STEP_TRANSITION");
+  if (nextStatus === "VERIFIED") {
+    const evidence = validateEvidence(verification || {});
+    if (!evidence.valid) throw new Error("VERIFICATION_REJECTED:" + evidence.reasons.join(","));
+  }
   return {
     ...plan,
     steps: plan.steps.map(item => item.id === stepId ? { ...item, status: nextStatus } : item)
