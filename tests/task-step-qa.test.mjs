@@ -87,7 +87,7 @@ test("QA endpoint reports VERIFIED only after transactional RPC returns matching
   assert.equal(res.body.qa_run_id, "qa-run-1");
   const rpc = calls.find(call => call.url.pathname.endsWith("/rpc/ujang_verify_task_step_transactional"));
   assert.equal(rpc.payload.p_task_step_id, stepId);
-  assert.equal(rpc.payload.p_evidence_url, validBody.evidence_url);
+  assert.equal(rpc.payload.p_evidence_url, "https://github.com/example/repo/actions/runs/1");
 });
 
 test.after(() => {
