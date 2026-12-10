@@ -245,7 +245,8 @@ export default async function handler(req, res) {
     }
 
     if (action === 'vercel_list_deployments') {
-      if (!vercelReady) return send(res, 503, { ok: false, status: 'MISSING_CONFIG', missing: ['VERCEL_TOKEN'] });
+      const missing = ['VERCEL_TOKEN', 'VERCEL_PROJECT_ID'].filter(k => !process.env[k]);
+      if (missing.length) return send(res, 503, { ok: false, status: 'MISSING_CONFIG', missing });
       const project = String(body.project || 'autonomous-ai-agent-system');
       if (project !== 'autonomous-ai-agent-system') return send(res, 403, { ok: false, status: 'PROJECT_NOT_ALLOWED' });
       const data = await providerJson(`https://api.vercel.com/v6/deployments?projectId=${encodeURIComponent(process.env.VERCEL_PROJECT_ID || '')}&limit=10&teamId=${encodeURIComponent(process.env.VERCEL_TEAM_ID || '')}`, {
@@ -255,7 +256,28 @@ export default async function handler(req, res) {
     }
 
     if (action === 'vercel_preview_deploy') {
-      return send(res, 501, { ok: false, status: 'MANUAL_DEPLOY_REQUIRED', reason: 'Preview deployment must be created from a reviewed Git commit through the Vercel project Git integration. Production deployment is disabled in this adapter.' });
+      const missing = ['VERCEL_TOKEN', 'VERCEL_PROJECT_ID'].filter(k => !process.env[k]);
+      if (missing.length) return send(res, 503, { ok: false, status: 'MISSING_CONFIG', missing });
+      const branch = String(body.branch || '');
+      const sha = String(body.sha || '');
+      if (!safeBranch(branch) || !/^[a-f0-9]{40}$/i.test(sha)) return send(res, 400, { ok: false, status: 'INVALID_GIT_TARGET' });
+      const args = { branch, sha };
+      const payloadHash = sha256({ action: 'vercel_preview_deploy', args });
+      const consumed = await consumeApproval({ sbUrl, sbAnon, bearer, ownerId: user.id, approvalId: String(body.approval_id || ''), payloadHash });
+      if (!consumed) return send(res, 403, { ok: false, status: 'WAITING_APPROVAL_OR_PAYLOAD_MISMATCH' });
+      const query = process.env.VERCEL_TEAM_ID ? `?teamId=${encodeURIComponent(process.env.VERCEL_TEAM_ID)}` : '';
+      const deployment = await providerJson(`https://api.vercel.com/v13/deployments${query}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${process.env.VERCEL_TOKEN}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'autonomous-ai-agent-system',
+          project: process.env.VERCEL_PROJECT_ID,
+          target: 'preview',
+          gitSource: { type: 'github', org: 'Saferaziq', repo: 'autonomous-ai-agent-system', ref: branch, sha }
+        })
+      });
+      await audit(sbUrl, sbAnon, bearer, user.id, 'PLATFORM_VERCEL_PREVIEW_DEPLOY', `branch=${branch} sha=${sha} deployment=${deployment.id || deployment.url}`, 'EXECUTED');
+      return send(res, 202, { ok: true, status: 'EXECUTED', target: 'preview', deployment_id: deployment.id, url: deployment.url ? `https://${deployment.url}` : undefined, branch, sha, note: 'Preview only; production promotion is disabled.' });
     }
 
     if (action === 'cloudflare_list_workers') {
@@ -266,7 +288,7 @@ export default async function handler(req, res) {
       return send(res, 200, { ok: true, status: 'VERIFIED', workers: (data.result || []).map(w => ({ id: w.id, etag: w.etag, modified_on: w.modified_on })) });
     }
 
-    if (action === 'supabase_list_ujang_tables') {
+    if (action === 'supabase_owner_health') {
       const rows = await providerJson(`${sbUrl}/rest/v1/ujang_settings?select=owner_id,emergency_stopped&owner_id=eq.${encodeURIComponent(user.id)}&limit=1`, {
         headers: { apikey: sbAnon, Authorization: `Bearer ${bearer}` }
       });
