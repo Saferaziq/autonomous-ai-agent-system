@@ -319,6 +319,56 @@
     #mainContent { max-width: 1440px; }
     @media (max-width: 640px) { #mainContent { padding-left: 12px; padding-right: 12px; } .nf-kpi { min-height: 100px; } }
   </style>
+
+  <style id="nexaflow-command-center-ux">
+    :root { --nf-bg:#080d18; --nf-panel:#101827; --nf-card:#141f31; --nf-line:rgba(148,163,184,.14); --nf-text:#eef4ff; --nf-muted:#91a0b8; --nf-blue:#6ea8ff; --nf-violet:#9b8cff; --nf-teal:#58d6ca; --nf-shadow:0 18px 50px rgba(0,0,0,.24); }
+    html { background:var(--nf-bg); }
+    body { background:radial-gradient(ellipse at 72% -12%,rgba(49,91,165,.20),transparent 38%),radial-gradient(ellipse at 0% 40%,rgba(93,64,170,.10),transparent 32%),var(--nf-bg)!important; color:var(--nf-text)!important; }
+    #appShell { min-height:100vh; background:transparent; }
+    #appShell>header { min-height:72px; padding:14px 30px!important; background:rgba(8,13,24,.84)!important; border-bottom:1px solid var(--nf-line)!important; box-shadow:0 8px 28px rgba(0,0,0,.12); }
+    #appShell>header>div:first-child>div:first-child { width:40px!important;height:40px!important;border-radius:13px!important;background:linear-gradient(140deg,#6ea8ff,#8874ef)!important;color:#07111f!important;border:0!important;box-shadow:0 8px 24px rgba(91,133,230,.28); }
+    #pageTitle { font-size:14px!important; letter-spacing:.01em; }
+    #ownerBadge { color:#9aabc4!important; font-family:var(--font-sans)!important; font-size:10px!important; }
+    #systemStatusPill { border-radius:999px!important; padding:7px 12px!important; letter-spacing:.07em; }
+    #btnToggleDrawer { border-radius:10px!important; padding:8px 12px!important; }
+    #emergencyStopMobile { border-radius:10px!important; padding:8px 13px!important; box-shadow:0 5px 16px rgba(225,29,72,.18); }
+    #ccDrawer { width:264px!important; background:linear-gradient(180deg,#0e1727 0%,#0a111e 100%)!important; border-right:1px solid var(--nf-line)!important; box-shadow:18px 0 48px rgba(0,0,0,.18); }
+    #ccDrawer>div:first-child { min-height:78px; padding:18px 17px!important; border-color:var(--nf-line)!important; }
+    #ccDrawer>div:first-child>div>div:first-child { width:38px!important;height:38px!important;border-radius:12px!important;background:linear-gradient(140deg,#72b4ff,#a28aff)!important;color:#07111f!important;font-size:13px!important; }
+    #ccDrawer>div:first-child .text-sm { font-size:13px!important;letter-spacing:.04em; }
+    #ccDrawer>div:first-child .text-\[10px\] { color:#8295b2!important;letter-spacing:.04em; }
+    #ccDrawer>div:nth-child(2) { padding:14px 13px!important; border-color:var(--nf-line)!important; }
+    #ccDrawerSearch { min-height:38px; border-radius:11px!important; background:#111d2e!important; border-color:var(--nf-line)!important; padding:9px 12px!important; }
+    #btnNavModern,#btnNavAll42 { min-height:30px; border-radius:8px!important; }
+    #ccDrawerNav { padding:10px!important; }
+    #ccDrawerNav [data-dtab] { min-height:39px; padding:10px 12px!important; border:1px solid transparent; border-radius:10px!important; color:#a7b5cb!important; transition:background .18s,border-color .18s,color .18s,transform .18s; }
+    #ccDrawerNav [data-dtab]:hover { background:rgba(119,153,211,.09)!important; color:#f4f7ff!important; transform:translateX(2px); }
+    #ccDrawerNav [data-dtab][class*="bg-[#1A1D24]"] { background:linear-gradient(100deg,rgba(79,129,218,.22),rgba(130,105,222,.13))!important; border-color:rgba(110,168,255,.24)!important; color:#f6f8ff!important; }
+    #ccDrawer>div:last-child { padding:14px!important; border-color:var(--nf-line)!important; }
+    #ccDrawer>div:last-child>div:first-child { background:rgba(18,31,49,.8)!important; border-color:var(--nf-line)!important; border-radius:13px!important; }
+    #mainContent { max-width:1560px!important; padding:28px 32px 48px!important; }
+    #mainContent .panel { background:linear-gradient(145deg,rgba(19,31,49,.92),rgba(13,22,36,.96))!important; border:1px solid var(--nf-line)!important; border-radius:18px!important; box-shadow:var(--nf-shadow)!important; }
+    #mainContent .nf-kpi { min-height:142px!important; padding:19px!important; border-radius:17px!important; background:linear-gradient(145deg,rgba(24,39,62,.96),rgba(15,25,41,.98))!important; border:1px solid rgba(130,163,214,.17)!important; box-shadow:0 12px 30px rgba(0,0,0,.16); transition:transform .2s,border-color .2s; }
+    #mainContent .nf-kpi:hover { transform:translateY(-3px);border-color:rgba(110,168,255,.38)!important; }
+    #mainContent .nf-kpi-label { color:#91a5c3!important; font-size:10px!important; letter-spacing:.13em!important; }
+    #mainContent .nf-stage { min-width:112px; border-radius:12px!important; background:rgba(13,24,40,.78)!important; border:1px solid rgba(130,163,214,.16)!important; padding:13px!important; }
+    #mainContent .nf-stage small { color:#7f96b7!important; }
+    #mainContent h2,#mainContent h3 { letter-spacing:-.025em; }
+    #mainContent input,#mainContent select,#mainContent textarea { background:#0d1929!important; border-color:var(--nf-line)!important; border-radius:10px!important; color:#edf4ff!important; }
+    #mainContent button:not([data-dtab]) { transition:filter .18s,transform .18s,border-color .18s; }
+    #mainContent button:not([data-dtab]):hover { filter:brightness(1.12); }
+    #mainContent table { border-collapse:separate;border-spacing:0; }
+    #mainContent thead th { color:#9eb0cb!important; font-size:10px!important; letter-spacing:.08em;text-transform:uppercase; }
+    #mainContent tbody tr:hover { background:rgba(100,145,215,.055); }
+    #previewBanner { margin:14px 30px 0!important; border-radius:12px!important; background:rgba(122,87,23,.14)!important; border-color:rgba(245,190,76,.28)!important; color:#f7dfad!important; }
+    #loginView>div { background:linear-gradient(145deg,#14233a,#0c1626)!important; border:1px solid rgba(134,166,216,.2)!important; border-radius:24px!important; box-shadow:0 28px 90px rgba(0,0,0,.4)!important; padding:30px!important; }
+    #loginView h1 { letter-spacing:.07em!important; }
+    #mobileNav { background:rgba(10,18,31,.94)!important; border:1px solid rgba(145,170,211,.22)!important; border-radius:19px!important; box-shadow:0 16px 45px rgba(0,0,0,.45)!important; backdrop-filter:blur(24px); }
+    #mobileNav button { border-radius:13px!important; }
+    @media(max-width:1023px) { #appShell { padding-left:0!important; } #appShell>header { padding:12px 15px!important; min-height:64px; } #mainContent { padding:20px 15px 104px!important; } #previewBanner { margin:12px 15px 0!important; } #ccDrawer { width:min(86vw,320px)!important; } }
+    @media(max-width:640px) { #mainContent .nf-kpi { min-height:118px!important;padding:14px!important; } #mainContent .nf-kpi .text-lg { font-size:16px!important; } #mainContent .nf-stage { min-width:calc(50% - 6px); } #loginView>div { padding:22px!important; } }
+  </style>
+
 </head>
 <body class="min-h-screen bg-[#0B0C0F] text-[#F3F4F6]">
   <div id="toastBox" class="fixed top-4 right-4 z-50 space-y-2 pointer-events-none"></div>
@@ -387,13 +437,13 @@
       <div class="flex items-center gap-2.5 min-w-0">
         <div class="w-8 h-8 rounded-xl bg-emerald-400/10 border border-emerald-400/40 flex items-center justify-center font-mono font-bold text-sm text-[#22D3EE] shrink-0">U</div>
         <div class="min-w-0">
-          <h2 id="pageTitle" class="text-sm font-semibold tracking-tight text-white truncate">Cockpit &amp; Core</h2>
+          <h2 id="pageTitle" class="text-sm font-semibold tracking-tight text-white truncate">Business Overview</h2>
           <p id="ownerBadge" class="font-mono text-[10px] text-zinc-400 truncate">Owner: Memuat...</p>
         </div>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
         <span id="systemStatusPill" class="px-2.5 py-1 rounded-full font-mono text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">CHECKING</span>
-        <button id="btnToggleDrawer" type="button" class="lg:hidden px-2.5 py-1.5 rounded-xl bg-[#161920] border border-[#1F222A] text-[#F3F4F6] text-[11px] font-semibold">Menu 42</button>
+        <button id="btnToggleDrawer" type="button" class="lg:hidden px-2.5 py-1.5 rounded-xl bg-[#161920] border border-[#1F222A] text-[#F3F4F6] text-[11px] font-semibold">NAVIGASI</button>
         <button id="emergencyStopMobile" type="button" class="px-2.5 py-1.5 rounded-xl bg-rose-600 text-white text-[11px] font-semibold">STOP</button>
       </div>
     </header>
@@ -413,7 +463,7 @@
     <aside id="ccDrawer" class="hidden lg:flex fixed inset-y-0 left-0 z-50 w-72 v2-drawer flex-col bg-[#0B0C0F] border-r border-[#1F222A]">
       <div class="px-4 py-4 border-b border-[#1F222A] flex items-center justify-between">
         <div class="flex items-center gap-2.5">
-          <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-slate-200 to-slate-500 flex items-center justify-center text-[#090A0C] font-black text-xs">U</div>
+          <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-slate-200 to-slate-500 flex items-center justify-center text-[#090A0C] font-black text-xs">NF</div>
           <div>
             <div class="text-sm font-extrabold tracking-wide text-white">NexaFlow</div>
             <div class="text-[10px] text-slate-400">Powered by UJANG Core</div>
