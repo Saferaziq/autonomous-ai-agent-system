@@ -96,6 +96,16 @@ export default async function handler(req, res) {
       }
       division = actualDivision;
     }
+    if (step.agentId) {
+      const capabilityResult = await readRows(
+        `${sbUrl}/rest/v1/ujang_agent_capabilities?select=id&owner_id=eq.${encodeURIComponent(user.id)}&agent_id=eq.${encodeURIComponent(step.agentId)}&capability_code=eq.${encodeURIComponent(step.action)}&verified=eq.true&limit=1`,
+        sbAnon, bearer
+      );
+      if (!capabilityResult.ok) return res.status(503).json({ ok: false, status: "AGENT_CAPABILITY_STATE_UNKNOWN", step_id: step.id });
+      if (capabilityResult.rows.length !== 1) {
+        return res.status(403).json({ ok: false, status: "AGENT_CAPABILITY_UNVERIFIED", step_id: step.id, action: step.action });
+      }
+    }
     steps.push({ ...step, division });
   }
 
