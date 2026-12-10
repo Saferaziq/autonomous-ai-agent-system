@@ -250,6 +250,12 @@ export default {
       });
     }
 
+    if (url.pathname === "/" && (request.method === "GET" || request.method === "HEAD")) {
+      const dashboardUrl = new URL(url);
+      dashboardUrl.pathname = "/ujang.html";
+      return Response.redirect(dashboardUrl, 302);
+    }
+
     return env.ASSETS.fetch(request);
   },
 
