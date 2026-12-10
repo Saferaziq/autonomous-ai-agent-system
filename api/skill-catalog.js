@@ -12,6 +12,8 @@ export function analyzeSkillCatalog(skills) {
   const isPresent = value => typeof value === "string" && value.trim().length > 0;
   const issues = skills.map(skill => {
     const reasons = [];
+    if (!isPresent(skill.skill_code)) reasons.push("SKILL_CODE_MISSING");
+    if (counts.get(String(skill.skill_code || "").trim()) > 1) reasons.push("DUPLICATE_SKILL_CODE");
     if (!isPresent(skill.provenance)) reasons.push("PROVENANCE_MISSING");
     if (!isPresent(skill.evidence)) reasons.push("EVIDENCE_MISSING");
     if (!isPresent(skill.permission_scope)) reasons.push("PERMISSION_SCOPE_MISSING");
