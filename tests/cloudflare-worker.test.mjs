@@ -163,3 +163,87 @@ test("worker discards a completed draft when its execution lease is no longer cu
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("worker schedules a bounded retry after provider failure", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(input);
+    const method = init.method || "GET";
+    const body = init.body ? JSON.parse(init.body) : null;
+    calls.push({ url, method, body });
+    if (url.hostname === "supabase.test") {
+      const table = url.pathname.split("/").pop();
+      if (table === "ujang_settings") return json([{ emergency_stopped: false, monthly_budget_usd: 20 }]);
+      if (table === "ujang_connector_runtime_controls") return json([{ master_stop: false }]);
+      if (table === "ujang_agents") return json([]);
+      if (table === "ujang_worker_heartbeats") return new Response(null, { status: 201 });
+      if (table === "ujang_tasks" && method === "GET") return json([{
+        id: "task-retry-001", title: "Retry transient failure", objective: "Bounded retry",
+        owner_id: "owner-test", status: "IN PROGRESS", retry_count: 0,
+        locked_by: null, lease_expires_at: null
+      }]);
+      if (table === "ujang_tasks" && method === "PATCH") return json([{ id: "task-retry-001" }]);
+    }
+    throw new Error("Simulated provider unavailable");
+  };
+  try {
+    let scheduled;
+    worker.scheduled({}, {
+      CLOUDFLARE_CRON_ENABLED: "true", SUPABASE_URL: "https://supabase.test",
+      SUPABASE_SERVICE_ROLE_KEY: "test-only", UJANG_OWNER_USER_ID: "owner-test",
+      GEMINI_API_KEY: "bad-test-key"
+    }, { waitUntil(promise) { scheduled = promise; } });
+    await scheduled;
+    const patch = calls.find(call => call.url.pathname.endsWith("/ujang_tasks") && call.method === "PATCH" && call.body?.retry_count === 1);
+    assert.ok(patch);
+    assert.equal(patch.body.status, "IN PROGRESS");
+    assert.equal(patch.body.locked_by, null);
+    assert.equal(patch.body.lease_expires_at, null);
+    assert.match(patch.body.verification_note, /attempt 1\/3/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("worker marks task FAILED after the bounded retry budget is exhausted", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(input);
+    const method = init.method || "GET";
+    const body = init.body ? JSON.parse(init.body) : null;
+    calls.push({ url, method, body });
+    if (url.hostname === "supabase.test") {
+      const table = url.pathname.split("/").pop();
+      if (table === "ujang_settings") return json([{ emergency_stopped: false, monthly_budget_usd: 20 }]);
+      if (table === "ujang_connector_runtime_controls") return json([{ master_stop: false }]);
+      if (table === "ujang_agents") return json([]);
+      if (table === "ujang_worker_heartbeats") return new Response(null, { status: 201 });
+      if (table === "ujang_tasks" && method === "GET") return json([{
+        id: "task-retry-exhausted", title: "Retry exhausted", objective: "Stop after three attempts",
+        owner_id: "owner-test", status: "IN PROGRESS", retry_count: 2,
+        locked_by: null, lease_expires_at: null
+      }]);
+      if (table === "ujang_tasks" && method === "PATCH") return json([{ id: "task-retry-exhausted" }]);
+    }
+    throw new Error("Simulated provider unavailable");
+  };
+  try {
+    let scheduled;
+    worker.scheduled({}, {
+      CLOUDFLARE_CRON_ENABLED: "true", SUPABASE_URL: "https://supabase.test",
+      SUPABASE_SERVICE_ROLE_KEY: "test-only", UJANG_OWNER_USER_ID: "owner-test",
+      GEMINI_API_KEY: "bad-test-key"
+    }, { waitUntil(promise) { scheduled = promise; } });
+    await scheduled;
+    const patch = calls.find(call => call.url.pathname.endsWith("/ujang_tasks") && call.method === "PATCH" && call.body?.retry_count === 3);
+    assert.ok(patch);
+    assert.equal(patch.body.status, "FAILED");
+    assert.equal(patch.body.locked_by, null);
+    assert.match(patch.body.verification_note, /Batas percobaan tercapai/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
