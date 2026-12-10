@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>NEXAFLOW DIGITAL SOLUSI — Master AI Agent</title>
+  <title>NexaFlow Autonomous Business Command Center — UJANG Core</title>
   <meta name="theme-color" content="#0f172a" />
   <link rel="manifest" href="./manifest-ujang.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-ujang-192.png" />
@@ -309,6 +309,15 @@
       border-left: 2px solid var(--cyan) !important;
       color: #fff !important;
     }
+  
+    /* NexaFlow Business Command Center — responsive review layer */
+    .nf-kpi { min-height: 112px; background: linear-gradient(145deg, rgba(20,27,40,.96), rgba(14,17,24,.98)); border: 1px solid rgba(148,163,184,.13); }
+    .nf-kpi-label { color: #9CA3AF; font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+    .nf-stage { min-width: 104px; flex: 1 1 104px; border: 1px solid rgba(148,163,184,.14); background: rgba(17,24,39,.68); border-radius: 12px; padding: 10px 12px; }
+    .nf-stage small { display:block; color:#64748B; font-size:9px; letter-spacing:.1em; font-weight:700; }
+    .nf-stage strong { display:block; color:#E5E7EB; font-size:11px; margin-top:4px; }
+    #mainContent { max-width: 1440px; }
+    @media (max-width: 640px) { #mainContent { padding-left: 12px; padding-right: 12px; } .nf-kpi { min-height: 100px; } }
   </style>
 </head>
 <body class="min-h-screen bg-[#0B0C0F] text-[#F3F4F6]">
@@ -406,7 +415,7 @@
           <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-slate-200 to-slate-500 flex items-center justify-center text-[#090A0C] font-black text-xs">U</div>
           <div>
             <div class="text-sm font-extrabold tracking-wide text-white">NexaFlow</div>
-            <div class="text-[10px] text-slate-400">Autonomous Agency</div>
+            <div class="text-[10px] text-slate-400">Powered by UJANG Core</div>
           </div>
         </div>
         <button id="btnCloseDrawer" type="button" class="lg:hidden px-2 py-1 rounded-lg bg-[#161920] text-xs text-slate-300">✕</button>
@@ -1270,9 +1279,9 @@
           <!-- MODERN COMMAND HEADER -->
           <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <div class="text-[10px] font-bold tracking-widest text-slate-400 uppercase">COMMAND CENTER &bull; V6.1</div>
-              <h2 class="text-xl sm:text-2xl font-extrabold text-white tracking-tight mt-0.5">Welcome back, UJANG</h2>
-              <p class="text-xs text-slate-400">${ownerOk ? escapeHtml(state.user.email) : 'Belum login'} &bull; Supabase ${state.schemaReady ? 'Connected' : 'Pending'} &bull; Business Operating System</p>
+              <div class="text-[10px] font-bold tracking-[0.18em] text-cyan-300 uppercase">NEXAFLOW DIGITAL SOLUSI · AUTONOMOUS BUSINESS</div>
+              <h2 class="text-xl sm:text-2xl font-extrabold text-white tracking-tight mt-0.5">Business Command Center</h2>
+              <p class="text-xs text-slate-400">UJANG Core · ${ownerOk ? escapeHtml(state.user.email) : 'Owner belum login'} · Supabase ${state.schemaReady ? 'Connected' : 'Pending'}</p>
             </div>
             <div class="flex items-center gap-2 flex-wrap">
               <span class="px-2.5 py-1.5 rounded-lg bg-[#111318] border border-[#1F222A] text-[11px] font-semibold ${state.emergencyStopped ? 'text-rose-400' : 'text-emerald-400'}">
@@ -1281,6 +1290,40 @@
               <button type="button" data-qnav="live-office" class="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-xs font-bold text-emerald-300">Live Office</button>
             </div>
           </div>
+
+          <!-- BUSINESS SNAPSHOT: no fabricated revenue, lead, or customer metrics -->
+          <section class="space-y-2.5">
+            <div class="flex items-end justify-between gap-2 flex-wrap">
+              <div><div class="text-[10px] font-bold tracking-[0.16em] text-slate-500 uppercase">Business Snapshot</div><h3 class="text-sm font-semibold text-white mt-0.5">Kinerja bisnis NexaFlow</h3></div>
+              <span class="text-[10px] text-slate-500">Angka tampil setelah sumber data bisnis terverifikasi</span>
+            </div>
+            <div class="grid grid-cols-2 xl:grid-cols-4 gap-2.5">
+              <div class="nf-kpi rounded-2xl p-3.5 space-y-2"><div class="nf-kpi-label">Pendapatan terverifikasi</div><div class="text-lg font-bold text-white">Belum tersedia</div><div class="text-[10px] text-slate-500">Menunggu data invoice & pembayaran</div></div>
+              <div class="nf-kpi rounded-2xl p-3.5 space-y-2"><div class="nf-kpi-label">Pelanggan aktif</div><div class="text-lg font-bold text-white">Belum tersedia</div><div class="text-[10px] text-slate-500">CRM belum menjadi sumber angka resmi</div></div>
+              <div class="nf-kpi rounded-2xl p-3.5 space-y-2"><div class="nf-kpi-label">Peluang tervalidasi</div><div class="text-lg font-bold text-white">Belum tersedia</div><div class="text-[10px] text-slate-500">Menunggu sumber lead dengan bukti</div></div>
+              <div class="nf-kpi rounded-2xl p-3.5 space-y-2"><div class="nf-kpi-label">Margin bersih</div><div class="text-lg font-bold text-white">Belum tersedia</div><div class="text-[10px] text-slate-500">Perlu biaya, pajak & pembayaran aktual</div></div>
+            </div>
+          </section>
+          <section class="panel rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2 flex-wrap"><div><div class="text-[10px] font-bold tracking-[0.16em] text-cyan-300 uppercase">UJANG Autonomous Engine</div><h3 class="text-sm font-semibold text-white mt-0.5">Siklus operasi bisnis</h3></div><span class="text-[10px] text-slate-500">Model alur kerja · bukan status eksekusi real-time</span></div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="nf-stage"><small>01 · DISCOVER</small><strong>Temukan peluang</strong></div>
+              <div class="nf-stage"><small>02 · ANALYZE</small><strong>Analisis kebutuhan</strong></div>
+              <div class="nf-stage"><small>03 · PLAN</small><strong>Susun rencana</strong></div>
+              <div class="nf-stage"><small>04 · APPROVE</small><strong>Persetujuan Owner</strong></div>
+              <div class="nf-stage"><small>05 · EXECUTE</small><strong>Eksekusi UJANG</strong></div>
+              <div class="nf-stage"><small>06 · VERIFY</small><strong>QA & bukti</strong></div>
+              <div class="nf-stage"><small>07 · DELIVER</small><strong>Serah terima</strong></div>
+              <div class="nf-stage"><small>08 · EARN</small><strong>Pembayaran</strong></div>
+              <div class="nf-stage"><small>09 · IMPROVE</small><strong>Evaluasi</strong></div>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button type="button" data-qnav="crm" class="px-3 py-2 rounded-lg bg-blue-500/10 border border-blue-400/25 text-blue-200 text-[11px] font-semibold">Sales & CRM</button>
+              <button type="button" data-qnav="pm" class="px-3 py-2 rounded-lg bg-blue-500/10 border border-blue-400/25 text-blue-200 text-[11px] font-semibold">Project Management</button>
+              <button type="button" data-qnav="finance" class="px-3 py-2 rounded-lg bg-blue-500/10 border border-blue-400/25 text-blue-200 text-[11px] font-semibold">Finance Center</button>
+              <button type="button" data-qnav="chat" class="px-3 py-2 rounded-lg bg-cyan-400/10 border border-cyan-300/25 text-cyan-200 text-[11px] font-semibold">Buka UJANG Command Console</button>
+            </div>
+          </section>
 
           <!-- 4 KPI CARDS (100% REAL STATE) -->
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -1607,19 +1650,32 @@
           if (!state.schemaReady) {
             pushChat('assistant', '[BLOCKED] Database UJANG belum siap.' );
           } else {
-            const match = matchSkillsAndAgent(intent.raw);
-            const skillList = match.matchedSkills.map(s => s.skill_code).join(', ') || 'General';
-            await state.supabase.from('ujang_tasks').insert({
-              owner_id: state.user.id,
-              title: intent.raw,
-              objective: `Matched Skills: ${skillList}`,
-              assigned_agent: match.suggestedAgent,
-              risk_level: 'LOW',
-              status: 'IN PROGRESS'
-            });
-            await logAudit('TASK_AUTO_CREATE', `${intent.raw} -> ${match.suggestedAgent}`, 'VERIFIED');
-            await refreshAllData();
-            pushChat('assistant', `[VERIFIED] Tugas dibuat otomatis.\nAgent: ${match.suggestedAgent}\nSkill cocok: ${skillList}` );
+            if (!state.user) {
+              pushChat('assistant', '[BLOCKED] Sesi Owner belum tersedia. Silakan login ulang.');
+            } else {
+              const match = matchSkillsAndAgent(intent.raw);
+              const skillList = match.matchedSkills.map(s => s.skill_code).join(', ') || 'General';
+              const { data: createdTask, error: taskInsertError } = await state.supabase
+                .from('ujang_tasks')
+                .insert({
+                  owner_id: state.user.id,
+                  title: intent.raw,
+                  objective: `Matched Skills: ${skillList}`,
+                  assigned_agent: match.suggestedAgent,
+                  risk_level: 'LOW',
+                  status: 'IN PROGRESS'
+                })
+                .select('id,title,status')
+                .single();
+              if (taskInsertError || !createdTask) {
+                console.error('[TASK_AUTO_CREATE] INSERT failed:', taskInsertError);
+                pushChat('assistant', '[FAILED] Task tidak tersimpan: ' + (taskInsertError?.message || 'Tidak ada data task yang dikembalikan.'));
+              } else {
+                await logAudit('TASK_AUTO_CREATE', `${intent.raw} -> ${match.suggestedAgent} [${createdTask.id}]`, 'CREATED');
+                await refreshAllData();
+                pushChat('assistant', `[CREATED] Task tersimpan.\nID: ${createdTask.id}\nAgent: ${match.suggestedAgent}\nSkill cocok: ${skillList}` );
+              }
+            }
           }
           renderChat(main);
           return;
@@ -1806,21 +1862,64 @@
     }
 
     async function runWebSearch(query) {
+      const diagnostics = [];
       try {
         const hdrs = await getOwnerAuthHeaders();
+        const hasOwnerToken = Boolean(hdrs && hdrs.Authorization);
         const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`, { headers: hdrs });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.ok && (data.results || []).length) return data;
+        const raw = await res.text();
+        let data = null;
+        try { data = raw ? JSON.parse(raw) : null; } catch { data = null; }
+        diagnostics.push({
+          provider: 'vercel_api',
+          http_status: res.status,
+          ok: res.ok,
+          response_status: data?.status || null,
+          count: Number(data?.count || 0),
+          owner_token_present: hasOwnerToken,
+          reason: data?.reason || (!data ? 'Respons bukan JSON atau kosong.' : null)
+        });
+        if (res.ok && data?.ok && Array.isArray(data.results) && data.results.length) {
+          return { ...data, diagnostics };
         }
-      } catch {}
+      } catch (err) {
+        diagnostics.push({
+          provider: 'vercel_api',
+          error_name: err?.name || 'Error',
+          error_message: String(err?.message || err || 'Unknown fetch error')
+        });
+      }
       if (state.supabase) {
         try {
           const { data, error } = await state.supabase.functions.invoke('ujang-search', { body: { query } });
-          if (!error && data && data.ok) return data;
-        } catch {}
+          diagnostics.push({
+            provider: 'supabase_function',
+            http_status: error?.context?.status || error?.status || null,
+            error_name: error?.name || null,
+            error_message: error?.message || null,
+            response_status: data?.status || null,
+            count: Number(data?.count || (Array.isArray(data?.results) ? data.results.length : 0))
+          });
+          if (!error && data?.ok && Array.isArray(data.results) && data.results.length) {
+            return { ...data, diagnostics };
+          }
+        } catch (err) {
+          diagnostics.push({
+            provider: 'supabase_function',
+            error_name: err?.name || 'Error',
+            error_message: String(err?.message || err || 'Unknown function error')
+          });
+        }
+      } else {
+        diagnostics.push({ provider: 'supabase_function', skipped: 'Supabase client tidak tersedia.' });
       }
-      return { ok: false, status: 'FAILED', reason: 'Pencarian web tidak mengembalikan hasil atau endpoint belum aktif.' };
+      return {
+        ok: false,
+        status: 'FAILED',
+        reason: 'Semua jalur pencarian gagal atau tidak mengembalikan hasil.',
+        query,
+        diagnostics
+      };
     }
 
     async function executeAgentTool(tool, args = {}) {
@@ -1859,15 +1958,24 @@
       }
       const nativeOk = hasNativeBridge();
       if (tool === 'create_task') {
-        if (!state.schemaReady) return { ok: false, reason: 'Database belum siap' };
-        const title = args.title || 'Tugas Baru';
+        if (!state.schemaReady || !state.user) return { ok: false, status: 'BLOCKED', reason: 'Database atau sesi Owner belum siap.' };
+        const title = String(args.title || 'Tugas Baru').trim();
+        if (!title) return { ok: false, status: 'FAILED', reason: 'Judul task wajib diisi.' };
         const match = matchSkillsAndAgent(title);
-        await state.supabase.from('ujang_tasks').insert({
-          owner_id: state.user.id, title, objective: match.matchedSkills.map(s => s.skill_code).join(', '),
-          assigned_agent: match.suggestedAgent, risk_level: 'LOW', status: 'IN PROGRESS'
-        });
+        const { data, error } = await state.supabase.from('ujang_tasks').insert({
+          owner_id: state.user.id,
+          title,
+          objective: match.matchedSkills.map(s => s.skill_code).join(', '),
+          assigned_agent: match.suggestedAgent,
+          risk_level: 'LOW',
+          status: 'IN PROGRESS'
+        }).select('id,title,status').single();
+        if (error || !data) {
+          console.error('[create_task] INSERT failed:', error);
+          return { ok: false, status: 'FAILED', reason: error?.message || 'Supabase tidak mengembalikan data task.' };
+        }
         await refreshAllData();
-        return { ok: true, status: 'VERIFIED', title, agent: match.suggestedAgent };
+        return { ok: true, status: 'CREATED', task: data, agent: match.suggestedAgent };
       }
       if (tool === 'save_memory') {
         if (!state.schemaReady) return { ok: false, reason: 'Database belum siap' };
@@ -2719,14 +2827,24 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
           const risk = document.getElementById('taskRisk').value;
           const match = matchSkillsAndAgent(title);
           const needsApproval = risk === 'HIGH' || risk === 'CRITICAL';
-          await state.supabase.from('ujang_tasks').insert({
-            owner_id: state.user.id,
-            title,
-            objective: match.matchedSkills.map(s => s.skill_code).join(', '),
-            assigned_agent: match.suggestedAgent,
-            risk_level: risk,
-            status: needsApproval ? 'WAITING APPROVAL' : 'IN PROGRESS'
-          });
+          if (!state.user) { toast('Sesi Owner belum tersedia. Silakan login ulang.', 'error'); return; }
+          const { data: createdTask, error: taskInsertError } = await state.supabase
+            .from('ujang_tasks')
+            .insert({
+              owner_id: state.user.id,
+              title,
+              objective: match.matchedSkills.map(s => s.skill_code).join(', '),
+              assigned_agent: match.suggestedAgent,
+              risk_level: risk,
+              status: needsApproval ? 'WAITING APPROVAL' : 'IN PROGRESS'
+            })
+            .select('id,title,status')
+            .single();
+          if (taskInsertError || !createdTask) {
+            console.error('[TASK_CREATE] INSERT failed:', taskInsertError);
+            toast('Task gagal disimpan: ' + (taskInsertError?.message || 'Supabase tidak mengembalikan data task.'), 'error');
+            return;
+          }
           if (needsApproval) {
             await state.supabase.from('ujang_approvals').insert({
               owner_id: state.user.id,
@@ -3794,16 +3912,16 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
   
     let __navMode = 'modern';
     const MODERN_MENU_ITEMS = [
-      { label: 'Dashboard', tab: 'home' },
-      { label: 'Agent Workforce', tab: 'live-office' },
-      { label: 'Operations', tab: 'tasks' },
+      { label: 'Business Overview', tab: 'home' },
+      { label: 'Agent Center', tab: 'live-office' },
+      { label: 'Tasks & Evidence', tab: 'tasks' },
       { label: 'Workflow Center', tab: 'workflows' },
-      { label: 'CRM', tab: 'crm' },
+      { label: 'Sales & CRM', tab: 'crm' },
       { label: 'Finance', tab: 'finance' },
-      { label: 'Knowledge', tab: 'knowledge' },
+      { label: 'Memory & Skills', tab: 'knowledge' },
       { label: 'Integrations', tab: 'connectors' },
       { label: 'Governance', tab: 'sec' },
-      { label: 'Analytics', tab: 'agent-perf' },
+      { label: 'Business Intelligence', tab: 'agent-perf' },
       { label: 'Settings', tab: 'settings' }
     ];
     function renderDrawerNav(filter = '') {
