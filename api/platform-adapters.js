@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { normalizeProviderError } from './provider-error.js';
 import {
   applyStrictCors,
   verifyOwnerSession,
@@ -31,7 +32,7 @@ function githubHeaders() {
   };
 }
 
-async function providerJson(url, options = {}) {
+async function providerJson(url, options = {}, provider = 'External provider') {
   const r = await fetch(url, options);
   const raw = await r.text();
   let data = null;
@@ -40,6 +41,7 @@ async function providerJson(url, options = {}) {
     const message = typeof data === 'string' ? data : data?.message || data?.error?.message || `HTTP ${r.status}`;
     const e = new Error(message);
     e.status = r.status;
+    e.providerDiagnostic = normalizeProviderError(provider, r.status, data);
     throw e;
   }
   return data;
@@ -284,7 +286,7 @@ export default async function handler(req, res) {
       if (!cloudflareReady) return send(res, 503, { ok: false, status: 'MISSING_CONFIG', missing: ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID'] });
       const data = await providerJson(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(process.env.CLOUDFLARE_ACCOUNT_ID)}/workers/scripts`, {
         headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}` }
-      });
+      }, 'Cloudflare');
       return send(res, 200, { ok: true, status: 'VERIFIED', workers: (data.result || []).map(w => ({ id: w.id, etag: w.etag, modified_on: w.modified_on })) });
     }
 
@@ -298,6 +300,9 @@ export default async function handler(req, res) {
     return send(res, 400, { ok: false, status: 'UNKNOWN_ACTION', action });
   } catch (error) {
     await audit(sbUrl, sbAnon, bearer, user.id, 'PLATFORM_ADAPTER_ERROR', `${action}: ${error.message}`, 'FAILED');
-    return send(res, error.status || 502, { ok: false, status: 'FAILED', action, reason: error.message });
+    return send(res, error.status || 502, {
+      ok: false, status: 'FAILED', action, reason: error.message,
+      ...(error.providerDiagnostic ? { provider_diagnostic: error.providerDiagnostic } : {})
+    });
   }
 }
