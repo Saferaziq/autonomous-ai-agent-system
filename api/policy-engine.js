@@ -1,6 +1,6 @@
 const DIVISION_TOOLS = Object.freeze({
   SALES_CRM: new Set(["web_search","browse_url","crm_action","gmail_list","gmail_read","gmail_draft","drive_search","drive_create","drive_read","supabase_query","handoff_task","update_task","save_memory"]),
-  DEVELOPER: new Set(["github_action","supabase_query","supabase_admin","manage_skill","web_search","browse_url","drive_search","drive_create","drive_read","run_js_sandbox","handoff_task","update_task","save_memory"]),
+  DEVELOPER: new Set(["github_action","supabase_query","supabase_admin","manage_skill","create_repo","upsert_file","webhook_call","web_search","browse_url","drive_search","drive_create","drive_read","run_js_sandbox","handoff_task","update_task","save_memory"]),
   FINANCE: new Set(["crm_action","drive_search","drive_create","drive_read","gmail_list","gmail_read","supabase_query","handoff_task","update_task","save_memory"]),
   SECURITY_QA: new Set(["supabase_query","device_diagnostic","read_screen","read_notifications","take_screenshot","web_search","browse_url","handoff_task","update_task","save_memory"]),
   RESEARCH_CORE: new Set(["web_search","browse_url","drive_search","drive_create","drive_read","save_memory","supabase_query","handoff_task","update_task"])
@@ -32,11 +32,11 @@ export function normalizeDivision(rawDivision) {
   const raw = String(rawDivision || "").trim().toUpperCase();
   if (["MASTER","UJANG MASTER","UJANG_MASTER","OWNER","ALL"].includes(raw)) return "MASTER";
   if (["SALES_CRM","DEVELOPER","FINANCE","SECURITY_QA","RESEARCH_CORE"].includes(raw)) return raw;
-  if (raw.includes("SALES") || raw.includes("MARKETING") || raw.includes("CRM")) return "SALES_CRM";
-  if (raw.includes("DEV") || raw.includes("TECH") || raw.includes("INFRA")) return "DEVELOPER";
-  if (raw.includes("FIN") || raw.includes("KEUANGAN")) return "FINANCE";
-  if (raw.includes("SEC") || raw.includes("QA") || raw.includes("AUDIT")) return "SECURITY_QA";
-  if (raw.includes("RES") || raw.includes("RISET")) return "RESEARCH_CORE";
+  if (raw.includes("SALES") || raw.includes("MARKETING") || raw.includes("CRM") || /BRAND|KONTEN|SEO|CAMPAIGN|ONBOARDING|RETENSI|PROSPEK|PIPELINE|NEGOSIASI/.test(raw)) return "SALES_CRM";
+  if (raw.includes("DEV") || raw.includes("TECH") || raw.includes("INFRA") || /ARSITEKTUR|CODING|DEBUGGING|BUILD|VPS|CLOUD|DEPLOYMENT|BACKUP|TASK MANAGER|DELEGATOR|TIMELINE|MILESTONE/.test(raw)) return "DEVELOPER";
+  if (raw.includes("FIN") || raw.includes("KEUANGAN") || /BIAYA|PAJAK|MARGIN|CASH FLOW|KALKULASI/.test(raw)) return "FINANCE";
+  if (raw.includes("SEC") || raw.includes("QA") || raw.includes("AUDIT") || /ACCESSIBILITY|DEVICE DIAGNOSTIC|INCIDENT RESPONSE|TESTING|AUDIT IZIN/.test(raw)) return "SECURITY_QA";
+  if (raw.includes("RES") || raw.includes("RISET") || /DUE DILIGENCE|VERIFIKASI SUMBER|AI PROVIDER/.test(raw)) return "RESEARCH_CORE";
   return null;
 }
 
