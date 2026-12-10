@@ -33,5 +33,7 @@ jobs:
             echo "Checking $file"
             node --input-type=module --check < "$file"
           done
+      - name: Run Worker lifecycle tests
+        run: node --test tests/cloudflare-worker.test.mjs
       - name: Validate Worker and Wrangler configuration
         run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/ujang-wrangler-dry-run
