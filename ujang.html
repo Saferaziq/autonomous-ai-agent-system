@@ -367,6 +367,66 @@
     #mobileNav button { border-radius:13px!important; }
     @media(max-width:1023px) { #appShell { padding-left:0!important; } #appShell>header { padding:12px 15px!important; min-height:64px; } #mainContent { padding:20px 15px 104px!important; } #previewBanner { margin:12px 15px 0!important; } #ccDrawer { width:min(86vw,320px)!important; } }
     @media(max-width:640px) { #mainContent .nf-kpi { min-height:118px!important;padding:14px!important; } #mainContent .nf-kpi .text-lg { font-size:16px!important; } #mainContent .nf-stage { min-width:calc(50% - 6px); } #loginView>div { padding:22px!important; } }
+  
+    /* NexaFlow theme system: shared structure, light/dark palettes */
+    body[data-nf-theme="light"] {
+      --nf-bg:#f3f6fb; --nf-panel:#ffffff; --nf-card:#f8faff; --nf-line:rgba(31,48,74,.13);
+      --nf-text:#17243a; --nf-muted:#66758d; --nf-blue:#2864c5; --nf-violet:#7053c7; --nf-teal:#087f83;
+      --nf-shadow:0 14px 38px rgba(25,43,72,.08);
+      background:radial-gradient(ellipse at 78% -12%,rgba(76,130,220,.10),transparent 38%),#f3f6fb!important;
+      color:var(--nf-text)!important;
+    }
+    body[data-nf-theme="light"] #appShell>header {
+      background:rgba(255,255,255,.88)!important; border-bottom-color:var(--nf-line)!important;
+      box-shadow:0 6px 24px rgba(25,43,72,.06);
+    }
+    body[data-nf-theme="light"] #ccDrawer {
+      background:linear-gradient(180deg,#fff 0%,#f7f9fd 100%)!important;
+      border-right-color:var(--nf-line)!important; box-shadow:12px 0 36px rgba(25,43,72,.07);
+    }
+    body[data-nf-theme="light"] .panel,
+    body[data-nf-theme="light"] .panel-inset {
+      background:var(--nf-panel)!important; color:var(--nf-text)!important;
+      border-color:var(--nf-line)!important; box-shadow:var(--nf-shadow)!important;
+    }
+    body[data-nf-theme="light"] #mainContent [class*="bg-[#0B0C0F]"],
+    body[data-nf-theme="light"] #mainContent [class*="bg-[#090A0C]"],
+    body[data-nf-theme="light"] #mainContent [class*="bg-[#0B0C0F]/"],
+    body[data-nf-theme="light"] #mainContent [class*="bg-[#161920]"],
+    body[data-nf-theme="light"] #mainContent [class*="bg-[#111827]"],
+    body[data-nf-theme="light"] #mainContent [class*="bg-[#101827]"] {
+      background:#f5f8fd!important;
+    }
+    body[data-nf-theme="light"] #mainContent [class*="text-white"],
+    body[data-nf-theme="light"] #mainContent [class*="text-[#F3F4F6]"],
+    body[data-nf-theme="light"] #mainContent [class*="text-slate-100"],
+    body[data-nf-theme="light"] #mainContent [class*="text-slate-200"],
+    body[data-nf-theme="light"] #mainContent [class*="text-zinc-100"] { color:#1c2a40!important; }
+    body[data-nf-theme="light"] #mainContent [class*="text-[#9CA3AF]"],
+    body[data-nf-theme="light"] #mainContent [class*="text-[#6B7280]"],
+    body[data-nf-theme="light"] #mainContent [class*="text-zinc-400"],
+    body[data-nf-theme="light"] #mainContent [class*="text-slate-400"],
+    body[data-nf-theme="light"] #mainContent [class*="text-slate-500"] { color:#66758d!important; }
+    body[data-nf-theme="light"] #mainContent [class*="border-[#1F222A]"],
+    body[data-nf-theme="light"] #mainContent [class*="border-white/"] { border-color:var(--nf-line)!important; }
+    body[data-nf-theme="light"] #ccDrawer [class*="text-white"],
+    body[data-nf-theme="light"] #ccDrawer [class*="text-[#F3F4F6]"],
+    body[data-nf-theme="light"] #ccDrawer [class*="text-slate-100"],
+    body[data-nf-theme="light"] #ccDrawer [class*="text-slate-200"] { color:#1c2a40!important; }
+    body[data-nf-theme="light"] #ccDrawer [class*="text-zinc-400"],
+    body[data-nf-theme="light"] #ccDrawer [class*="text-slate-400"],
+    body[data-nf-theme="light"] #ccDrawer [class*="text-[#9CA3AF]"] { color:#66758d!important; }
+    body[data-nf-theme="light"] #btnThemeToggle {
+      color:#24344e!important; background:#eef3fb!important; border-color:#d7e0ed!important;
+    }
+    body[data-nf-theme="light"] #btnToggleDrawer {
+      color:#24344e!important; background:#eef3fb!important; border-color:#d7e0ed!important;
+    }
+    body[data-nf-theme="light"] #previewBanner { color:#704b08!important; background:#fff7df!important; }
+    body[data-nf-theme="light"] #loginView { color:#1c2a40!important; }
+    @media (prefers-reduced-motion:no-preference) {
+      #btnThemeToggle { transition:background .18s ease,color .18s ease,border-color .18s ease; }
+    }
   </style>
 
 </head>
@@ -442,6 +502,7 @@
         </div>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btnThemeToggle" type="button" class="px-2.5 py-1.5 rounded-xl border border-white/10 bg-white/5 text-[11px] font-semibold text-slate-200 hover:bg-white/10" aria-label="Ganti tema tampilan" title="Ganti tema">☼ Tema</button>
         <span id="systemStatusPill" class="px-2.5 py-1 rounded-full font-mono text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">CHECKING</span>
         <button id="btnToggleDrawer" type="button" class="lg:hidden px-2.5 py-1.5 rounded-xl bg-[#161920] border border-[#1F222A] text-[#F3F4F6] text-[11px] font-semibold">NAVIGASI</button>
         <button id="emergencyStopMobile" type="button" class="px-2.5 py-1.5 rounded-xl bg-rose-600 text-white text-[11px] font-semibold">STOP</button>
@@ -5617,6 +5678,30 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
       document.querySelectorAll('[data-mcat]').forEach(b => b.onclick = () => { state.memCatFilter = b.dataset.mcat; renderMemoryCenterPage(main); });
     }
 
+  
+    // NexaFlow persistent light/dark appearance preference.
+    (function initNexaFlowTheme(){
+      const key='nexaflow_theme_preference';
+      const apply=(theme)=>{
+        const next=theme==='light'?'light':'dark';
+        document.body.dataset.nfTheme=next;
+        const btn=document.getElementById('btnThemeToggle');
+        if(btn){
+          btn.textContent=next==='dark'?'☼ Light':'☾ Dark';
+          btn.setAttribute('aria-label',next==='dark'?'Aktifkan tema terang':'Aktifkan tema gelap');
+          btn.setAttribute('title',next==='dark'?'Beralih ke Light Mode':'Beralih ke Dark Mode');
+          btn.setAttribute('aria-pressed',String(next==='light'));
+        }
+      };
+      let saved='dark';
+      try { saved=localStorage.getItem(key)||'dark'; } catch {}
+      apply(saved);
+      document.getElementById('btnThemeToggle')?.addEventListener('click',()=>{
+        const next=document.body.dataset.nfTheme==='light'?'dark':'light';
+        apply(next);
+        try { localStorage.setItem(key,next); } catch {}
+      });
+    })();
   </script>
 </body>
 </html>
