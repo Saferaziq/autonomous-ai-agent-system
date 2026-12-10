@@ -14,8 +14,9 @@ The executor:
 - fails closed unless Emergency STOP is explicitly false and Master STOP is explicitly false;
 - checks the configured monthly budget;
 - only reads/writes the UJANG allowlisted tables;
-- atomically claims at most one unlocked `IN PROGRESS` task;
-- records `COMPLETED` with `qa_status=UNVERIFIED`, never VERIFIED;
+- atomically claims at most one `IN PROGRESS` task whose lock is empty or lease has expired;
+- assigns a 15-minute lease and reclaims expired leases safely using the execution ID as a write guard;
+- saves generated AI text as `UNVERIFIED` draft only; it does not mark the task COMPLETED or VERIFIED;
 - records failures as FAILED and does not claim independent QA.
 
 ## Required Cloudflare runtime secrets
