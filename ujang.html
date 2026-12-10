@@ -2150,12 +2150,13 @@ Accessibility: ${d.accessibilityEnabled ? 'AKTIF' : 'OFF'} · Notif Listener: ${
         });
         const gData = await gRes.json().catch(() => ({ ok: false, status: 'FAILED', reason: 'Policy gate response invalid' }));
         if (!gRes.ok || !gData.allowed) {
+          let createdApprovalId = null;
           if (gData.status === 'WAITING_APPROVAL') {
             if (!state.schemaReady || !state.user) {
               return { ok: false, status: 'APPROVAL_STORAGE_UNAVAILABLE', execution_id: execId, payload_hash: gData.payload_hash, reason: 'Approval wajib disimpan, tetapi database UJANG belum siap.' };
             }
             const shortHash = String(gData.payload_hash || '').slice(0, 16);
-            const { error: approvalError } = await state.supabase.from('ujang_approvals').insert({
+            const { data: approvalRow, error: approvalError } = await state.supabase.from('ujang_approvals').insert({
               owner_id: state.user.id,
               requester: 'UJANG MASTER',
               action_summary: `[${execId}] [${shortHash}] ${tool}: ${JSON.stringify(args).slice(0, 180)}`,
@@ -2163,13 +2164,15 @@ Accessibility: ${d.accessibilityEnabled ? 'AKTIF' : 'OFF'} · Notif Listener: ${
               payload_hash: gData.payload_hash,
               risk_level: gData.risk || pol.risk,
               status: 'WAITING APPROVAL'
-            });
+            }).select('id').single();
             if (approvalError) {
               return { ok: false, status: 'APPROVAL_CREATE_FAILED', execution_id: execId, payload_hash: gData.payload_hash, reason: approvalError.message || 'Gagal menyimpan permintaan approval.' };
             }
+            createdApprovalId = approvalRow?.id || null;
+            if (!createdApprovalId) return { ok: false, status: 'APPROVAL_CREATE_UNCONFIRMED', execution_id: execId, payload_hash: gData.payload_hash, reason: 'Database tidak mengembalikan ID approval.' };
           }
           await logAudit('POLICY_GATE_DENIED', `[${execId}] ${tool}: ${gData.reason || gData.status}`, 'BLOCKED');
-          return { ok: false, status: gData.status || 'BLOCKED', execution_id: execId, payload_hash: gData.payload_hash, reason: gData.reason || 'Ditolak backend policy gate.' };
+          return { ok: false, status: gData.status || 'BLOCKED', execution_id: execId, approval_id: createdApprovalId, payload_hash: gData.payload_hash, reason: gData.reason || 'Ditolak backend policy gate.' };
         }
       } catch (err) {
         return { ok: false, status: 'STOP_STATE_UNKNOWN', execution_id: execId, reason: 'Backend policy gate tidak terjangkau (fail-closed): ' + err.message };
