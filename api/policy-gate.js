@@ -5,7 +5,7 @@ import {
   checkRuntimeStops,
   safeHashEqual
 } from './_security.js';
-import { evaluatePolicy } from './policy-engine.js';
+import { evaluatePolicy, normalizeDivision } from './policy-engine.js';
 
 export function computePayloadHash(action, args = {}) {
   const canonical = JSON.stringify({ action: String(action || ''), args: args || {} });
@@ -48,10 +48,44 @@ export default async function handler(req, res) {
   const action = String(body.action || '').trim();
   const args = body.args === undefined ? {} : body.args;
   const agentId = String(body.agent_id || '').trim();
-  const division = body.division || body.agent_role || 'MASTER';
+  let division = body.division || body.agent_role || 'MASTER';
   const executionId = String(body.execution_id || ('EX-' + Date.now().toString(36).toUpperCase()));
   const approvalId = String(body.approval_id || '').trim();
   const payloadHash = computePayloadHash(action, args);
+
+  // Agent identity and division are resolved from the Owner-scoped database row, never trusted from the browser.
+  if (agentId) {
+    try {
+      const agentRes = await fetch(
+        `${sbUrl}/rest/v1/ujang_agents?select=id,role,status&owner_id=eq.${encodeURIComponent(user.id)}&id=eq.${encodeURIComponent(agentId)}&limit=1`,
+        { headers: { apikey: sbAnon, Authorization: `Bearer ${bearer}` } }
+      );
+      if (!agentRes.ok) {
+        return res.status(503).json({ ok: false, allowed: false, status: 'STOP_STATE_UNKNOWN', execution_id: executionId, reason: 'Identitas agen tidak dapat diverifikasi.' });
+      }
+      const agentRows = await agentRes.json();
+      const agent = Array.isArray(agentRows) ? agentRows[0] : null;
+      if (!agent) {
+        return res.status(403).json({ ok: false, allowed: false, status: 'AGENT_NOT_FOUND', execution_id: executionId, reason: 'Agen tidak ditemukan pada akun Owner.' });
+      }
+      if (['PAUSED', 'DISABLED'].includes(String(agent.status || '').toUpperCase())) {
+        return res.status(403).json({ ok: false, allowed: false, status: 'AGENT_STOPPED', execution_id: executionId, reason: 'Agen sedang dihentikan.' });
+      }
+      const actualDivision = normalizeDivision(agent.role);
+      if (!actualDivision || actualDivision === 'MASTER') {
+        return res.status(403).json({ ok: false, allowed: false, status: 'AGENT_ROLE_UNKNOWN', execution_id: executionId, reason: 'Role agen tidak terpetakan ke divisi yang diizinkan.' });
+      }
+      const requestedDivision = normalizeDivision(division);
+      if (division && requestedDivision && requestedDivision !== 'MASTER' && requestedDivision !== actualDivision) {
+        return res.status(403).json({ ok: false, allowed: false, status: 'AGENT_DIVISION_MISMATCH', execution_id: executionId, reason: 'Divisi dari klien tidak cocok dengan role agen di database.' });
+      }
+      division = actualDivision;
+    } catch {
+      return res.status(503).json({ ok: false, allowed: false, status: 'STOP_STATE_UNKNOWN', execution_id: executionId, reason: 'Gagal memverifikasi identitas agen (fail-closed).' });
+    }
+  } else if (normalizeDivision(division) !== 'MASTER') {
+    return res.status(403).json({ ok: false, allowed: false, status: 'AGENT_ID_REQUIRED', execution_id: executionId, reason: 'Eksekusi atas nama divisi agen wajib menyertakan agent_id terverifikasi.' });
+  }
 
   const policy = evaluatePolicy({ action, args, division });
   if (!policy.allowed) {
