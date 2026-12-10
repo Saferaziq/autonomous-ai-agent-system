@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import handler from "../api/policy-gate.js";
+import handler, { computePayloadHash } from "../api/policy-gate.js";
 
 const envKeys = ["SUPABASE_URL","SUPABASE_ANON_KEY","UJANG_OWNER_USER_ID","UJANG_OWNER_EMAIL"];
 const originalEnv = Object.fromEntries(envKeys.map(key => [key, process.env[key]]));
@@ -110,4 +110,10 @@ test.after(() => {
     if (originalEnv[key] === undefined) delete process.env[key];
     else process.env[key] = originalEnv[key];
   }
+});
+
+test("approval payload hash is stable when approval and agent routing metadata are added", () => {
+  const base = { to: "client@example.test", subject: "Quote" };
+  const retry = { ...base, approval_id: "approval-1", agent_id: "agent-1", division: "SALES_CRM" };
+  assert.equal(computePayloadHash("gmail_draft", base), computePayloadHash("gmail_draft", retry));
 });
