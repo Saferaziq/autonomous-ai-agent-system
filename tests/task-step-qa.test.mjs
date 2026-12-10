@@ -69,13 +69,13 @@ test("QA endpoint validates evidence and refuses activation before SQL RPC deplo
 });
 
 test("QA endpoint refuses to verify steps that are not completed", async () => {
-  const { res } = await invoke(validBody, { stepStatus: "PLANNED" });
+  const { res } = await invoke(validBody, { rpcEnabled: true, stepStatus: "PLANNED" });
   assert.equal(res.statusCode, 409);
   assert.equal(res.body.status, "TASK_STEP_NOT_COMPLETED");
 });
 
 test("QA endpoint rejects placeholder evidence", async () => {
-  const { res } = await invoke({ ...validBody, evidence_url: "worker://task/123" });
+  const { res } = await invoke({ ...validBody, evidence_url: "worker://task/123" }, { rpcEnabled: true });
   assert.equal(res.statusCode, 400);
   assert.equal(res.body.status, "EVIDENCE_REJECTED");
 });
