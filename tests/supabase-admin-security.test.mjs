@@ -34,6 +34,18 @@ test("SQL admin rejects every known HRD and Cash table", () => {
   }
 });
 
+test("SQL admin rejects comma-separated relations in FROM, including qualified Cash tables", () => {
+  for (const sql of [
+    "SELECT * FROM public.ujang_tasks, public.kas_entries",
+    "SELECT t.id FROM public.ujang_tasks t, cash.kas_entries k WHERE k.id = t.id",
+    "SELECT * FROM public.ujang_tasks, public.employees"
+  ]) {
+    const result = validateReadOnlySelect(sql);
+    assert.equal(result.ok, false, sql);
+    assert.match(result.reason, /comma-separated relations/i);
+  }
+});
+
 test("SQL admin rejects a join that mixes UJANG with HRD or Cash data", () => {
   const result = validateReadOnlySelect(
     "SELECT t.id FROM public.ujang_tasks t JOIN public.kas_entries k ON k.id = t.id"
