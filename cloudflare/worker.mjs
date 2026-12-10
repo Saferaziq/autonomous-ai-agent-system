@@ -230,10 +230,6 @@ async function scheduledRun(env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === "/") {
-      return Response.redirect(new URL("/ujang.html", url), 302);
-    }
-
     if (url.pathname.startsWith("/api/")) {
       const target = new URL(url.pathname + url.search, env.VERCEL_ORIGIN || VERCEL_ORIGIN);
       const requestHeaders = new Headers(request.headers);
