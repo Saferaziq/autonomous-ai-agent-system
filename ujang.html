@@ -651,6 +651,56 @@
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
   </style>
 
+
+  <style id="ujang-command-center-v31">
+    :root{
+      --bg-void:#05050a;--bg-navy:#090b13;--bg-panel:rgba(17,17,27,.78);
+      --bg-card:rgba(17,17,27,.62);--border:rgba(255,255,255,.085);
+      --neon:#00eaff;--neon-purple:#a855f7;--danger:#ef4444;
+      --ink:#e8edf7;--muted:#8993a7;--good:#34d399;--warn:#fbbf24;
+    }
+    html,body{background:var(--bg-void)!important;color:var(--ink)!important;font-family:Inter,system-ui,sans-serif!important}
+    body{background-image:linear-gradient(rgba(0,234,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(0,234,255,.025) 1px,transparent 1px),radial-gradient(ellipse at 15% 0%,rgba(0,234,255,.075),transparent 34%),radial-gradient(ellipse at 90% 12%,rgba(168,85,247,.075),transparent 32%)!important;background-size:40px 40px,40px 40px,auto,auto!important}
+    #appShell{background:transparent!important}
+    #ccDrawer{background:rgba(8,9,17,.94)!important;border-right:1px solid var(--border)!important;box-shadow:16px 0 48px rgba(0,0,0,.28);backdrop-filter:blur(22px)}
+    #ccDrawer>div:first-child{border-color:var(--border)!important}
+    #ccDrawerSearch{background:rgba(0,0,0,.38)!important;border:1px solid var(--border)!important;color:var(--ink)!important;border-radius:10px!important}
+    .nf-nav-section{color:#59677e!important;letter-spacing:.16em!important}
+    .nf-nav-item{border:1px solid transparent!important;border-radius:9px!important;color:#9aa5b8!important;transition:all .16s ease}
+    .nf-nav-item:hover{background:rgba(255,255,255,.045)!important;color:#fff!important;border-color:rgba(255,255,255,.06)!important}
+    .nf-nav-item.is-active{background:linear-gradient(100deg,rgba(0,234,255,.14),rgba(168,85,247,.08))!important;border-color:rgba(0,234,255,.18)!important;color:#f7fbff!important;box-shadow:inset 3px 0 var(--neon),0 0 22px rgba(0,234,255,.055)!important}
+    #appShell>header{background:rgba(7,8,15,.82)!important;border-bottom:1px solid var(--border)!important;backdrop-filter:blur(22px)!important}
+    #appShell>header h2{color:#f4f7ff!important;letter-spacing:-.025em}
+    #mainContent{color:var(--ink)!important}
+    .panel,.card{background:var(--bg-panel)!important;border:1px solid var(--border)!important;border-radius:14px!important;backdrop-filter:blur(14px)!important;box-shadow:0 12px 38px rgba(0,0,0,.16)}
+    .panel-inset{background:rgba(0,0,0,.27)!important;border:1px solid rgba(255,255,255,.065)!important;border-radius:10px!important}
+    .btn-primary,button.bg-emerald-500,button.bg-cyan-500{background:linear-gradient(120deg,var(--neon),#8b5cf6)!important;color:#05050a!important;border:0!important;font-weight:800!important;box-shadow:0 0 20px rgba(0,234,255,.13)}
+    .btn-primary:hover,button.bg-emerald-500:hover,button.bg-cyan-500:hover{filter:brightness(1.08)}
+    .btn-ghost,.btn{border-radius:9px}
+    input,select,textarea,#ccDrawerSearch{color:var(--ink)}
+    input:not([type=checkbox]):not([type=radio]),select,textarea{background:rgba(0,0,0,.36)!important;border-color:rgba(255,255,255,.11)!important;border-radius:9px!important}
+    input:focus,select:focus,textarea:focus{outline:none!important;border-color:rgba(0,234,255,.55)!important;box-shadow:0 0 0 3px rgba(0,234,255,.08)!important}
+    table thead{background:rgba(0,0,0,.42)!important}
+    table tbody tr{border-color:rgba(255,255,255,.06)!important}
+    table tbody tr:hover{background:rgba(0,234,255,.035)!important}
+    #systemStatusPill{backdrop-filter:blur(10px)}
+    #emergencyBanner{border-color:rgba(239,68,68,.38)!important;background:rgba(127,29,29,.18)!important}
+    #previewBanner{border-color:rgba(251,191,36,.35)!important;background:rgba(120,53,15,.16)!important}
+    #btnThemeToggle{border:1px solid var(--border)!important;background:rgba(255,255,255,.045)!important;color:#d9e6f8!important;border-radius:9px!important}
+    .nf-nav-console button{border-color:rgba(0,234,255,.28)!important;background:rgba(0,234,255,.08)!important;color:#a8f5ff!important}
+    ::selection{background:rgba(0,234,255,.28);color:white}
+    ::-webkit-scrollbar{width:6px;height:6px}
+    ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.19);border-radius:8px}
+    ::-webkit-scrollbar-thumb:hover{background:rgba(0,234,255,.42)}
+    @media(max-width:767px){
+      #appShell{padding-left:0!important}
+      #ccDrawer{box-shadow:22px 0 60px rgba(0,0,0,.55)}
+      #mainContent{padding:18px 14px 36px!important}
+      #appShell>header{padding-left:14px!important;padding-right:14px!important}
+    }
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+  </style>
+
 </head>
 <body class="min-h-screen bg-[#0B0C0F] text-[#F3F4F6]">
   <div id="toastBox" class="fixed top-4 right-4 z-50 space-y-2 pointer-events-none"></div>
