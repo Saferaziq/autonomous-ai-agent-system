@@ -93,7 +93,10 @@ export async function checkRuntimeStops({ sbUrl, sbAnon, bearer, ownerId, agentI
     }
     const stRows = await stRes.json();
     const row = Array.isArray(stRows) ? stRows[0] : null;
-    if (row && row.emergency_stopped === true) {
+    if (!row || typeof row.emergency_stopped !== 'boolean') {
+      return { ok: false, status: 503, code: 'STOP_STATE_UNKNOWN', reason: 'Baris Emergency STOP tidak ditemukan atau tidak valid (fail-closed).' };
+    }
+    if (row.emergency_stopped === true) {
       return { ok: false, status: 403, code: 'LOCKDOWN', reason: 'Emergency STOP AKTIF. Seluruh eksekusi diblokir.' };
     }
 
@@ -107,7 +110,10 @@ export async function checkRuntimeStops({ sbUrl, sbAnon, bearer, ownerId, agentI
     }
     const rcRows = await rcRes.json();
     const rcRow = Array.isArray(rcRows) ? rcRows[0] : null;
-    if (rcRow && rcRow.master_stop === true) {
+    if (!rcRow || typeof rcRow.master_stop !== 'boolean') {
+      return { ok: false, status: 503, code: 'STOP_STATE_UNKNOWN', reason: 'Baris Master STOP tidak ditemukan atau tidak valid (fail-closed).' };
+    }
+    if (rcRow.master_stop === true) {
       return { ok: false, status: 403, code: 'LOCKDOWN', reason: rcRow.stop_reason || 'Master STOP AKTIF. Seluruh eksekusi diblokir.' };
     }
 
