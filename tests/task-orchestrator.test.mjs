@@ -15,7 +15,7 @@ test("planner creates stable idempotency keys and marks approval-gated actions",
   const a = createExecutionPlan(base);
   const b = createExecutionPlan(base);
   assert.equal(a.steps[0].idempotencyKey, b.steps[0].idempotencyKey);
-  assert.equal(a.steps[1].policy.requireApproval, true);
+  assert.equal(a.steps[2].policy.requireApproval, true);
   assert.equal(a.status, "PLANNED");
 });
 
