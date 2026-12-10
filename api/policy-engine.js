@@ -3,7 +3,7 @@ const DIVISION_TOOLS = Object.freeze({
   DEVELOPER: new Set(["github_action","supabase_query","supabase_admin","manage_skill","create_repo","upsert_file","webhook_call","web_search","browse_url","drive_search","drive_create","drive_read","run_js_sandbox","handoff_task","update_task","save_memory","create_task","request_approval"]),
   FINANCE: new Set(["crm_action","drive_search","drive_create","drive_read","gmail_list","gmail_read","supabase_query","handoff_task","update_task","save_memory","create_task","request_approval"]),
   SECURITY_QA: new Set(["supabase_query","device_diagnostic","read_screen","read_notifications","take_screenshot","list_installed_apps","open_app","click_text","input_text","scroll_screen","press_back","web_search","browse_url","handoff_task","update_task","save_memory","create_task","request_approval"]),
-  RESEARCH_CORE: new Set(["web_search","browse_url","drive_search","drive_create","drive_read","save_memory","supabase_query","handoff_task","update_task","create_task","request_approval"])
+  RESEARCH_CORE: new Set(["web_search","browse_url","gmail_list","gmail_read","drive_search","drive_read","save_memory","supabase_query","handoff_task","update_task","create_task","request_approval"])
 });
 
 const READ_ONLY_TOOLS = new Set([
