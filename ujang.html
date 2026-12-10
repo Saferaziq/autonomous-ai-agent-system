@@ -752,6 +752,28 @@
       }
     }
 
+    async function callPlatformAdapter(action = 'status') {
+      if (!state.supabase) throw new Error('Supabase client belum siap.');
+      const { data, error } = await state.supabase.auth.getSession();
+      if (error) throw new Error('Gagal membaca sesi Supabase: ' + error.message);
+      const token = data?.session?.access_token;
+      if (!token) throw new Error('SESSION_NOT_AVAILABLE: silakan login sebagai Owner di aplikasi ini.');
+      const response = await fetch('/api/platform-adapters', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ action })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || payload?.ok === false) {
+        const reason = payload?.reason || payload?.status || `HTTP ${response.status}`;
+        throw new Error(`${payload?.status || 'API_ERROR'}: ${reason}`);
+      }
+      return payload;
+    }
+
     function safeStorageGet(k, fallback = null) {
       try { const v = localStorage.getItem(k); return v !== null ? v : fallback; } catch { return fallback; }
     }
@@ -3763,6 +3785,51 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
           </div>
         </div>
       `;
+
+      const platformRunBtn = document.getElementById('btnPlatformRunChecks');
+      const platformStatus = document.getElementById('platformAdapterStatus');
+      const platformOutput = document.getElementById('platformAdapterOutput');
+      platformRunBtn.onclick = async () => {
+        platformRunBtn.disabled = true;
+        platformRunBtn.textContent = 'Memeriksa...';
+        platformOutput.classList.remove('hidden');
+        platformOutput.textContent = 'Memeriksa sesi Owner dan status STOP...';
+        platformStatus.textContent = 'PEMERIKSAAN BERJALAN';
+        const lines = [];
+        try {
+          const status = await callPlatformAdapter('status');
+          lines.push('OWNER SESSION / BACKEND: VERIFIED');
+          lines.push('EMERGENCY STOP: ' + (status.safety?.emergency_stop === false ? 'FALSE' : String(status.safety?.emergency_stop ?? 'UNKNOWN')));
+          lines.push('MASTER STOP: ' + (status.safety?.master_stop === false ? 'FALSE' : String(status.safety?.master_stop ?? 'UNKNOWN')));
+          if (status.safety?.emergency_stop !== false || status.safety?.master_stop !== false) {
+            throw new Error('STOP aktif atau status STOP tidak dapat dipastikan. Tes provider dibatalkan (fail-closed).');
+          }
+          lines.push('STOP GATE: CLEAR');
+          const tests = [
+            ['GitHub', 'github_list_repos', 'repositories'],
+            ['Vercel', 'vercel_list_deployments', 'deployments'],
+            ['Cloudflare', 'cloudflare_list_workers', 'workers'],
+            ['Supabase Owner DB', 'supabase_owner_health', null]
+          ];
+          for (const [label, action, collection] of tests) {
+            try {
+              const result = await callPlatformAdapter(action);
+              const count = collection && Array.isArray(result[collection]) ? result[collection].length : null;
+              lines.push(label + ': ' + (result.status || 'RESPONSE') + (count === null ? '' : ' (' + count + ' item)'));
+            } catch (err) {
+              lines.push(label + ': FAILED / NOT VERIFIED — ' + String(err.message || err).slice(0, 220));
+            }
+          }
+          platformStatus.textContent = 'BACKEND & STOP VERIFIED — hasil provider tercantum di bawah.';
+        } catch (err) {
+          lines.push('PEMERIKSAAN DIBLOKIR: ' + String(err.message || err).slice(0, 300));
+          platformStatus.textContent = 'BELUM TERVERIFIKASI — periksa sesi Owner atau STOP.';
+        } finally {
+          platformOutput.textContent = lines.join('\\n');
+          platformRunBtn.disabled = false;
+          platformRunBtn.textContent = 'Jalankan Tes Read-only';
+        }
+      };
 
       const provSel = document.getElementById('cfgProvider');
       const modSel = document.getElementById('cfgModelSelect');
