@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>UJANG COMMAND CENTER V2.0 — Master AI Agent</title>
+  <title>UJANG COMMAND CENTER V3.1 — Mega Center UI</title>
   <meta name="theme-color" content="#0f172a" />
   <link rel="manifest" href="./manifest-ujang.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-ujang-192.png" />
@@ -310,6 +310,27 @@
       color: #fff !important;
     }
   </style>
+
+  <style id="ujang-v31-mega-theme">
+    :root { --mega-cyan:#22d3ee; --mega-violet:#a78bfa; }
+    body { background-color:#070910 !important; background-image:
+      linear-gradient(rgba(34,211,238,.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(34,211,238,.025) 1px, transparent 1px),
+      radial-gradient(ellipse at 12% 0%, rgba(34,211,238,.09), transparent 34%),
+      radial-gradient(ellipse at 90% 12%, rgba(139,92,246,.08), transparent 30%) !important;
+      background-size:40px 40px,40px 40px,auto,auto; }
+    #ccDrawer { background:rgba(7,10,18,.94) !important; backdrop-filter:blur(22px); border-right:1px solid rgba(34,211,238,.14) !important; box-shadow:12px 0 50px rgba(0,0,0,.22); }
+    #ccDrawer > div:first-child { background:linear-gradient(110deg,rgba(34,211,238,.07),rgba(139,92,246,.04)); border-bottom-color:rgba(255,255,255,.08) !important; }
+    #ccDrawerNav button[data-dtab] { margin:2px 0; min-height:36px; }
+    #ccDrawerSearch { background:rgba(0,0,0,.35) !important; border-color:rgba(255,255,255,.1) !important; }
+    .panel { background:rgba(17,19,29,.78) !important; border:1px solid rgba(255,255,255,.075) !important; box-shadow:0 12px 36px rgba(0,0,0,.12); backdrop-filter:blur(16px); }
+    .panel-inset { background:rgba(0,0,0,.24) !important; border:1px solid rgba(255,255,255,.065) !important; }
+    #mainContent { max-width:1600px !important; }
+    #pageTitle { letter-spacing:-.02em; }
+    #mobileNav { background:rgba(7,12,22,.92) !important; border-color:rgba(34,211,238,.2) !important; box-shadow:0 12px 40px rgba(0,0,0,.45),0 0 24px rgba(34,211,238,.06); }
+    #appShell header { background:rgba(7,10,18,.84) !important; border-bottom-color:rgba(255,255,255,.08) !important; backdrop-filter:blur(20px); }
+    @media (min-width:1024px) { #mainContent { padding-left:2rem; padding-right:2rem; } }
+  </style>
 </head>
 <body class="min-h-screen bg-[#0B0C0F] text-[#F3F4F6]">
   <div id="toastBox" class="fixed top-4 right-4 z-50 space-y-2 pointer-events-none"></div>
@@ -337,7 +358,7 @@
       <div class="flex items-center gap-3">
         <div class="w-12 h-12 rounded-2xl bg-[#161920] border border-[#39536E] flex items-center justify-center text-[#22D3EE] font-extrabold text-xl">U</div>
         <div>
-          <h1 class="text-lg font-extrabold tracking-tight text-white">UJANG COMMAND CENTER V2.0</h1>
+          <h1 class="text-lg font-extrabold tracking-tight text-white">UJANG COMMAND CENTER V3.1</h1>
           <p class="text-xs text-slate-400">Owner-Controlled AI Agent · Native Operator Ready</p>
         </div>
       </div>
@@ -425,10 +446,10 @@
       <div id="ccDrawerNav" class="flex-1 overflow-y-auto p-2.5 space-y-1"></div>
       <div class="p-3 border-t border-[#1F222A] space-y-1.5">
         <div class="p-2.5 rounded-xl bg-[#111318] border border-[#1F222A]">
-          <div class="flex items-center gap-2 text-xs font-semibold text-emerald-400"><span class="w-2 h-2 rounded-full bg-emerald-400"></span><span>System Online</span></div>
-          <div class="text-[10px] text-slate-400 mt-0.5">All systems operational</div>
+          <div class="flex items-center gap-2 text-xs font-semibold text-emerald-400"><span class="w-2 h-2 rounded-full bg-emerald-400"></span><span>Owner Workspace</span></div>
+          <div class="text-[10px] text-slate-400 mt-0.5">Status mengikuti hasil pemeriksaan backend.</div>
         </div>
-        <div class="text-[10px] font-mono text-slate-500 flex justify-between px-1"><span>v6.2 Enterprise</span><span class="text-emerald-400">Live</span></div>
+        <div class="text-[10px] font-mono text-slate-500 flex justify-between px-1"><span>V3.1 MEGA UI</span><span class="text-cyan-300">Owner Control</span></div>
       </div>
     </aside>
 
@@ -1234,7 +1255,7 @@
         finance: 'Finance, Margin >=50% & Profitability',
         settings: 'System Administration & Device Permissions'
       };
-      document.getElementById('pageTitle').textContent = titles[state.tab] || 'UJANG COMMAND CENTER V2.0';
+      document.getElementById('pageTitle').textContent = titles[state.tab] || 'UJANG COMMAND CENTER V3.1';
 
       if (state.tab === 'home') renderHome(main);
       else if (state.tab === 'live-office') renderLiveOffice(main);
@@ -1298,7 +1319,7 @@
           <!-- MODERN COMMAND HEADER -->
           <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <div class="text-[10px] font-bold tracking-widest text-slate-400 uppercase">COMMAND CENTER &bull; V6.1</div>
+              <div class="text-[10px] font-bold tracking-widest text-slate-400 uppercase">UJANG COMMAND CENTER &bull; V3.1 MEGA UI</div>
               <h2 class="text-xl sm:text-2xl font-extrabold text-white tracking-tight mt-0.5">Welcome back, UJANG</h2>
               <p class="text-xs text-slate-400">${ownerOk ? escapeHtml(state.user.email) : 'Belum login'} &bull; Supabase ${state.schemaReady ? 'Connected' : 'Pending'} &bull; ${caps.native ? 'Native Bridge Ready' : 'Web Mode'}</p>
             </div>
@@ -1713,7 +1734,7 @@ Accessibility: ${d.accessibilityEnabled ? 'AKTIF' : 'OFF'} · Notif Listener: ${
           if (!hasNativeBridge()) {
             pushChat('assistant', '[BLOCKED] Membutuhkan APK Native V1.2.' );
           } else {
-            const ok = window.UjangNative.sendNotification('UJANG COMMAND CENTER V2.0', 'Tes notifikasi dari Command Console berhasil.');
+            const ok = window.UjangNative.sendNotification('UJANG COMMAND CENTER V3.1', 'Tes notifikasi dari Command Console berhasil.');
             pushChat('assistant', ok ? '[VERIFIED] Notifikasi dikirim ke perangkat.' : '[FAILED] Izin notifikasi belum diaktifkan.' );
           }
           renderChat(main);
@@ -2737,7 +2758,7 @@ Status HP: ${caps.native ? 'Native APK' : 'Web'}, Accessibility: ${caps.accessib
 
       const v2Loaded = state.skills.filter(s => (s.skill_code || '').startsWith('SK-V2-')).length;
       const modsReady = MASTER_MODULES.filter(m => m.status === 'VERIFIED').length;
-      const agentSys = `Anda adalah UJANG COMMAND CENTER V2.0, Autonomous AI Agent milik Owner. Bahasa Indonesia santai, cerdas, langsung ke inti, TANPA simbol ### atau ***.
+      const agentSys = `Anda adalah UJANG COMMAND CENTER V3.1, Autonomous AI Agent milik Owner. Bahasa Indonesia santai, cerdas, langsung ke inti, TANPA simbol ### atau ***.
 Aturan WAJIB Absolute Honesty: Jangan pernah mengarang hasil eksekusi. Jika butuh data HP, database Supabase, atau ingin mengoperasikan aplikasi/sosmed, GUNAKAN TOOL terlebih dahulu. Saat mengoperasikan layar HP/Chrome/sosmed, panggil read_screen dulu sebelum click_text/input_text agar teks tombol akurat.
 Status Nyata: Native=${caps.native}, Accessibility=${caps.accessibility}, NotifListener=${caps.notificationListener}, TotalSkills=${state.skills.length} (Aktif=${activeSkillsCount}, SkillV2=${v2Loaded}/12), Agents=${state.agents.length}, MasterModules=${MASTER_MODULES.length} (Verified=${modsReady}), SupabaseSchema=${state.schemaReady}.
 Arsitektur V2.0 Aktif di UI: 34 Master Modules (MOD-01 s.d. MOD-34), Policy & Risk Evaluator, Execution ID, Latched Emergency Stop, serta katalog 12 skill baru V2.0 (SK-V2-001..019) + 14 skill enhanced. Jika Owner bertanya data Supabase, PANGGIL tool supabase_query (koneksi Supabase sudah terhubung di aplikasi, JANGAN minta URL/API Key ke Owner).
@@ -4167,17 +4188,31 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
   
     let __navMode = 'modern';
     const MODERN_MENU_ITEMS = [
-      { label: 'Dashboard', tab: 'home' },
-      { label: 'Agent Workforce', tab: 'live-office' },
-      { label: 'Operations', tab: 'tasks' },
-      { label: 'Workflow Center', tab: 'workflows' },
-      { label: 'CRM', tab: 'crm' },
-      { label: 'Finance', tab: 'finance' },
-      { label: 'Knowledge', tab: 'knowledge' },
-      { label: 'Integrations', tab: 'connectors' },
-      { label: 'Governance', tab: 'sec' },
-      { label: 'Analytics', tab: 'agent-perf' },
-      { label: 'Settings', tab: 'settings' }
+      { group: 'COMMAND', label: 'Dashboard', tab: 'home' },
+      { group: 'COMMAND', label: 'Virtual AI Office', tab: 'live-office' },
+      { group: 'WORKSPACES', label: 'Command Console', tab: 'chat' },
+      { group: 'WORKSPACES', label: 'Task Manager & Approvals', tab: 'tasks' },
+      { group: 'WORKSPACES', label: 'Workflow Center', tab: 'workflows' },
+      { group: 'AGENT SYSTEM', label: 'Agent Registry', tab: 'registry' },
+      { group: 'AGENT SYSTEM', label: 'Agent Factory', tab: 'agent-factory' },
+      { group: 'AGENT SYSTEM', label: 'Master Modules', tab: 'mod-reg' },
+      { group: 'AGENT SYSTEM', label: 'Skill Matrix & Approval', tab: 'skill-registry' },
+      { group: 'AGENT SYSTEM', label: 'Skill Evolution', tab: 'skill-evo' },
+      { group: 'AGENT SYSTEM', label: 'Agent Performance & QA', tab: 'agent-perf' },
+      { group: 'KNOWLEDGE', label: 'Knowledge Base', tab: 'knowledge' },
+      { group: 'KNOWLEDGE', label: 'Memory Center', tab: 'memory' },
+      { group: 'BUSINESS', label: 'CRM & Clients', tab: 'crm' },
+      { group: 'BUSINESS', label: 'Project Management', tab: 'pm' },
+      { group: 'BUSINESS', label: 'Sales & Proposals', tab: 'sales' },
+      { group: 'BUSINESS', label: 'Finance & Profitability', tab: 'finance' },
+      { group: 'PLATFORM', label: 'Integrations Hub & Vault', tab: 'connectors' },
+      { group: 'PLATFORM', label: 'Developer Workspace', tab: 'dev-ws' },
+      { group: 'PLATFORM', label: 'GitHub', tab: 'repo' },
+      { group: 'PLATFORM', label: 'Research Center', tab: 'research' },
+      { group: 'PLATFORM', label: 'Backup Manager', tab: 'backup' },
+      { group: 'GOVERNANCE', label: 'Security & Owner Control', tab: 'sec' },
+      { group: 'GOVERNANCE', label: 'Audit & Logs', tab: 'logs' },
+      { group: 'GOVERNANCE', label: 'System Settings', tab: 'settings' }
     ];
     function renderDrawerNav(filter = '') {
       const box = document.getElementById('ccDrawerNav');
@@ -4198,10 +4233,16 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
       }
       const q = String(filter || '').trim().toLowerCase();
       if (__navMode === 'modern' && !q) {
-        box.innerHTML = MODERN_MENU_ITEMS.map(it => {
-          const active = state.tab === it.tab;
-          return `<button type="button" data-dtab="${it.tab}" class="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition ${active ? 'bg-[#1A1D24] text-white font-semibold' : 'text-slate-400 hover:text-white hover:bg-[#14161D]'}"><span>${it.label}</span>${active ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>' : ''}</button>`;
-        }).join('') + `<div class="pt-3 px-2"><button type="button" data-dtab="chat" class="w-full py-2 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-xs font-bold">Buka Chat UJANG</button></div>`;
+        box.innerHTML = (() => {
+          let lastGroup = '';
+          return MODERN_MENU_ITEMS.map(it => {
+            const active = state.tab === it.tab;
+            const heading = it.group !== lastGroup
+              ? (lastGroup = it.group, `<div class="pt-3 pb-1.5 px-3 text-[9px] font-extrabold tracking-[.18em] text-slate-500 uppercase">${it.group}</div>`)
+              : '';
+            return heading + `<button type="button" data-dtab="${it.tab}" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition border border-transparent ${active ? 'bg-cyan-400/10 text-cyan-200 border-cyan-400/20 shadow-[inset_0_0_18px_rgba(34,211,238,.05)]' : 'text-slate-400 hover:text-white hover:bg-white/[0.04]'}"><span>${it.label}</span>${active ? '<span class="w-1.5 h-1.5 rounded-full bg-cyan-300 shadow-[0_0_8px_rgba(34,211,238,.8)]"></span>' : ''}</button>`;
+          }).join('');
+        })() + `<div class="pt-3 px-2"><button type="button" data-dtab="chat" class="w-full py-2.5 rounded-xl bg-cyan-400/10 border border-cyan-400/25 text-cyan-200 text-xs font-bold">Buka Command Console</button></div>`;
         box.querySelectorAll('[data-dtab]').forEach(btn => {
           btn.onclick = () => {
             state.tab = btn.dataset.dtab;
