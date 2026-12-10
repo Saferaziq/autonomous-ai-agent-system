@@ -80,3 +80,86 @@ test("worker cron remains disabled unless explicitly enabled", async () => {
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("worker does not generate output when atomic claim loses a concurrent race", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(input);
+    const method = init.method || "GET";
+    calls.push({ url, method });
+    if (url.hostname === "supabase.test") {
+      const table = url.pathname.split("/").pop();
+      if (table === "ujang_settings") return json([{ emergency_stopped: false, monthly_budget_usd: 20 }]);
+      if (table === "ujang_connector_runtime_controls") return json([{ master_stop: false }]);
+      if (table === "ujang_agents") return json([]);
+      if (table === "ujang_worker_heartbeats") return new Response(null, { status: 201 });
+      if (table === "ujang_tasks" && method === "GET") return json([{
+        id: "task-race-001", title: "Concurrent claim", objective: "No duplicate execution",
+        owner_id: "owner-test", status: "IN PROGRESS", locked_by: null,
+        lease_expires_at: null
+      }]);
+      if (table === "ujang_tasks" && method === "PATCH") return json([]);
+    }
+    throw new Error("AI provider must not be called after losing claim");
+  };
+  try {
+    let scheduled;
+    worker.scheduled({}, {
+      CLOUDFLARE_CRON_ENABLED: "true", SUPABASE_URL: "https://supabase.test",
+      SUPABASE_SERVICE_ROLE_KEY: "test-only", UJANG_OWNER_USER_ID: "owner-test"
+    }, { waitUntil(promise) { scheduled = promise; } });
+    await scheduled;
+    const taskPatches = calls.filter(call => call.url.pathname.endsWith("/ujang_tasks") && call.method === "PATCH");
+    assert.equal(taskPatches.length, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("worker discards a completed draft when its execution lease is no longer current", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  let patchCount = 0;
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(input);
+    const method = init.method || "GET";
+    calls.push({ url, method, body: init.body ? JSON.parse(init.body) : null });
+    if (url.hostname === "supabase.test") {
+      const table = url.pathname.split("/").pop();
+      if (table === "ujang_settings") return json([{ emergency_stopped: false, monthly_budget_usd: 20 }]);
+      if (table === "ujang_connector_runtime_controls") return json([{ master_stop: false }]);
+      if (table === "ujang_agents") return json([]);
+      if (table === "ujang_worker_heartbeats") return new Response(null, { status: 201 });
+      if (table === "ujang_tasks" && method === "GET") return json([{
+        id: "task-stale-001", title: "Stale result", objective: "Newer execution owns task",
+        owner_id: "owner-test", status: "IN PROGRESS", locked_by: "OLD_WORKER",
+        lease_expires_at: "2020-01-01T00:00:00.000Z"
+      }]);
+      if (table === "ujang_tasks" && method === "PATCH") {
+        patchCount++;
+        return patchCount === 1 ? json([{ id: "task-stale-001" }]) : json([]);
+      }
+    }
+    if (url.hostname === "generativelanguage.googleapis.com") return json({
+      candidates: [{ content: { parts: [{ text: "Draft yang tidak boleh menimpa eksekusi baru." }] } }]
+    });
+    throw new Error("Unexpected fetch: " + url.href);
+  };
+  try {
+    let scheduled;
+    worker.scheduled({}, {
+      CLOUDFLARE_CRON_ENABLED: "true", SUPABASE_URL: "https://supabase.test",
+      SUPABASE_SERVICE_ROLE_KEY: "test-only", UJANG_OWNER_USER_ID: "owner-test",
+      GEMINI_API_KEY: "test-only"
+    }, { waitUntil(promise) { scheduled = promise; } });
+    await scheduled;
+    const taskPatches = calls.filter(call => call.url.pathname.endsWith("/ujang_tasks") && call.method === "PATCH");
+    assert.equal(taskPatches.length, 2);
+    assert.match(taskPatches[1].url.searchParams.get("execution_id"), /^eq\.cf_/);
+    assert.equal(taskPatches[1].url.searchParams.get("locked_by"), "eq.CLOUDFLARE_AUTONOMOUS_EXECUTOR");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
