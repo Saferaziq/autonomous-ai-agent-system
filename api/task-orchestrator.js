@@ -50,8 +50,9 @@ export function createExecutionPlan({ taskId, ownerId, title, objective = "", di
       args,
       dependsOn: [...(step.dependsOn || [])],
       division: step.division || division,
+      agentId: step.agentId || null,
       policy,
-      status: "PENDING",
+      status: "PLANNED",
       idempotencyKey: stableHash({ taskId, stepId: step.id, action: step.action, args })
     };
   });
@@ -70,19 +71,19 @@ export function createExecutionPlan({ taskId, ownerId, title, objective = "", di
 export function getRunnableSteps(plan, stepStates = {}) {
   if (!plan || !Array.isArray(plan.steps)) throw new Error("PLAN_INVALID");
   return plan.steps.filter(step => {
-    if (step.status !== "PENDING" || step.policy?.allowed !== true || step.policy?.requireApproval === true) return false;
+    if (step.status !== "PLANNED" || step.policy?.allowed !== true || step.policy?.requireApproval === true) return false;
     const state = stepStates[step.id] || step.status;
-    if (TERMINAL.has(state) || state !== "PENDING") return false;
+    if (TERMINAL.has(state) || state !== "PLANNED") return false;
     return step.dependsOn.every(id => (stepStates[id] || plan.steps.find(item => item.id === id)?.status) === "VERIFIED");
   }).map(step => ({ ...step, status: "READY" }));
 }
 
 export function transitionStep(plan, stepId, nextStatus, verification = null) {
   const allowed = {
-    PENDING: new Set(["RUNNING","REJECTED","CANCELLED"]),
-    RUNNING: new Set(["UNVERIFIED","FAILED","CANCELLED"]),
-    UNVERIFIED: new Set(["VERIFIED","REJECTED"]),
-    VERIFIED: new Set(), REJECTED: new Set(), FAILED: new Set(), CANCELLED: new Set()
+    PLANNED: new Set(["IN_PROGRESS","BLOCKED"]),
+    IN_PROGRESS: new Set(["COMPLETED","FAILED","BLOCKED"]),
+    COMPLETED: new Set(["VERIFIED","FAILED"]),
+    VERIFIED: new Set(), FAILED: new Set(), BLOCKED: new Set(["PLANNED"])
   };
   const step = plan?.steps?.find(item => item.id === stepId);
   if (!step || !allowed[step.status]?.has(nextStatus)) throw new Error("INVALID_STEP_TRANSITION");
