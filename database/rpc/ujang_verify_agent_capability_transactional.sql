@@ -72,6 +72,9 @@ BEGIN
   IF v_division IS NULL THEN
     RAISE EXCEPTION 'AGENT_ROLE_UNKNOWN' USING ERRCODE = '42501';
   END IF;
+  IF v_cap.agent_id::text = auth.uid()::text THEN
+    RAISE EXCEPTION 'INDEPENDENT_VERIFIER_REQUIRED' USING ERRCODE = '42501';
+  END IF;
 
   IF NOT (
     (v_division = 'SALES_CRM' AND v_cap.capability_code = ANY(ARRAY['crm_action','gmail_draft','drive_create','gmail_list','gmail_read','drive_search','drive_read','web_search','browse_url','save_memory','handoff_task','update_task','create_task','request_approval']))
