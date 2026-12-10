@@ -31,6 +31,7 @@ async function invoke(body, options = {}) {
     const payload = init.body ? JSON.parse(init.body) : null;
     calls.push({ url, method, payload });
     if (url.pathname === "/auth/v1/user") return Response.json({ id: "owner-test", email: "owner@example.test" });
+    if (url.pathname.endsWith("/ujang_policy_rules")) return Response.json(options.rules || []);
     if (url.pathname.endsWith("/ujang_settings")) return Response.json([{ emergency_stopped: Boolean(options.emergencyStopped) }]);
     if (url.pathname.endsWith("/ujang_connector_runtime_controls")) return Response.json([{ master_stop: false }]);
     if (url.pathname.endsWith("/ujang_tasks") && method === "GET") return Response.json([{ id: taskId, title: "Existing task", status: "IN PROGRESS" }]);
@@ -97,4 +98,18 @@ test.after(() => {
     if (originalEnv[key] === undefined) delete process.env[key];
     else process.env[key] = originalEnv[key];
   }
+});
+
+test("task plan honors active wildcard policy rules and does not persist unapproved steps", async () => {
+  const { res, calls } = await invoke({
+    task_id: taskId, steps: [{ id: "read-1", action: "web_search", args: {} }]
+  }, {
+    rules: [{
+      rule_code: "STRICT_NO_FABRICATION_LOCK", target_tool: "*", risk_level: "CRITICAL",
+      require_approval: true, allowed_roles: ["OWNER"], active: true
+    }]
+  });
+  assert.equal(res.statusCode, 403);
+  assert.equal(res.body.status, "APPROVAL_REQUIRED");
+  assert.equal(calls.some(call => call.url.pathname.endsWith("/ujang_task_steps") && call.method === "POST"), false);
 });
