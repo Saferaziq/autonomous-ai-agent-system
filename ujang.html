@@ -3765,6 +3765,18 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
         </div>
 
         <div class="panel rounded-2xl p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-white">UJANG Backend &amp; Platform Adapters</h3>
+              <p class="text-xs text-slate-400">Tes sesi Owner, dua sumber Master STOP, dan koneksi provider secara read-only. Token tidak ditampilkan atau disimpan oleh panel ini.</p>
+            </div>
+            <button type="button" id="btnPlatformRunChecks" class="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold">Jalankan Tes Read-only</button>
+          </div>
+          <div id="platformAdapterStatus" class="text-xs text-amber-300">Belum diuji — login Owner diperlukan.</div>
+          <pre id="platformAdapterOutput" class="hidden p-3 rounded-xl panel-inset font-mono text-[11px] text-slate-300 whitespace-pre-wrap"></pre>
+        </div>
+
+        <div class="panel rounded-2xl p-5 space-y-3">
           <div class="flex items-center justify-between">
             <h3 class="text-sm font-bold text-white">Pusat Izin Android (Autopilot &amp; Operator)</h3>
             <button id="btnAskAllPerms" class="px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 text-xs font-bold">Minta Semua Izin</button>
