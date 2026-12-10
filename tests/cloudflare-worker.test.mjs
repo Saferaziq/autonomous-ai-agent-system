@@ -1,10 +1,38 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { isBlockedUjangSupabaseProject } from "../cloudflare/worker.mjs";
+import worker, { isBlockedUjangSupabaseProject, isMatchingSupabaseProjectUrl } from "../cloudflare/worker.mjs";
 
 test("worker recognizes the isolated APK Kas Supabase project as blocked", () => {
   assert.equal(isBlockedUjangSupabaseProject("lhqinxxgwsrduzdcxpox"), true);
   assert.equal(isBlockedUjangSupabaseProject("ujang-test-project"), false);
+});
+
+test("worker requires the Supabase URL host to match the configured project ref", () => {
+  assert.equal(isMatchingSupabaseProjectUrl("https://ujang-test-project.supabase.co", "ujang-test-project"), true);
+  assert.equal(isMatchingSupabaseProjectUrl("https://kas-project.supabase.co", "ujang-test-project"), false);
+  assert.equal(isMatchingSupabaseProjectUrl("http://ujang-test-project.supabase.co", "ujang-test-project"), false);
+  assert.equal(isMatchingSupabaseProjectUrl("https://ujang-test-project.supabase.co.evil.test", "ujang-test-project"), false);
+  assert.equal(isMatchingSupabaseProjectUrl("", "ujang-test-project"), false);
+});
+
+test("worker makes zero database requests when Supabase URL and project ref mismatch", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => { calls += 1; throw new Error("fetch must not run"); };
+  try {
+    let scheduled;
+    worker.scheduled({}, {
+      CLOUDFLARE_CRON_ENABLED: "true",
+      SUPABASE_URL: "https://kas-project.supabase.co",
+      SUPABASE_PROJECT_REF: "ujang-test-project",
+      SUPABASE_SERVICE_ROLE_KEY: "test-only",
+      UJANG_OWNER_USER_ID: "owner-test"
+    }, { waitUntil(promise) { scheduled = promise; } });
+    await scheduled;
+    assert.equal(calls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test("worker refuses to access any database when the configured target is APK Kas", async () => {
