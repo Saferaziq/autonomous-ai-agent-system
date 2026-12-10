@@ -1526,7 +1526,10 @@
         }
       }
       const refBtn = document.getElementById('refreshHomeBtn');
-      if (refBtn) refBtn.onclick = async () => { await refreshAllData(); renderView(); toast('Data disegarkan.'); };
+      if (refBtn) refBtn.onclick = async () => {
+        if (state.previewMode) { toast('Local Preview tidak terhubung ke backend; tidak ada data yang disegarkan.', 'info'); return; }
+        await refreshAllData(); renderView(); toast('Data disegarkan.');
+      };
     }
 
     function formatBubbleHtml(m, idx = 0) {
