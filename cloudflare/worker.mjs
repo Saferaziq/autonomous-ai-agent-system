@@ -1,5 +1,10 @@
 const VERCEL_ORIGIN = "https://autonomous-ai-agent-system.vercel.app";
 const MAX_TASK_ATTEMPTS = 3;
+const BLOCKED_SUPABASE_PROJECT_REFS = new Set(["lhqinxxgwsrduzdcxpox"]);
+
+export function isBlockedUjangSupabaseProject(projectRef) {
+  return BLOCKED_SUPABASE_PROJECT_REFS.has(String(projectRef || "").trim());
+}
 const ALLOWED_TABLES = new Set([
   "ujang_settings",
   "ujang_connector_runtime_controls",
@@ -235,10 +240,14 @@ async function scheduledRun(env) {
     console.log("CRON_GATED_OFF: GitHub Actions remains the active scheduler.");
     return;
   }
-  const required = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "UJANG_OWNER_USER_ID"];
+  const required = ["SUPABASE_URL", "SUPABASE_PROJECT_REF", "SUPABASE_SERVICE_ROLE_KEY", "UJANG_OWNER_USER_ID"];
   const missing = required.filter(key => !env[key]);
   if (missing.length) {
     console.error("CRON_CONFIG_MISSING", missing.join(","));
+    return;
+  }
+  if (isBlockedUjangSupabaseProject(env.SUPABASE_PROJECT_REF)) {
+    console.error("CRON_DATABASE_TARGET_BLOCKED: configured Supabase project belongs to isolated APK Kas.");
     return;
   }
   try {
