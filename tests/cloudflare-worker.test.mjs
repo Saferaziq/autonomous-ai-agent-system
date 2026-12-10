@@ -247,3 +247,34 @@ test("worker marks task FAILED after the bounded retry budget is exhausted", asy
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("worker skips tasks whose retry budget is already exhausted", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(input);
+    const method = init.method || "GET";
+    calls.push({ url, method });
+    if (url.hostname === "supabase.test") {
+      const table = url.pathname.split("/").pop();
+      if (table === "ujang_settings") return json([{ emergency_stopped: false, monthly_budget_usd: 20 }]);
+      if (table === "ujang_connector_runtime_controls") return json([{ master_stop: false }]);
+      if (table === "ujang_agents") return json([]);
+      if (table === "ujang_worker_heartbeats") return new Response(null, { status: 201 });
+      if (table === "ujang_tasks" && method === "GET") return json([]);
+    }
+    throw new Error("No claim or AI call should occur after retry exhaustion");
+  };
+  try {
+    let scheduled;
+    worker.scheduled({}, {
+      CLOUDFLARE_CRON_ENABLED: "true", SUPABASE_URL: "https://supabase.test",
+      SUPABASE_SERVICE_ROLE_KEY: "test-only", UJANG_OWNER_USER_ID: "owner-test"
+    }, { waitUntil(promise) { scheduled = promise; } });
+    await scheduled;
+    assert.equal(calls.filter(call => call.url.pathname.endsWith("/ujang_tasks") && call.method === "PATCH").length, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
