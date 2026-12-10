@@ -1,0 +1,25 @@
+name: Cloudflare Worker configuration check
+
+on:
+  pull_request:
+    paths:
+      - "cloudflare/**"
+      - "wrangler.toml"
+      - ".github/workflows/cloudflare-worker-check.yml"
+  push:
+    branches:
+      - cloudflare-ujang-runtime
+    paths:
+      - "cloudflare/**"
+      - "wrangler.toml"
+
+jobs:
+  wrangler-dry-run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate Worker and Wrangler configuration
+        run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/ujang-wrangler-dry-run
