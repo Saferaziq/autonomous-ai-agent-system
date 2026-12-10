@@ -4,6 +4,7 @@ import handler from "../api/task-plan.js";
 
 const envKeys = ["SUPABASE_URL","SUPABASE_ANON_KEY","UJANG_OWNER_USER_ID","UJANG_OWNER_EMAIL"];
 const originalEnv = Object.fromEntries(envKeys.map(key => [key, process.env[key]]));
+const originalFetch = globalThis.fetch;
 process.env.SUPABASE_URL = "https://supabase.test";
 process.env.SUPABASE_ANON_KEY = "anon-test";
 process.env.UJANG_OWNER_USER_ID = "owner-test";
@@ -91,6 +92,7 @@ test("task plan reports idempotency conflicts without claiming creation", async 
 });
 
 test.after(() => {
+  globalThis.fetch = originalFetch;
   for (const key of envKeys) {
     if (originalEnv[key] === undefined) delete process.env[key];
     else process.env[key] = originalEnv[key];
