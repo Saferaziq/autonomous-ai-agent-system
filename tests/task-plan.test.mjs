@@ -38,6 +38,8 @@ async function invoke(body, options = {}) {
     if (url.pathname.endsWith("/ujang_connector_runtime_controls")) return Response.json([{ master_stop: false }]);
     if (url.pathname.endsWith("/ujang_tasks") && method === "GET") return Response.json([{ id: taskId, title: "Existing task", status: "IN PROGRESS" }]);
     if (url.pathname.endsWith("/ujang_agents") && method === "GET") return Response.json(options.agent ? [options.agent] : []);
+    if (url.pathname.endsWith("/ujang_agent_capabilities") && method === "GET") return Response.json(options.capabilities === false ? [] : [{ id: "capability-1" }]);
+    if (url.pathname.endsWith("/ujang_policy_rules") && method === "GET") return Response.json(options.rules || []);
     if (url.pathname.endsWith("/ujang_task_steps") && method === "POST") {
       if (options.duplicate) return new Response(JSON.stringify({ message: "duplicate key" }), { status: 409, headers: { "Content-Type": "application/json" } });
       return new Response(JSON.stringify(payload.map((row, index) => ({ id: "step-row-" + index, step_id: row.step_id }))), { status: 201, headers: { "Content-Type": "application/json" } });
