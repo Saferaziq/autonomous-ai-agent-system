@@ -5,6 +5,20 @@ const BLOCKED_SUPABASE_PROJECT_REFS = new Set(["lhqinxxgwsrduzdcxpox"]);
 export function isBlockedUjangSupabaseProject(projectRef) {
   return BLOCKED_SUPABASE_PROJECT_REFS.has(String(projectRef || "").trim());
 }
+
+export function isMatchingSupabaseProjectUrl(supabaseUrl, projectRef) {
+  const ref = String(projectRef || "").trim().toLowerCase();
+  if (!ref || !supabaseUrl) return false;
+  try {
+    const url = new URL(String(supabaseUrl));
+    return url.protocol === "https:" &&
+      url.hostname.toLowerCase() === `${ref}.supabase.co` &&
+      !url.username && !url.password && !url.port &&
+      (url.pathname === "/" || url.pathname === "");
+  } catch {
+    return false;
+  }
+}
 const ALLOWED_TABLES = new Set([
   "ujang_settings",
   "ujang_connector_runtime_controls",
@@ -248,6 +262,10 @@ async function scheduledRun(env) {
   }
   if (isBlockedUjangSupabaseProject(env.SUPABASE_PROJECT_REF)) {
     console.error("CRON_DATABASE_TARGET_BLOCKED: configured Supabase project belongs to isolated APK Kas.");
+    return;
+  }
+  if (!isMatchingSupabaseProjectUrl(env.SUPABASE_URL, env.SUPABASE_PROJECT_REF)) {
+    console.error("CRON_DATABASE_TARGET_MISMATCH: SUPABASE_URL host does not match SUPABASE_PROJECT_REF; no database request was made.");
     return;
   }
   try {
