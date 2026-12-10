@@ -51,7 +51,15 @@ export function validateReadOnlySelect(sql) {
       return { ok: false, reason: `DIBLOKIR KEAMANAN: Akses ke objek terlarang (${f}) ditolak.` };
     }
   }
-  // Extract referenced FROM/JOIN tables and ensure all are in ALLOWED_READ_TABLES
+  // Narrow SELECT grammar: reject comma joins before checking every FROM/JOIN relation.
+  const fromIndex = low.search(/\\bfrom\\b/);
+  if (fromIndex < 0) {
+    return { ok: false, reason: 'DIBLOKIR KEAMANAN: Query SELECT wajib merujuk tabel ujang_* yang valid.' };
+  }
+  const fromClause = low.slice(fromIndex + 4).split(/\\b(?:where|group\\s+by|order\\s+by|having|limit|offset|fetch|for)\\b/)[0];
+  if (fromClause.includes(',')) {
+    return { ok: false, reason: 'DIBLOKIR KEAMANAN: Comma-separated relations pada FROM ditolak.' };
+  }
   const tblMatches = [...low.matchAll(/\b(?:from|join)\s+(?:public\.)?([a-z0-9_]+)/g)].map(m => m[1]);
   if (tblMatches.length === 0) {
     return { ok: false, reason: 'DIBLOKIR KEAMANAN: Query SELECT wajib merujuk tabel ujang_* yang valid.' };
