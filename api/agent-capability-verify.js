@@ -55,6 +55,7 @@ export default async function handler(req, res) {
       return res.status(403).json({ ok: false, status: "AGENT_STOPPED" });
     }
     const division = normalizeDivision(agent.role);
+    if (!division || division === "MASTER") return res.status(403).json({ ok: false, status: "AGENT_ROLE_UNKNOWN" });
     const policy = evaluatePolicy({ action: capability.capability_code, args: {}, division });
     if (!policy.allowed) return res.status(403).json({ ok: false, status: "CAPABILITY_NOT_ALLOWED", reason: policy.reason });
 
