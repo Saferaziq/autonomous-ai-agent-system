@@ -35,7 +35,7 @@ async function db(env, name, query, options = {}) {
   return data;
 }
 
-async function writeHeartbeat(env, status, detail = "") {
+async function writeHeartbeat(env, status) {
   try {
     await db(env, "ujang_worker_heartbeats", "", {
       method: "POST",
@@ -202,7 +202,7 @@ async function executeOneTask(env) {
     } catch (saveError) {
       console.error("TASK_FAILURE_WRITE_FAILED", saveError.message);
     }
-    await writeHeartbeat(env, "ERROR", error.message);
+    await writeHeartbeat(env, "LOCKDOWN");
     throw error;
   }
 }
@@ -235,7 +235,7 @@ export default {
     }
 
     if (url.pathname.startsWith("/api/")) {
-      const target = new URL(url.pathname + url.search, VERCEL_ORIGIN);
+      const target = new URL(url.pathname + url.search, env.VERCEL_ORIGIN || VERCEL_ORIGIN);
       const requestHeaders = new Headers(request.headers);
       requestHeaders.set("Origin", VERCEL_ORIGIN);
       const init = {
