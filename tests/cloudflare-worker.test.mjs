@@ -30,7 +30,7 @@ test("worker reclaims an expired lease and stores AI output as UNVERIFIED", asyn
       if (table === "ujang_tasks" && method === "PATCH") {
         taskPatchCount += 1;
         if (taskPatchCount === 1) return json([{ id: "task-test-001" }]);
-        return new Response(null, { status: 204 });
+        return json([{ id: "task-test-001" }]);
       }
     }
     if (url.hostname === "generativelanguage.googleapis.com") return json({
