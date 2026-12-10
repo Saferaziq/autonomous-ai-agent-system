@@ -58,3 +58,21 @@ Never put secret values in Git, screenshots, or chat. The service-role key must 
 6. Only after those checks, pause the GitHub Actions schedule, set `CLOUDFLARE_CRON_ENABLED=true`, and verify a controlled test task end-to-end. Keep rollback ready.
 
 Do not claim a task is VERIFIED based only on the Worker heartbeat or AI-generated output.
+
+## Free local PostgreSQL integration staging
+
+This is an isolated UJANG-only test fixture. It is not connected to Supabase, Vercel, KAS, or HRD and must never be pointed at a remote database.
+
+Requirements: Docker Engine and Docker Compose v2.
+
+Run from the repository root:
+
+```bash
+bash tests/run-postgres-local.sh
+```
+
+The runner binds PostgreSQL to `127.0.0.1:5432`, initializes only `database/testing/ujang_phase1_staging.sql`, runs the six integration scenarios in `tests/postgres-integration.sh`, then removes the container and its temporary volume on exit. The fixed local database URL is checked again by the test script; do not change it to a remote host.
+
+Coverage: concurrent single-winner claim, expired-lease reclaim, stale execution guard, bounded retry, Owner-scoped cancellation with approval rejection and audit, and rollback when audit insertion fails.
+
+Important limitation: these tests execute isolated PostgreSQL fixture functions. They validate transaction/concurrency primitives and expected invariants, but do not execute the production Supabase RPC, Supabase RLS policies, Cloudflare Worker against a live database, or external AI providers. Therefore they do not establish live end-to-end or production readiness. Production SQL remains a branch artifact and is not applied by this runner.
