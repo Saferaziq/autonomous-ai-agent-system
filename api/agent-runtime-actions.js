@@ -24,9 +24,17 @@ export async function cancelTask({ taskId, ownerId, ownerRest, writeAuditLog, sb
     sbUrl, sbAnon, bearer, ownerId, eventType: 'RUNTIME_TASK_CANCEL',
     detail: `Task ${id} dibatalkan Owner`, status: 'EXECUTED'
   });
+  const fullyRecorded = approvals.ok && audit.ok;
   return {
-    statusCode: 200,
-    body: { ok: true, status: 'EXECUTED', taskId: id, approvalsUpdated: approvals.ok, auditRecorded: audit.ok }
+    statusCode: fullyRecorded ? 200 : 207,
+    body: {
+      ok: true,
+      status: fullyRecorded ? 'EXECUTED' : 'PARTIAL',
+      taskId: id,
+      approvalsUpdated: approvals.ok,
+      auditRecorded: audit.ok,
+      reason: fullyRecorded ? undefined : 'Task dibatalkan, tetapi pembaruan approval atau audit belum terkonfirmasi.'
+    }
   };
 }
 
@@ -40,23 +48,15 @@ export async function deleteRecord({ table, recordId, ownerId, ownerRest, writeA
 
   const ownerFilter = `id=eq.${encodeURIComponent(id)}&owner_id=eq.${encodeURIComponent(ownerId)}`;
   if (target === 'ujang_tasks') {
-    // Confirm the owner-scoped parent exists before touching dependent approvals.
-    const existing = await ownerRest({
-      sbUrl, sbAnon, bearer, table: target,
-      query: `select=id&${ownerFilter}`, method: 'GET'
-    });
-    if (!existing.ok) return { statusCode: existing.status, body: { ok: false, status: 'FAILED', reason: existing.data?.message || 'Gagal memeriksa task' } };
-    if (!Array.isArray(existing.data) || existing.data.length !== 1) {
-      return { statusCode: 404, body: { ok: false, status: 'NOT_FOUND', reason: 'Record tidak ditemukan untuk akun Owner ini.' } };
-    }
-    const approvalDelete = await ownerRest({
-      sbUrl, sbAnon, bearer, table: 'ujang_approvals',
-      query: `task_id=eq.${encodeURIComponent(id)}&owner_id=eq.${encodeURIComponent(ownerId)}`,
-      method: 'DELETE', prefer: 'return=minimal'
-    });
-    if (!approvalDelete.ok) {
-      return { statusCode: approvalDelete.status, body: { ok: false, status: 'FAILED', reason: 'Gagal menghapus approval terkait task.' } };
-    }
+    // A REST sequence cannot atomically delete approvals and their parent task.
+    // Fail closed until a reviewed transactional RPC exists; never risk partial deletion.
+    return {
+      statusCode: 409,
+      body: {
+        ok: false, status: 'TRANSACTION_REQUIRED',
+        reason: 'Penghapusan task dinonaktifkan sampai tersedia RPC transaksional yang telah diuji dan disetujui.'
+      }
+    };
   }
 
   const deleted = await ownerRest({
