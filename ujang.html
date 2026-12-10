@@ -2109,32 +2109,44 @@ Accessibility: ${d.accessibilityEnabled ? 'AKTIF' : 'OFF'} · Notif Listener: ${
         await logAudit('POLICY_BLOCKED', `[${execId}] ${tool}: ${pol.reason}`, 'BLOCKED');
         return { ok: false, status: 'BLOCKED', execution_id: execId, reason: pol.reason };
       }
-      if (pol.requireApproval) {
-        try {
-          const hdrs = { 'Content-Type': 'application/json', ...(await getOwnerAuthHeaders()) };
-          const gRes = await fetch('/api/policy-gate', {
-            method: 'POST',
-            headers: hdrs,
-            body: JSON.stringify({ action: tool, args, execution_id: execId, approval_id: args.approval_id || '' })
-          });
-          const gData = await gRes.json().catch(() => ({ ok: false, status: 'FAILED', reason: 'Policy gate response invalid' }));
-          if (!gRes.ok || !gData.allowed) {
-            if (gData.status === 'WAITING_APPROVAL' && state.schemaReady && state.user) {
-              const shortHash = String(gData.payload_hash || '').slice(0, 16);
-              await state.supabase.from('ujang_approvals').insert({
-                owner_id: state.user.id,
-                requester: 'UJANG MASTER',
-                action_summary: `[${execId}] [${shortHash}] ${tool}: ${JSON.stringify(args).slice(0, 180)}`,
-                risk_level: pol.risk,
-                status: 'WAITING APPROVAL'
-              });
+      // Server-side policy is mandatory for every tool, including LOW-risk/read-only actions.
+      try {
+        const hdrs = { 'Content-Type': 'application/json', ...(await getOwnerAuthHeaders()) };
+        const agentId = String(args.agent_id || '').trim();
+        const division = String(args.division || args.agent_role || 'MASTER');
+        const gRes = await fetch('/api/policy-gate', {
+          method: 'POST',
+          headers: hdrs,
+          body: JSON.stringify({
+            action: tool, args, execution_id: execId, approval_id: args.approval_id || '',
+            division, agent_id: agentId
+          })
+        });
+        const gData = await gRes.json().catch(() => ({ ok: false, status: 'FAILED', reason: 'Policy gate response invalid' }));
+        if (!gRes.ok || !gData.allowed) {
+          if (gData.status === 'WAITING_APPROVAL') {
+            if (!state.schemaReady || !state.user) {
+              return { ok: false, status: 'APPROVAL_STORAGE_UNAVAILABLE', execution_id: execId, payload_hash: gData.payload_hash, reason: 'Approval wajib disimpan, tetapi database UJANG belum siap.' };
             }
-            await logAudit('POLICY_GATE_DENIED', `[${execId}] ${tool}: ${gData.reason || gData.status}`, 'BLOCKED');
-            return { ok: false, status: gData.status || 'BLOCKED', execution_id: execId, payload_hash: gData.payload_hash, reason: gData.reason || 'Ditolak backend policy gate.' };
+            const shortHash = String(gData.payload_hash || '').slice(0, 16);
+            const { error: approvalError } = await state.supabase.from('ujang_approvals').insert({
+              owner_id: state.user.id,
+              requester: 'UJANG MASTER',
+              action_summary: `[${execId}] [${shortHash}] ${tool}: ${JSON.stringify(args).slice(0, 180)}`,
+              action_type: tool,
+              payload_hash: gData.payload_hash,
+              risk_level: gData.risk || pol.risk,
+              status: 'WAITING APPROVAL'
+            });
+            if (approvalError) {
+              return { ok: false, status: 'APPROVAL_CREATE_FAILED', execution_id: execId, payload_hash: gData.payload_hash, reason: approvalError.message || 'Gagal menyimpan permintaan approval.' };
+            }
           }
-        } catch (err) {
-          return { ok: false, status: 'STOP_STATE_UNKNOWN', execution_id: execId, reason: 'Backend policy gate tidak terjangkau (fail-closed): ' + err.message };
+          await logAudit('POLICY_GATE_DENIED', `[${execId}] ${tool}: ${gData.reason || gData.status}`, 'BLOCKED');
+          return { ok: false, status: gData.status || 'BLOCKED', execution_id: execId, payload_hash: gData.payload_hash, reason: gData.reason || 'Ditolak backend policy gate.' };
         }
+      } catch (err) {
+        return { ok: false, status: 'STOP_STATE_UNKNOWN', execution_id: execId, reason: 'Backend policy gate tidak terjangkau (fail-closed): ' + err.message };
       }
       const nativeOk = hasNativeBridge();
       if (tool === 'list_installed_apps') {
