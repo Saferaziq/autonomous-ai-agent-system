@@ -698,6 +698,23 @@
       #mainContent{padding:18px 14px 36px!important}
       #appShell>header{padding-left:14px!important;padding-right:14px!important}
     }
+    /* V3.1 consistency layer across legacy business and operations pages */
+    #mainContent{min-width:0}
+    #mainContent h1,#mainContent h2,#mainContent h3{color:#edf5ff}
+    #mainContent .nf-welcome,#mainContent .nf-dashboard .panel{background:rgba(13,17,29,.78)!important;border:1px solid var(--border)!important;box-shadow:0 14px 42px rgba(0,0,0,.2)!important}
+    #mainContent .nf-eyebrow,#mainContent .nf-section-kicker{color:#71eafa!important;letter-spacing:.15em}
+    #mainContent .panel [class*="text-[#9CA3AF]"],#mainContent .panel [class*="text-slate-500"]{color:#8997ad!important}
+    #mainContent .panel [class*="bg-white"],#mainContent .panel [class*="bg-[#fff"],#mainContent .panel [class*="bg-[#F"]{background:rgba(255,255,255,.045)!important}
+    #mainContent .rounded-xl.border,#mainContent .rounded-2xl.border{border-color:var(--border)!important}
+    #mainContent button:not(:disabled){transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease,transform .16s ease}
+    #mainContent button:focus-visible,#ccDrawer button:focus-visible{outline:2px solid rgba(0,234,255,.78)!important;outline-offset:2px}
+    #mainContent table{color:var(--ink)}
+    #mainContent table th{color:#8b9ab0!important;border-color:var(--border)!important}
+    #mainContent table td{border-color:rgba(255,255,255,.055)!important}
+    #mainContent .overflow-x-auto{scrollbar-width:thin}
+    #mainContent pre,#mainContent code{border-color:var(--border)}
+    #mainContent .nf-welcome{border-radius:18px!important}
+    @media(max-width:767px){#mainContent .nf-dashboard{gap:14px}#mainContent .nf-welcome{padding:18px!important}#mainContent .overflow-x-auto table{min-width:620px}}
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
   </style>
 
@@ -1752,7 +1769,7 @@
       else if (state.tab === 'v31-prd') renderV31Prd(main);
       else if (state.tab === 'v31-router') renderV31Router(main);
       else if (state.tab === 'v31-terminal') renderV31Terminal(main);
-      if (state.tab === 'home') renderHome(main);
+      else if (state.tab === 'home') renderHome(main);
       else if (state.tab === 'live-office') renderLiveOffice(main);
       else if (state.tab === 'chat') renderChat(main);
       else if (state.tab === 'tasks') renderTasks(main);
@@ -4332,6 +4349,21 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
       { section:'GOVERNANCE', label:'Security & QA', tab:'sec' },
       { section:'GOVERNANCE', label:'Master Modules', tab:'mod-reg' },
       { section:'SYSTEM', label:'UJANG Command Console', tab:'chat' },
+      { section:'KNOWLEDGE', label:'Memory Center', tab:'memory' },
+      { section:'KNOWLEDGE', label:'Research Center', tab:'research' },
+      { section:'PLATFORM', label:'Integration Center', tab:'connectors' },
+      { section:'PLATFORM', label:'Voice Interface', tab:'voice' },
+      { section:'PLATFORM', label:'Agent Rental', tab:'agent-market' },
+      { section:'GOVERNANCE', label:'Security & QA', tab:'sec' },
+      { section:'GOVERNANCE', label:'Owner Identity', tab:'owner-id' },
+      { section:'GOVERNANCE', label:'Audit & Logs', tab:'logs' },
+      { section:'GOVERNANCE', label:'Notifications', tab:'notif' },
+      { section:'DEVELOPER', label:'Agent Registry', tab:'registry' },
+      { section:'DEVELOPER', label:'Agent Factory', tab:'agent-factory' },
+      { section:'DEVELOPER', label:'Skill Evolution', tab:'skill-evo' },
+      { section:'DEVELOPER', label:'GitHub Workspace', tab:'dev-ws' },
+      { section:'DEVELOPER', label:'Backup & Recovery', tab:'backup' },
+      { section:'DELIVERY', label:'Proposal Workspace', tab:'proposal' },
       { section:'SYSTEM', label:'Settings', tab:'settings' }
     ];
     function renderDrawerNav(filter = '') {
