@@ -45,3 +45,11 @@ test("malformed action and args are rejected", () => {
   assert.equal(evaluatePolicy({ action: "", args: {}, division: "MASTER" }).status, "ACTION_INVALID");
   assert.equal(evaluatePolicy({ action: "web_search", args: [], division: "MASTER" }).status, "ARGS_INVALID");
 });
+
+test("live Indonesian agent role labels map to the five governed divisions", () => {
+  assert.equal(normalizeDivision("Memimpin prospek, pipeline & negosiasi"), "SALES_CRM");
+  assert.equal(normalizeDivision("Memimpin biaya, margin >50%, pajak & cash flow"), "FINANCE");
+  assert.equal(normalizeDivision("Arsitektur, coding, debugging & build"), "DEVELOPER");
+  assert.equal(normalizeDivision("Testing, audit izin & keamanan sistem"), "SECURITY_QA");
+  assert.equal(normalizeDivision("Riset web, GitHub & verifikasi sumber"), "RESEARCH_CORE");
+});
