@@ -22,7 +22,7 @@ const APPROVED_MIGRATION_ALLOWLIST = new Set([
   'ujang_v4_0_final_consolidated.sql'
 ]);
 
-function validateReadOnlySelect(sql) {
+export function validateReadOnlySelect(sql) {
   const trimmed = String(sql || '').trim();
   if (!trimmed) return { ok: false, reason: 'SQL query kosong.' };
   // Reject comments and stacked/multi-statements
