@@ -125,6 +125,38 @@ export default async function handler(req, res) {
     });
   }
 
+  // Apply the Owner's active database policy rules as an additional restrictive layer.
+  const rulesRes = await fetch(
+    `${sbUrl}/rest/v1/ujang_policy_rules?select=rule_code,target_tool,risk_level,require_approval,allowed_roles,active&owner_id=eq.${encodeURIComponent(user.id)}&active=eq.true`,
+    { headers: { apikey: sbAnon, Authorization: `Bearer ${bearer}` } }
+  );
+  if (!rulesRes.ok) {
+    return res.status(503).json({ ok: false, allowed: false, status: 'POLICY_STATE_UNKNOWN', execution_id: executionId, reason: 'Aturan kebijakan Owner tidak dapat dibaca (fail-closed).' });
+  }
+  const policyRules = await rulesRes.json().catch(() => null);
+  if (!Array.isArray(policyRules)) {
+    return res.status(503).json({ ok: false, allowed: false, status: 'POLICY_STATE_UNKNOWN', execution_id: executionId, reason: 'Format aturan kebijakan Owner tidak valid (fail-closed).' });
+  }
+  const matchingRules = policyRules.filter(rule => rule && rule.active === true && (rule.target_tool === '*' || rule.target_tool === action));
+  for (const rule of matchingRules) {
+    const roles = Array.isArray(rule.allowed_roles) ? rule.allowed_roles.map(value => String(value).toUpperCase()) : [];
+    if (roles.length && !roles.some(role => ['OWNER','MASTER'].includes(role))) {
+      return res.status(403).json({
+        ok: false, allowed: false, status: 'POLICY_ROLE_FORBIDDEN', execution_id: executionId,
+        reason: `Aturan ${rule.rule_code || 'OWNER_POLICY'} tidak mengizinkan requester Owner.`
+      });
+    }
+  }
+  const riskRank = { LOW: 0, MEDIUM: 1, HIGH: 2, CRITICAL: 3 };
+  for (const rule of matchingRules) {
+    const ruleRisk = String(rule.risk_level || 'CRITICAL').toUpperCase();
+    if (riskRank[ruleRisk] === undefined) {
+      return res.status(503).json({ ok: false, allowed: false, status: 'POLICY_STATE_INVALID', execution_id: executionId, reason: 'Risk level pada aturan Owner tidak valid.' });
+    }
+    if (riskRank[ruleRisk] > riskRank[policy.risk || 'CRITICAL']) policy.risk = ruleRisk;
+    if (rule.require_approval === true) policy.requireApproval = true;
+  }
+
   // Every execution is gated by current Emergency STOP, Master STOP and Agent STOP state.
   const stopCheck = await checkRuntimeStops({ sbUrl, sbAnon, bearer, ownerId: user.id, agentId });
   if (!stopCheck.ok) {
