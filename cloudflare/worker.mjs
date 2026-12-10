@@ -217,14 +217,16 @@ async function executeOneTask(env) {
       );
       if (!Array.isArray(failed) || failed.length !== 1) {
         console.log("STALE_EXECUTION_FAILURE_DISCARDED", task.id, executionId);
-      } else {
-        console.log(retryScheduled ? "TASK_RETRY_SCHEDULED" : "TASK_RETRY_EXHAUSTED", task.id, nextRetryCount);
+        await writeHeartbeat(env, "IDLE");
+        return;
       }
+      console.log(retryScheduled ? "TASK_RETRY_SCHEDULED" : "TASK_RETRY_EXHAUSTED", task.id, nextRetryCount);
+      await writeHeartbeat(env, retryScheduled ? "RETRY_WAIT" : "ERROR");
+      return;
     } catch (saveError) {
       console.error("TASK_FAILURE_WRITE_FAILED", saveError.message);
+      throw saveError;
     }
-    await writeHeartbeat(env, "LOCKDOWN");
-    throw error;
   }
 }
 
