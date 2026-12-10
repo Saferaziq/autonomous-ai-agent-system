@@ -114,19 +114,55 @@ async function generateText(env, prompt) {
   throw new Error("NO_AI_PROVIDER_CONFIGURED_OR_PROVIDER_FAILED");
 }
 
+async function dependenciesVerified(env, owner, dependencies) {
+  if (dependencies == null) return true;
+  if (!Array.isArray(dependencies)) return false;
+  if (dependencies.length === 0) return true;
+  const ids = [...new Set(dependencies.map(value => String(value || "").trim()))];
+  if (ids.length !== dependencies.length || ids.some(id => !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))) {
+    return false;
+  }
+  const rows = await db(
+    env,
+    "ujang_tasks",
+    `select=id,status,qa_status&owner_id=eq.${owner}&id=in.(${ids.join(",")})`
+  );
+  if (!Array.isArray(rows) || rows.length !== ids.length) return false;
+  const byId = new Map(rows.map(row => [row.id, row]));
+  return ids.every(id => {
+    const row = byId.get(id);
+    return row && row.status === "VERIFIED" && ["PASSED","VERIFIED"].includes(String(row.qa_status || "").toUpperCase());
+  });
+}
+
 async function executeOneTask(env) {
   const owner = encodeURIComponent(env.UJANG_OWNER_USER_ID);
   const tasks = await db(
     env,
     "ujang_tasks",
-    `select=id,title,objective,owner_id,status,locked_by,lease_expires_at,retry_count&owner_id=eq.${owner}&status=eq.IN%20PROGRESS&and=(retry_count.lt.${MAX_TASK_ATTEMPTS},or(locked_by.is.null,lease_expires_at.lt.${encodeURIComponent(new Date().toISOString())}))&order=created_at.asc&limit=1`
+    `select=id,title,objective,owner_id,status,locked_by,lease_expires_at,retry_count,dependencies&owner_id=eq.${owner}&status=eq.IN%20PROGRESS&and=(retry_count.lt.${MAX_TASK_ATTEMPTS},or(locked_by.is.null,lease_expires_at.lt.${encodeURIComponent(new Date().toISOString())}))&order=created_at.asc&limit=10`
   );
   if (!Array.isArray(tasks) || tasks.length === 0) {
     await writeHeartbeat(env, "IDLE");
     return;
   }
 
-  const task = tasks[0];
+  let task = null;
+  for (const candidate of tasks) {
+    let ready = false;
+    try {
+      ready = await dependenciesVerified(env, owner, candidate.dependencies);
+    } catch (error) {
+      console.error("TASK_DEPENDENCY_CHECK_FAILED", candidate.id, error.message);
+      continue;
+    }
+    if (ready) { task = candidate; break; }
+    console.log("TASK_BLOCKED_BY_DEPENDENCIES", candidate.id);
+  }
+  if (!task) {
+    await writeHeartbeat(env, "BLOCKED_DEPENDENCY");
+    return;
+  }
   const executionId = `cf_${crypto.randomUUID()}`;
   const retryCount = Number.isInteger(Number(task.retry_count)) ? Number(task.retry_count) : 0;
   if (retryCount >= MAX_TASK_ATTEMPTS) return;

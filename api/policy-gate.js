@@ -3,74 +3,30 @@ import {
   applyStrictCors,
   verifyOwnerSession,
   checkRuntimeStops,
-  safeHashEqual,
-  FORBIDDEN_HRD_KAS_REGEX
+  safeHashEqual
 } from './_security.js';
-
-const HIGH_RISK_TOOLS = new Set([
-  'gmail_draft', 'webhook_call', 'run_js_sandbox', 'click_text', 'input_text',
-  'open_app', 'create_repo', 'upsert_file'
-]);
-
-const CRITICAL_TOOLS = new Set([
-  'create_agent', 'run_migration', 'delete_email', 'transfer_ownership', 'modify_owner_identity'
-]);
-
-const ANTI_TAKEOVER_PATTERNS = [
-  /ujang_owner_identity/i,
-  /transfer.*owner/i,
-  /change.*owner_id/i,
-  /grant.*owner/i,
-  /escalat.*privilege/i,
-  FORBIDDEN_HRD_KAS_REGEX
-];
-
-const DIVISION_ALLOWED_TOOLS = {
-  SALES_CRM: new Set([
-    'web_search', 'browse_url', 'crm_action', 'gmail_list', 'gmail_read',
-    'gmail_draft', 'drive_search', 'drive_create', 'drive_read',
-    'supabase_query', 'handoff_task', 'update_task', 'save_memory'
-  ]),
-  DEVELOPER: new Set([
-    'github_action', 'supabase_query', 'supabase_admin', 'manage_skill',
-    'web_search', 'browse_url', 'drive_search', 'drive_create', 'drive_read',
-    'run_js_sandbox', 'handoff_task', 'update_task', 'save_memory'
-  ]),
-  FINANCE: new Set([
-    'crm_action', 'drive_search', 'drive_create', 'drive_read',
-    'gmail_list', 'gmail_read', 'supabase_query', 'handoff_task', 'update_task', 'save_memory'
-  ]),
-  SECURITY_QA: new Set([
-    'supabase_query', 'device_diagnostic', 'read_screen', 'read_notifications',
-    'take_screenshot', 'web_search', 'browse_url', 'handoff_task', 'update_task', 'save_memory'
-  ]),
-  RESEARCH_CORE: new Set([
-    'web_search', 'browse_url', 'drive_search', 'drive_create', 'drive_read',
-    'save_memory', 'supabase_query', 'handoff_task', 'update_task'
-  ])
-};
-
-function normalizeDivision(rawDivision) {
-  const d = String(rawDivision || '').trim().toUpperCase();
-  if (!d || d === 'UJANG MASTER' || d === 'UJANG_MASTER' || d === 'OWNER' || d === 'ALL') return 'MASTER';
-  if (d.includes('SALES') || d.includes('MARKETING') || d.includes('CRM')) return 'SALES_CRM';
-  if (d.includes('DEV') || d.includes('TECH') || d.includes('INFRA')) return 'DEVELOPER';
-  if (d.includes('FIN') || d.includes('KEUANGAN')) return 'FINANCE';
-  if (d.includes('SEC') || d.includes('QA') || d.includes('AUDIT')) return 'SECURITY_QA';
-  if (d.includes('RES') || d.includes('RISET')) return 'RESEARCH_CORE';
-  return d;
-}
+import { evaluatePolicy, normalizeDivision, applyOwnerPolicyRules } from './policy-engine.js';
 
 export function computePayloadHash(action, args = {}) {
-  const canonical = JSON.stringify({ action: String(action || ''), args: args || {} });
+  const payloadArgs = args && typeof args === 'object' && !Array.isArray(args) ? { ...args } : (args || {});
+  // Approval and agent-routing metadata must not change the approved business payload.
+  if (payloadArgs && typeof payloadArgs === 'object' && !Array.isArray(payloadArgs)) {
+    delete payloadArgs.approval_id;
+    delete payloadArgs.agent_id;
+    delete payloadArgs.division;
+    delete payloadArgs.agent_role;
+  }
+  const canonical = JSON.stringify({ action: String(action || ''), args: payloadArgs });
   return crypto.createHash('sha256').update(canonical).digest('hex');
 }
 
 export function classifyRisk(action) {
-  const a = String(action || '').trim();
-  if (CRITICAL_TOOLS.has(a)) return { risk: 'CRITICAL', requireApproval: true };
-  if (HIGH_RISK_TOOLS.has(a)) return { risk: 'HIGH', requireApproval: true };
-  return { risk: 'LOW', requireApproval: false };
+  const decision = evaluatePolicy({ action, args: {}, division: 'MASTER' });
+  return {
+    risk: decision.risk || 'CRITICAL',
+    requireApproval: decision.requireApproval !== false,
+    known: decision.status !== 'TOOL_NOT_REGISTERED'
+  };
 }
 
 export default async function handler(req, res) {
@@ -93,94 +49,133 @@ export default async function handler(req, res) {
   } catch {
     return res.status(400).json({ ok: false, status: 'BAD_REQUEST', reason: 'JSON tidak valid.' });
   }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return res.status(400).json({ ok: false, allowed: false, status: 'BAD_REQUEST', reason: 'Body harus berupa object JSON.' });
+  }
 
   const action = String(body.action || '').trim();
-  const args = body.args || {};
+  const args = body.args === undefined ? {} : body.args;
   const agentId = String(body.agent_id || '').trim();
-  const division = normalizeDivision(body.division || body.agent_role || '');
+  let division = body.division || body.agent_role || 'MASTER';
   const executionId = String(body.execution_id || ('EX-' + Date.now().toString(36).toUpperCase()));
   const approvalId = String(body.approval_id || '').trim();
-  const payloadStr = JSON.stringify({ action, args });
   const payloadHash = computePayloadHash(action, args);
 
-  // 1. Anti-Takeover & APK 1 (HRD/Kas) Isolation Enforcement
-  for (const pat of ANTI_TAKEOVER_PATTERNS) {
-    if (pat.test(payloadStr)) {
+  // Agent identity and division are resolved from the Owner-scoped database row, never trusted from the browser.
+  if (agentId) {
+    try {
+      const agentRes = await fetch(
+        `${sbUrl}/rest/v1/ujang_agents?select=id,role,status&owner_id=eq.${encodeURIComponent(user.id)}&id=eq.${encodeURIComponent(agentId)}&limit=1`,
+        { headers: { apikey: sbAnon, Authorization: `Bearer ${bearer}` } }
+      );
+      if (!agentRes.ok) {
+        return res.status(503).json({ ok: false, allowed: false, status: 'STOP_STATE_UNKNOWN', execution_id: executionId, reason: 'Identitas agen tidak dapat diverifikasi.' });
+      }
+      const agentRows = await agentRes.json();
+      const agent = Array.isArray(agentRows) ? agentRows[0] : null;
+      if (!agent) {
+        return res.status(403).json({ ok: false, allowed: false, status: 'AGENT_NOT_FOUND', execution_id: executionId, reason: 'Agen tidak ditemukan pada akun Owner.' });
+      }
+      if (['PAUSED', 'DISABLED'].includes(String(agent.status || '').toUpperCase())) {
+        return res.status(403).json({ ok: false, allowed: false, status: 'AGENT_STOPPED', execution_id: executionId, reason: 'Agen sedang dihentikan.' });
+      }
+      const actualDivision = normalizeDivision(agent.role);
+      if (!actualDivision || actualDivision === 'MASTER') {
+        return res.status(403).json({ ok: false, allowed: false, status: 'AGENT_ROLE_UNKNOWN', execution_id: executionId, reason: 'Role agen tidak terpetakan ke divisi yang diizinkan.' });
+      }
+      const requestedDivision = normalizeDivision(division);
+      if (division && requestedDivision && requestedDivision !== 'MASTER' && requestedDivision !== actualDivision) {
+        return res.status(403).json({ ok: false, allowed: false, status: 'AGENT_DIVISION_MISMATCH', execution_id: executionId, reason: 'Divisi dari klien tidak cocok dengan role agen di database.' });
+      }
+      division = actualDivision;
+    } catch {
+      return res.status(503).json({ ok: false, allowed: false, status: 'STOP_STATE_UNKNOWN', execution_id: executionId, reason: 'Gagal memverifikasi identitas agen (fail-closed).' });
+    }
+  } else if (normalizeDivision(division) !== 'MASTER') {
+    return res.status(403).json({ ok: false, allowed: false, status: 'AGENT_ID_REQUIRED', execution_id: executionId, reason: 'Eksekusi atas nama divisi agen wajib menyertakan agent_id terverifikasi.' });
+  }
+
+  const policy = evaluatePolicy({ action, args, division });
+  if (!policy.allowed) {
+    if (policy.status === 'SECURITY_INCIDENT') {
       await fetch(`${sbUrl}/rest/v1/ujang_security_events`, {
         method: 'POST',
         headers: { apikey: sbAnon, Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          owner_id: user.id,
-          actor: 'POLICY_GATE',
-          event_code: 'ANTI_TAKEOVER_BLOCKED',
+          owner_id: user.id, actor: 'POLICY_GATE', event_code: 'POLICY_SECURITY_BLOCKED',
           severity: 'SECURITY_INCIDENT',
-          detail: `[${executionId}] Percobaan akses/modifikasi terlarang pada action=${action}`
+          detail: `[${executionId}] Policy memblokir action=${action}`
         })
       }).catch(() => {});
-      return res.status(403).json({
-        ok: false,
-        allowed: false,
-        status: 'SECURITY_INCIDENT',
-        execution_id: executionId,
-        reason: 'DIBLOKIR ANTI-TAKEOVER / ISOLASI: Perubahan kepemilikan, eskalasi hak Owner, atau akses tabel Kas/HRD dilarang.'
-      });
-    }
-  }
-
-  // 2. Division Role-Based Access Control (Tahap 5 Agent Integration)
-  if (division !== 'MASTER' && DIVISION_ALLOWED_TOOLS[division]) {
-    if (!DIVISION_ALLOWED_TOOLS[division].has(action)) {
+    } else {
       await fetch(`${sbUrl}/rest/v1/ujang_audit_logs`, {
         method: 'POST',
         headers: { apikey: sbAnon, Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          owner_id: user.id,
-          actor: division,
-          event_type: 'DIVISION_POLICY_BLOCKED',
-          detail: `[${executionId}] Divisi ${division} ditolak menjalankan tool ${action}`,
+          owner_id: user.id, actor: policy.division || String(division),
+          event_type: 'POLICY_GATE_BLOCKED',
+          detail: `[${executionId}] ${policy.status}: action=${action}`,
           status: 'BLOCKED'
         })
       }).catch(() => {});
-      return res.status(403).json({
-        ok: false,
-        allowed: false,
-        status: 'DIVISION_FORBIDDEN',
-        division,
-        execution_id: executionId,
-        reason: `Divisi ${division} tidak memiliki kewenangan untuk menjalankan tool "${action}".`
-      });
     }
-  }
-
-  // 3. Master STOP + Emergency STOP + Agent STOP Fail-Closed Check
-  const stopCheck = await checkRuntimeStops({ sbUrl, sbAnon, bearer, ownerId: user.id, agentId });
-  if (!stopCheck.ok) {
-    return res.status(stopCheck.status).json({
-      ok: false,
-      allowed: false,
-      status: stopCheck.code,
-      execution_id: executionId,
-      reason: stopCheck.reason
+    return res.status(403).json({
+      ok: false, allowed: false, status: policy.status, risk: policy.risk || 'CRITICAL',
+      division: policy.division || null, execution_id: executionId, reason: policy.reason
     });
   }
 
-  // 4. Risk Evaluation & Bound Single-Use Approval Verification (aligned to live ujang_approvals)
-  const { risk, requireApproval } = classifyRisk(action);
-  if (!requireApproval) {
-    return res.status(200).json({ ok: true, allowed: true, risk, division, requireApproval: false, execution_id: executionId, payload_hash: payloadHash });
+  // Apply active database policy rules as an additional restrictive layer.
+  const rulesRes = await fetch(
+    `${sbUrl}/rest/v1/ujang_policy_rules?select=rule_code,target_tool,risk_level,require_approval,allowed_roles,active&owner_id=eq.${encodeURIComponent(user.id)}&active=eq.true`,
+    { headers: { apikey: sbAnon, Authorization: `Bearer ${bearer}` } }
+  );
+  if (!rulesRes.ok) {
+    return res.status(503).json({ ok: false, allowed: false, status: 'POLICY_STATE_UNKNOWN', execution_id: executionId, reason: 'Aturan kebijakan Owner tidak dapat dibaca (fail-closed).' });
+  }
+  const policyRules = await rulesRes.json().catch(() => null);
+  const governedPolicy = applyOwnerPolicyRules(policy, policyRules, 'OWNER', action);
+  if (!governedPolicy.allowed) {
+    return res.status(403).json({ ok: false, allowed: false, status: governedPolicy.status, execution_id: executionId, reason: governedPolicy.reason });
+  }
+  policy.risk = governedPolicy.risk;
+  policy.requireApproval = governedPolicy.requireApproval;
+
+  if (agentId) {
+    const capabilityRes = await fetch(
+      `${sbUrl}/rest/v1/ujang_agent_capabilities?select=id&owner_id=eq.${encodeURIComponent(user.id)}&agent_id=eq.${encodeURIComponent(agentId)}&capability_code=eq.${encodeURIComponent(action)}&verified=eq.true&limit=1`,
+      { headers: { apikey: sbAnon, Authorization: `Bearer ${bearer}` } }
+    );
+    if (!capabilityRes.ok) {
+      return res.status(503).json({ ok: false, allowed: false, status: 'AGENT_CAPABILITY_STATE_UNKNOWN', execution_id: executionId, reason: 'Capability agen tidak dapat diverifikasi.' });
+    }
+    const capabilityRows = await capabilityRes.json().catch(() => null);
+    if (!Array.isArray(capabilityRows) || capabilityRows.length !== 1) {
+      return res.status(403).json({ ok: false, allowed: false, status: 'AGENT_CAPABILITY_UNVERIFIED', execution_id: executionId, reason: `Agen belum memiliki capability ${action} yang diverifikasi.` });
+    }
+  }
+
+  // Every execution is gated by current Emergency STOP, Master STOP and Agent STOP state.
+  const stopCheck = await checkRuntimeStops({ sbUrl, sbAnon, bearer, ownerId: user.id, agentId });
+  if (!stopCheck.ok) {
+    return res.status(stopCheck.status).json({
+      ok: false, allowed: false, status: stopCheck.code, execution_id: executionId, reason: stopCheck.reason
+    });
+  }
+
+  if (!policy.requireApproval) {
+    return res.status(200).json({
+      ok: true, allowed: true, status: 'POLICY_ALLOWED', risk: policy.risk,
+      division: policy.division, requireApproval: false, execution_id: executionId, payload_hash: payloadHash
+    });
   }
 
   if (!approvalId) {
     return res.status(403).json({
-      ok: false,
-      allowed: false,
-      status: 'WAITING_APPROVAL',
-      risk,
-      division,
-      requireApproval: true,
-      execution_id: executionId,
+      ok: false, allowed: false, status: 'WAITING_APPROVAL', risk: policy.risk,
+      division: policy.division, requireApproval: true, execution_id: executionId,
       payload_hash: payloadHash,
-      reason: `Aksi risiko ${risk} (${action}) wajib memiliki approval Owner yang terikat pada payload_hash penuh.`
+      reason: `Aksi risiko ${policy.risk} (${action}) wajib memiliki approval Owner yang terikat pada payload_hash penuh.`
     });
   }
 
@@ -194,45 +189,35 @@ export default async function handler(req, res) {
     }
     const rows = await aRes.json();
     const rec = Array.isArray(rows) ? rows[0] : null;
-    if (!rec || rec.status !== 'APPROVED') {
-      return res.status(403).json({ ok: false, allowed: false, status: 'FORBIDDEN', reason: 'Approval tidak ditemukan atau belum disetujui Owner.' });
-    }
-    if (rec.owner_id !== user.id) {
-      return res.status(403).json({ ok: false, allowed: false, status: 'FORBIDDEN', reason: 'Owner approval tidak cocok.' });
+    if (!rec || rec.status !== 'APPROVED' || rec.owner_id !== user.id) {
+      return res.status(403).json({ ok: false, allowed: false, status: 'FORBIDDEN', reason: 'Approval tidak ditemukan, belum disetujui, atau bukan milik Owner.' });
     }
     if (String(rec.action_type || '').toUpperCase() === 'CONSUMED') {
       return res.status(403).json({ ok: false, allowed: false, status: 'APPROVAL_REPLAY', reason: 'Approval sudah pernah digunakan (single-use anti-replay).' });
     }
 
-    const nowMs = Date.now();
-    const expMs = rec.expires_at ? new Date(rec.expires_at).getTime() : (new Date(rec.created_at).getTime() + 15 * 60 * 1000);
-    if (!expMs || Number.isNaN(expMs) || nowMs > expMs) {
-      return res.status(403).json({ ok: false, allowed: false, status: 'APPROVAL_EXPIRED', reason: 'Approval sudah kedaluwarsa.' });
+    const createdMs = new Date(rec.created_at).getTime();
+    const expMs = rec.expires_at ? new Date(rec.expires_at).getTime() : createdMs + 15 * 60 * 1000;
+    if (!Number.isFinite(expMs) || !Number.isFinite(createdMs) || Date.now() > expMs) {
+      return res.status(403).json({ ok: false, allowed: false, status: 'APPROVAL_EXPIRED', reason: 'Approval sudah kedaluwarsa atau timestamp tidak valid.' });
     }
-
     if (!safeHashEqual(rec.payload_hash, payloadHash)) {
       return res.status(403).json({
-        ok: false,
-        allowed: false,
-        status: 'PAYLOAD_MISMATCH',
+        ok: false, allowed: false, status: 'PAYLOAD_MISMATCH',
         reason: 'Approval ditolak: full SHA-256 payload_hash tidak cocok dengan aksi yang diminta.'
       });
     }
 
-    // Atomic single-use consume on live ujang_approvals (using action_type='CONSUMED')
+    // Conditional PATCH is the single-use compare-and-set; exactly one returned row is required.
     const consumeRes = await fetch(
       `${sbUrl}/rest/v1/ujang_approvals?id=eq.${encodeURIComponent(approvalId)}&owner_id=eq.${encodeURIComponent(user.id)}&status=eq.APPROVED&action_type=neq.CONSUMED`,
       {
         method: 'PATCH',
         headers: {
-          apikey: sbAnon,
-          Authorization: `Bearer ${bearer}`,
-          'Content-Type': 'application/json',
+          apikey: sbAnon, Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json',
           Prefer: 'return=representation'
         },
-        body: JSON.stringify({
-          action_type: 'CONSUMED'
-        })
+        body: JSON.stringify({ action_type: 'CONSUMED' })
       }
     );
     if (!consumeRes.ok) {
@@ -242,16 +227,9 @@ export default async function handler(req, res) {
     if (!Array.isArray(consumedRows) || consumedRows.length !== 1) {
       return res.status(403).json({ ok: false, allowed: false, status: 'APPROVAL_REPLAY', reason: 'Approval sudah dikonsumsi oleh permintaan lain.' });
     }
-
     return res.status(200).json({
-      ok: true,
-      allowed: true,
-      risk,
-      division,
-      execution_id: executionId,
-      payload_hash: payloadHash,
-      approval_id: approvalId,
-      consumed: true
+      ok: true, allowed: true, status: 'POLICY_ALLOWED', risk: policy.risk, division: policy.division,
+      execution_id: executionId, payload_hash: payloadHash, approval_id: approvalId, consumed: true
     });
   } catch {
     return res.status(503).json({ ok: false, allowed: false, status: 'FAILED', reason: 'Error saat memverifikasi approval.' });

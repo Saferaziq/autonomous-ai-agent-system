@@ -2102,6 +2102,28 @@ Accessibility: ${d.accessibilityEnabled ? 'AKTIF' : 'OFF'} · Notif Listener: ${
       };
     }
 
+    function policyDivisionForTool(tool) {
+      if (['list_installed_apps','open_app','read_screen','click_text','input_text','scroll_screen','press_back','device_diagnostic','read_notifications','take_screenshot'].includes(tool)) return 'SECURITY_QA';
+      if (['github_action','supabase_admin','supabase_query','manage_skill','run_js_sandbox','create_repo','upsert_file','webhook_call','create_task','handoff_task','update_task'].includes(tool)) return 'DEVELOPER';
+      if (['crm_action','gmail_draft','drive_create'].includes(tool)) return 'SALES_CRM';
+      if (['web_search','browse_url','gmail_list','gmail_read','drive_search','drive_read','save_memory'].includes(tool)) return 'RESEARCH_CORE';
+      if (['request_approval','create_agent','run_migration','delete_email','transfer_ownership','modify_owner_identity','delete_record','delete_task','execute_sql','run_shell','deploy_production'].includes(tool)) return 'MASTER';
+      return 'MASTER';
+    }
+
+    function findPolicyAgent(division) {
+      const patterns = {
+        SALES_CRM: /brand|konten|seo|campaign|onboarding|support|retensi|prospek|pipeline|negosiasi|strategi/i,
+        DEVELOPER: /arsitektur|coding|debugging|build|development|task manager|delegator|scope|timeline|milestone|vps|cloud|deployment|backup/i,
+        FINANCE: /biaya|pajak|margin|cash flow|kalkulasi/i,
+        SECURITY_QA: /accessibility|device diagnostic|security|incident response|testing|audit izin/i,
+        RESEARCH_CORE: /riset|research|due diligence|verifikasi sumber|ai provider/i
+      };
+      const pattern = patterns[division];
+      if (!pattern) return null;
+      return (state.agents || []).find(agent => pattern.test(`${agent.role || ''} ${agent.name || ''}`)) || null;
+    }
+
     async function executeAgentTool(tool, args = {}) {
       const execId = genExecId();
       const pol = evaluateActionPolicy(tool, args);
@@ -2109,32 +2131,51 @@ Accessibility: ${d.accessibilityEnabled ? 'AKTIF' : 'OFF'} · Notif Listener: ${
         await logAudit('POLICY_BLOCKED', `[${execId}] ${tool}: ${pol.reason}`, 'BLOCKED');
         return { ok: false, status: 'BLOCKED', execution_id: execId, reason: pol.reason };
       }
-      if (pol.requireApproval) {
-        try {
-          const hdrs = { 'Content-Type': 'application/json', ...(await getOwnerAuthHeaders()) };
-          const gRes = await fetch('/api/policy-gate', {
-            method: 'POST',
-            headers: hdrs,
-            body: JSON.stringify({ action: tool, args, execution_id: execId, approval_id: args.approval_id || '' })
-          });
-          const gData = await gRes.json().catch(() => ({ ok: false, status: 'FAILED', reason: 'Policy gate response invalid' }));
-          if (!gRes.ok || !gData.allowed) {
-            if (gData.status === 'WAITING_APPROVAL' && state.schemaReady && state.user) {
-              const shortHash = String(gData.payload_hash || '').slice(0, 16);
-              await state.supabase.from('ujang_approvals').insert({
-                owner_id: state.user.id,
-                requester: 'UJANG MASTER',
-                action_summary: `[${execId}] [${shortHash}] ${tool}: ${JSON.stringify(args).slice(0, 180)}`,
-                risk_level: pol.risk,
-                status: 'WAITING APPROVAL'
-              });
-            }
-            await logAudit('POLICY_GATE_DENIED', `[${execId}] ${tool}: ${gData.reason || gData.status}`, 'BLOCKED');
-            return { ok: false, status: gData.status || 'BLOCKED', execution_id: execId, payload_hash: gData.payload_hash, reason: gData.reason || 'Ditolak backend policy gate.' };
-          }
-        } catch (err) {
-          return { ok: false, status: 'STOP_STATE_UNKNOWN', execution_id: execId, reason: 'Backend policy gate tidak terjangkau (fail-closed): ' + err.message };
+      // Server-side policy is mandatory for every tool, including LOW-risk/read-only actions.
+      try {
+        const hdrs = { 'Content-Type': 'application/json', ...(await getOwnerAuthHeaders()) };
+        const division = policyDivisionForTool(tool);
+        const assignedAgent = division === 'MASTER' ? null : findPolicyAgent(division);
+        const agentId = String(args.agent_id || assignedAgent?.id || '').trim();
+        if (division !== 'MASTER' && !agentId) {
+          return { ok: false, status: 'AGENT_NOT_AVAILABLE', execution_id: execId, reason: `Tidak ada agen aktif yang terdaftar untuk divisi ${division}; eksekusi ditolak.` };
         }
+        const gRes = await fetch('/api/policy-gate', {
+          method: 'POST',
+          headers: hdrs,
+          body: JSON.stringify({
+            action: tool, args, execution_id: execId, approval_id: args.approval_id || '',
+            division, agent_id: agentId
+          })
+        });
+        const gData = await gRes.json().catch(() => ({ ok: false, status: 'FAILED', reason: 'Policy gate response invalid' }));
+        if (!gRes.ok || !gData.allowed) {
+          let createdApprovalId = null;
+          if (gData.status === 'WAITING_APPROVAL') {
+            if (!state.schemaReady || !state.user) {
+              return { ok: false, status: 'APPROVAL_STORAGE_UNAVAILABLE', execution_id: execId, payload_hash: gData.payload_hash, reason: 'Approval wajib disimpan, tetapi database UJANG belum siap.' };
+            }
+            const shortHash = String(gData.payload_hash || '').slice(0, 16);
+            const { data: approvalRow, error: approvalError } = await state.supabase.from('ujang_approvals').insert({
+              owner_id: state.user.id,
+              requester: 'UJANG MASTER',
+              action_summary: `[${execId}] [${shortHash}] ${tool}: ${JSON.stringify(args).slice(0, 180)}`,
+              action_type: tool,
+              payload_hash: gData.payload_hash,
+              risk_level: gData.risk || pol.risk,
+              status: 'WAITING APPROVAL'
+            }).select('id').single();
+            if (approvalError) {
+              return { ok: false, status: 'APPROVAL_CREATE_FAILED', execution_id: execId, payload_hash: gData.payload_hash, reason: approvalError.message || 'Gagal menyimpan permintaan approval.' };
+            }
+            createdApprovalId = approvalRow?.id || null;
+            if (!createdApprovalId) return { ok: false, status: 'APPROVAL_CREATE_UNCONFIRMED', execution_id: execId, payload_hash: gData.payload_hash, reason: 'Database tidak mengembalikan ID approval.' };
+          }
+          await logAudit('POLICY_GATE_DENIED', `[${execId}] ${tool}: ${gData.reason || gData.status}`, 'BLOCKED');
+          return { ok: false, status: gData.status || 'BLOCKED', execution_id: execId, approval_id: createdApprovalId, payload_hash: gData.payload_hash, reason: gData.reason || 'Ditolak backend policy gate.' };
+        }
+      } catch (err) {
+        return { ok: false, status: 'STOP_STATE_UNKNOWN', execution_id: execId, reason: 'Backend policy gate tidak terjangkau (fail-closed): ' + err.message };
       }
       const nativeOk = hasNativeBridge();
       if (tool === 'list_installed_apps') {
