@@ -33,13 +33,14 @@ test("only low-risk steps with verified dependencies become runnable", () => {
 
 test("step transitions follow the guarded lifecycle", () => {
   const plan = createExecutionPlan(base);
-  const running = transitionStep(plan, "read", "RUNNING");
-  const draft = transitionStep(running, "read", "UNVERIFIED");
+  const running = transitionStep(plan, "read", "IN_PROGRESS");
+  const draft = transitionStep(running, "read", "COMPLETED");
   const verified = transitionStep(draft, "read", "VERIFIED", {
     evidenceUrl: "https://github.com/example/repo/actions/runs/123",
     executorId: "agent-1", verifierId: "qa-agent-2", qaStatus: "PASSED",
     verifiedAt: new Date().toISOString()
   });
   assert.equal(verified.steps[0].status, "VERIFIED");
+  assert.throws(() => transitionStep(plan, "read", "VERIFIED"), /INVALID_STEP_TRANSITION/);
   assert.throws(() => transitionStep(draft, "read", "VERIFIED"), /VERIFICATION_REJECTED/);
 });
