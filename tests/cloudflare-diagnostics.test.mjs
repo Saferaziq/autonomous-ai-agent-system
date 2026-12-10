@@ -22,16 +22,16 @@ test("Cloudflare diagnostics verify user token then list Workers read-only", asy
   assert.equal(calls.length, 2);
 });
 
-test("Cloudflare diagnostics fall back to account-owned token verification", async () => {
+test("Cloudflare diagnostics stop when the documented token verification endpoint rejects the token", async () => {
+  let calls = 0;
   const fetchImpl = async (url) => {
-    if (url.endsWith("/user/tokens/verify")) return reply(401, { success: false, errors: [{ code: 1000, message: "Invalid user token" }] });
-    if (url.includes("/accounts/") && url.endsWith("/tokens/verify")) return reply(200, { success: true, result: { status: "active" } });
-    if (url.endsWith("/workers/scripts")) return reply(200, { success: true, result: [] });
-    throw new Error("unexpected URL");
+    calls += 1;
+    assert.equal(url, "https://api.cloudflare.com/client/v4/user/tokens/verify");
+    return reply(401, { success: false, errors: [{ code: 1000, message: "Invalid API token" }] });
   };
-  const result = await diagnoseCloudflare({ fetchImpl, token: "account-token", accountId: "b".repeat(32) });
-  assert.equal(result.status, "VERIFIED");
-  assert.equal(result.token.type, "ACCOUNT");
+  const result = await diagnoseCloudflare({ fetchImpl, token: "invalid-token", accountId: "b".repeat(32) });
+  assert.equal(result.status, "TOKEN_NOT_VERIFIED");
+  assert.equal(calls, 1);
 });
 
 test("Cloudflare diagnostics distinguish missing Workers Scripts permission", async () => {
