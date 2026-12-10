@@ -136,7 +136,7 @@ test("task plan rejects agents without a verified action capability", async () =
     agent: { id: agentId, role: "Riset web, GitHub & verifikasi sumber", status: "STANDBY" },
     capabilities: false
   });
-  assert.equal(res.statusCode, 403);
+  assert.equal(res.statusCode, 403, JSON.stringify(res.body));
   assert.equal(res.body.status, "AGENT_CAPABILITY_UNVERIFIED");
   assert.equal(calls.some(call => call.url.pathname.endsWith("/ujang_task_steps") && call.method === "POST"), false);
 });
