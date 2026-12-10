@@ -49,6 +49,16 @@ DISCOVER → ANALYZE → PLAN → APPROVE → EXECUTE → VERIFY → DELIVER →
 - Native bridge code is retained until dependencies are proven safe to remove.
 
 
+## Critical database target configuration finding
+
+The existing Vercel project environment variable `SUPABASE_PROJECT_REF` was inspected without decrypting secrets. Its Production and Preview targets both reference the Supabase project `lhqinxxgwsrduzdcxpox`, whose Supabase project name is `kas_entries`. This is the isolated APK Kas project, not an identified UJANG database. The reference must not be silently accepted as UJANG's database target.
+
+- A fail-closed guard was added to the UJANG Supabase admin API and Cloudflare worker to refuse this exact Cash project reference before database requests.
+- Regression tests cover both API and worker paths and assert that no database request is sent when the Cash project reference is configured.
+- The Vercel environment variable and Cloudflare secrets have NOT been changed. No secret values were decrypted or displayed.
+- The correct UJANG Supabase project has not yet been identified among the currently connected Supabase projects. Do not replace the reference with a guessed project.
+- Until the correct UJANG project is explicitly identified and configured, the UJANG database-backed admin/worker paths must remain blocked. This is a configuration blocker, not proof that the production runtime has already picked up the new guard.
+
 ## Isolation boundaries — HRD, Cash App, and APK
 
 - NexaFlow Digital Solusi ABOS must operate only on its explicitly allowlisted business domains and tables.
