@@ -8,6 +8,10 @@ const normalized = sql.toLowerCase();
 test("task delete RPC is SECURITY INVOKER and derives ownership from auth.uid()", () => {
   assert.match(normalized, /security invoker/);
   assert.match(normalized, /auth\.uid\(\)/);
+  assert.match(normalized, /auth\.jwt\(\)\s*->>\s*'email'/);
+  assert.match(normalized, /v_expected_owner_id constant uuid/);
+  assert.match(normalized, /v_expected_owner_email constant text/);
+  assert.match(normalized, /owner_authority_required/);
   assert.match(normalized, /where t\.id = p_task_id\s+and t\.owner_id = v_owner_id/);
   assert.doesNotMatch(normalized, /security definer/);
 });
