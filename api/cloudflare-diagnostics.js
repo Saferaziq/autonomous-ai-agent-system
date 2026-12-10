@@ -33,32 +33,23 @@ export async function diagnoseCloudflare({ fetchImpl = fetch, token, accountId }
     return { ok: false, status: "INVALID_ACCOUNT_ID", reason: "CLOUDFLARE_ACCOUNT_ID must be a 32-character hexadecimal Account ID." };
   }
 
-  const verifiers = [
-    { type: "USER", url: `${API}/user/tokens/verify` },
-    { type: "ACCOUNT", url: `${API}/accounts/${encodeURIComponent(accountId)}/tokens/verify` }
-  ];
   let verified = null;
-  const verificationErrors = [];
-  for (const candidate of verifiers) {
-    try {
-      const { response, data } = await callCloudflare(fetchImpl, candidate.url, token);
-      if (response.ok && data?.success === true && String(data?.result?.status || "").toLowerCase() === "active") {
-        verified = candidate;
-        break;
-      }
-      verificationErrors.push(diagnostic(`TOKEN_VERIFY_${candidate.type}`, response.status, data));
-    } catch {
-      verificationErrors.push({ stage: `TOKEN_VERIFY_${candidate.type}`, status: "NETWORK_ERROR", message: "Could not reach Cloudflare token verification endpoint." });
+  try {
+    const { response, data } = await callCloudflare(fetchImpl, `${API}/user/tokens/verify`, token);
+    if (response.ok && data?.success === true && String(data?.result?.status || "").toLowerCase() === "active") {
+      verified = { type: "API_TOKEN" };
+    } else {
+      return {
+        ok: false,
+        status: "TOKEN_NOT_VERIFIED",
+        diagnostics: [diagnostic("TOKEN_VERIFY", response.status, data)]
+      };
     }
-  }
-
-  if (!verified) {
-    const last = verificationErrors[verificationErrors.length - 1];
+  } catch {
     return {
       ok: false,
-      status: "TOKEN_NOT_VERIFIED",
-      reason: "Cloudflare token could not be verified as active using either supported token verification endpoint.",
-      diagnostics: verificationErrors.slice(0, 2)
+      status: "CLOUDFLARE_NETWORK_ERROR",
+      reason: "Could not reach Cloudflare token verification endpoint."
     };
   }
 
