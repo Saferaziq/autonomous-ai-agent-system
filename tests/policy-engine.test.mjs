@@ -34,7 +34,7 @@ test("high and critical risk actions require Owner approval", () => {
 });
 
 test("protected HRD/KAS and Owner takeover payloads are blocked", () => {
-  for (const args of [{ table: "employees" }, { owner_id: "other-owner" }, { command: "transfer owner" }]) {
+  for (const args of [{ table: "employees" }, { operation: "change owner_id" }, { command: "transfer owner" }]) {
     const result = evaluatePolicy({ action: "supabase_query", args, division: "MASTER" });
     assert.equal(result.allowed, false);
     assert.equal(result.status, "SECURITY_INCIDENT");
