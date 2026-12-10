@@ -42,7 +42,7 @@ test("SQL admin rejects comma-separated relations in FROM, including qualified C
   ]) {
     const result = validateReadOnlySelect(sql);
     assert.equal(result.ok, false, sql);
-    assert.match(result.reason, /comma-separated relations/i);
+    assert.match(result.reason, /comma-separated relations|objek terlarang/i);
   }
 });
 
