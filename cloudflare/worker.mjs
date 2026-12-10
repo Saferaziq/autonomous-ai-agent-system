@@ -1,0 +1,265 @@
+const VERCEL_ORIGIN = "https://autonomous-ai-agent-system.vercel.app";
+const ALLOWED_TABLES = new Set([
+  "ujang_settings",
+  "ujang_connector_runtime_controls",
+  "ujang_tasks",
+  "ujang_agents",
+  "ujang_audit_logs",
+  "ujang_worker_heartbeats"
+]);
+
+function table(env, name) {
+  if (!ALLOWED_TABLES.has(name)) throw new Error("TABLE_NOT_ALLOWED");
+  return `${env.SUPABASE_URL}/rest/v1/${name}`;
+}
+
+function headers(env, extra = {}) {
+  return {
+    apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+    Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+    "Content-Type": "application/json",
+    ...extra
+  };
+}
+
+async function db(env, name, query, options = {}) {
+  const response = await fetch(`${table(env, name)}?${query}`, {
+    method: options.method || "GET",
+    headers: headers(env, options.headers || {}),
+    body: options.body === undefined ? undefined : JSON.stringify(options.body)
+  });
+  const raw = await response.text();
+  let data;
+  try { data = raw ? JSON.parse(raw) : null; } catch { data = raw; }
+  if (!response.ok) throw new Error(`SUPABASE_${response.status}: ${typeof data === "string" ? data : JSON.stringify(data)}`);
+  return data;
+}
+
+async function writeHeartbeat(env, status, detail = "") {
+  try {
+    await db(env, "ujang_worker_heartbeats", "", {
+      method: "POST",
+      headers: { Prefer: "return=minimal" },
+      body: {
+        owner_id: env.UJANG_OWNER_USER_ID,
+        worker_name: "cloudflare-ujang-worker",
+        status,
+        active_tasks: 0,
+        last_heartbeat: new Date().toISOString(),
+        detail: detail.slice(0, 500)
+      }
+    });
+  } catch (error) {
+    console.error("HEARTBEAT_WRITE_FAILED", error.message);
+  }
+}
+
+async function checkSafety(env) {
+  const owner = encodeURIComponent(env.UJANG_OWNER_USER_ID);
+  const [settingsRows, controlRows, agents] = await Promise.all([
+    db(env, "ujang_settings", `select=emergency_stopped,monthly_budget_usd&owner_id=eq.${owner}&limit=1`),
+    db(env, "ujang_connector_runtime_controls", `select=master_stop,stop_reason&owner_id=eq.${owner}&limit=1`),
+    db(env, "ujang_agents", `select=spent_usd&owner_id=eq.${owner}`)
+  ]);
+  const settings = settingsRows?.[0];
+  const controls = controlRows?.[0];
+  if (!settings || settings.emergency_stopped !== false) throw new Error("EMERGENCY_STOP_OR_SETTINGS_UNKNOWN");
+  if (!controls || controls.master_stop !== false) throw new Error("MASTER_STOP_OR_CONTROLS_UNKNOWN");
+  if (!Array.isArray(agents)) throw new Error("AGENT_BUDGET_STATE_UNKNOWN");
+  const spent = agents.reduce((sum, row) => sum + Number(row.spent_usd || 0), 0);
+  const budget = Number(settings.monthly_budget_usd);
+  if (!Number.isFinite(budget) || budget <= 0 || !Number.isFinite(spent) || spent < 0) {
+    throw new Error("BUDGET_STATE_INVALID");
+  }
+  if (spent >= budget) throw new Error("MONTHLY_BUDGET_LIMIT_REACHED");
+}
+
+async function generateText(env, prompt) {
+  if (env.GEMINI_API_KEY) {
+    const model = env.GEMINI_MODEL || "gemini-2.5-flash";
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: { maxOutputTokens: 1024, temperature: 0.35 }
+        })
+      }
+    );
+    const data = await response.json().catch(() => ({}));
+    const text = (data?.candidates?.[0]?.content?.parts || []).map(part => part.text || "").join("\n").trim();
+    if (response.ok && text.length >= 20) return { text, provider: "gemini", model };
+    console.error("GEMINI_FAILED", response.status, data?.error?.message || "empty response");
+  }
+
+  if (env.GROQ_API_KEY) {
+    const model = env.GROQ_MODEL || "llama-3.3-70b-versatile";
+    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${env.GROQ_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model,
+        messages: [{ role: "user", content: prompt }],
+        max_tokens: 1024,
+        temperature: 0.35
+      })
+    });
+    const data = await response.json().catch(() => ({}));
+    const text = String(data?.choices?.[0]?.message?.content || "").trim();
+    if (response.ok && text.length >= 20) return { text, provider: "groq", model };
+    throw new Error(`GROQ_FAILED_${response.status}: ${data?.error?.message || "empty response"}`);
+  }
+  throw new Error("NO_AI_PROVIDER_CONFIGURED_OR_PROVIDER_FAILED");
+}
+
+async function executeOneTask(env) {
+  const owner = encodeURIComponent(env.UJANG_OWNER_USER_ID);
+  const tasks = await db(
+    env,
+    "ujang_tasks",
+    `select=id,title,objective,owner_id,status,locked_by&owner_id=eq.${owner}&status=eq.IN%20PROGRESS&locked_by=is.null&order=created_at.asc&limit=1`
+  );
+  if (!Array.isArray(tasks) || tasks.length === 0) {
+    await writeHeartbeat(env, "IDLE", "No unlocked IN PROGRESS task.");
+    return;
+  }
+
+  const task = tasks[0];
+  const executionId = `cf_${Date.now()}_${String(task.id).slice(0, 8)}`;
+  const claimed = await db(
+    env,
+    "ujang_tasks",
+    `id=eq.${encodeURIComponent(task.id)}&owner_id=eq.${owner}&status=eq.IN%20PROGRESS&locked_by=is.null&select=id`,
+    {
+      method: "PATCH",
+      headers: { Prefer: "return=representation" },
+      body: {
+        locked_by: "CLOUDFLARE_AUTONOMOUS_EXECUTOR",
+        execution_id: executionId,
+        started_at: new Date().toISOString()
+      }
+    }
+  );
+  if (!Array.isArray(claimed) || claimed.length !== 1) {
+    await writeHeartbeat(env, "IDLE", "Task already claimed by another executor.");
+    return;
+  }
+
+  try {
+    const prompt = [
+      "Anda adalah asisten eksekusi UJANG. Berikan hasil kerja teknis yang jujur dan dapat diperiksa.",
+      "Jangan mengaku telah mengakses sistem eksternal, mengubah file, atau menyelesaikan tindakan yang tidak benar-benar dilakukan.",
+      "Jangan pernah menyatakan VERIFIED. Hasil harus menandai keterbatasan dan langkah verifikasi nyata.",
+      `Judul: ${task.title}`,
+      `Objektif: ${task.objective || task.title}`
+    ].join("\n");
+    const result = await generateText(env, prompt);
+    const evidence = `worker://execution/${executionId}`;
+    await db(
+      env,
+      "ujang_tasks",
+      `id=eq.${encodeURIComponent(task.id)}&owner_id=eq.${owner}&execution_id=eq.${encodeURIComponent(executionId)}`,
+      {
+        method: "PATCH",
+        headers: { Prefer: "return=minimal" },
+        body: {
+          status: "COMPLETED",
+          qa_status: "UNVERIFIED",
+          evidence_url: evidence,
+          result_summary: result.text.slice(0, 2000),
+          result: {
+            execution_id: executionId,
+            provider: result.provider,
+            model: result.model,
+            output: result.text,
+            generated_at: new Date().toISOString()
+          },
+          completed_at: new Date().toISOString(),
+          locked_by: null
+        }
+      }
+    );
+    await writeHeartbeat(env, "IDLE", `Task ${task.id} completed; QA remains UNVERIFIED.`);
+    console.log("TASK_COMPLETED_UNVERIFIED", task.id, executionId, result.provider);
+  } catch (error) {
+    try {
+      await db(
+        env,
+        "ujang_tasks",
+        `id=eq.${encodeURIComponent(task.id)}&owner_id=eq.${owner}&execution_id=eq.${encodeURIComponent(executionId)}`,
+        {
+          method: "PATCH",
+          headers: { Prefer: "return=minimal" },
+          body: {
+            status: "FAILED",
+            qa_status: "UNVERIFIED",
+            verification_note: `Cloudflare executor error: ${error.message}`.slice(0, 1000),
+            locked_by: null
+          }
+        }
+      );
+    } catch (saveError) {
+      console.error("TASK_FAILURE_WRITE_FAILED", saveError.message);
+    }
+    await writeHeartbeat(env, "ERROR", error.message);
+    throw error;
+  }
+}
+
+async function scheduledRun(env) {
+  if (env.CLOUDFLARE_CRON_ENABLED !== "true") {
+    console.log("CRON_GATED_OFF: GitHub Actions remains the active scheduler.");
+    return;
+  }
+  const required = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "UJANG_OWNER_USER_ID"];
+  const missing = required.filter(key => !env[key]);
+  if (missing.length) {
+    console.error("CRON_CONFIG_MISSING", missing.join(","));
+    return;
+  }
+  try {
+    await checkSafety(env);
+    await executeOneTask(env);
+  } catch (error) {
+    console.error("CLOUDFLARE_UJANG_WORKER_HALTED", error.message);
+    await writeHeartbeat(env, "LOCKDOWN", error.message);
+  }
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname === "/") {
+      return Response.redirect(new URL("/ujang.html", url), 302);
+    }
+
+    if (url.pathname.startsWith("/api/")) {
+      const target = new URL(url.pathname + url.search, VERCEL_ORIGIN);
+      const requestHeaders = new Headers(request.headers);
+      requestHeaders.set("Origin", VERCEL_ORIGIN);
+      requestHeaders.set("Host", new URL(VERCEL_ORIGIN).host);
+      const init = {
+        method: request.method,
+        headers: requestHeaders,
+        redirect: "manual"
+      };
+      if (!["GET", "HEAD"].includes(request.method)) init.body = request.body;
+      const upstream = await fetch(target, init);
+      const responseHeaders = new Headers(upstream.headers);
+      responseHeaders.delete("set-cookie");
+      return new Response(upstream.body, {
+        status: upstream.status,
+        statusText: upstream.statusText,
+        headers: responseHeaders
+      });
+    }
+
+    return env.ASSETS.fetch(request);
+  },
+
+  async scheduled(_event, env, ctx) {
+    ctx.waitUntil(scheduledRun(env));
+  }
+};
