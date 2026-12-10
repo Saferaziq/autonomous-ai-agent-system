@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { applyStrictCors, verifyOwnerSession, checkRuntimeStops } from "./_security.js";
 import { createExecutionPlan } from "./task-orchestrator.js";
-import { normalizeDivision } from "./policy-engine.js";
+import { normalizeDivision, applyOwnerPolicyRules } from "./policy-engine.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -101,6 +101,16 @@ export default async function handler(req, res) {
   } catch (error) {
     return res.status(400).json({ ok: false, status: "PLAN_INVALID", reason: error.message });
   }
+
+  const rulesResult = await readRows(
+    `${sbUrl}/rest/v1/ujang_policy_rules?select=rule_code,target_tool,risk_level,require_approval,allowed_roles,active&owner_id=eq.${encodeURIComponent(user.id)}&active=eq.true`,
+    sbAnon, bearer
+  );
+  if (!rulesResult.ok) return res.status(503).json({ ok: false, status: "POLICY_STATE_UNKNOWN" });
+  plan.steps = plan.steps.map(step => ({
+    ...step,
+    policy: applyOwnerPolicyRules(step.policy, rulesResult.rows, "OWNER", step.action)
+  }));
 
   const denied = plan.steps.filter(step => !step.policy.allowed);
   if (denied.length) {
