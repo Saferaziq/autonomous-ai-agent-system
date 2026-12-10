@@ -84,3 +84,28 @@ export function evaluatePolicy({ action, args = {}, division = "MASTER" } = {}) 
     requireApproval: risk.requireApproval
   };
 }
+
+export function applyOwnerPolicyRules(policy, rules, requesterRole = "OWNER", action = "*") {
+  if (!policy || policy.allowed !== true || !Array.isArray(rules)) {
+    return { allowed: false, status: "POLICY_STATE_UNKNOWN", reason: "Owner policy rules are unavailable or invalid." };
+  }
+  const matching = rules.filter(rule => rule && rule.active === true && (rule.target_tool === "*" || rule.target_tool === action));
+  for (const rule of matching) {
+    const roles = Array.isArray(rule.allowed_roles) ? rule.allowed_roles.map(value => String(value).toUpperCase()) : [];
+    if (roles.length && !roles.includes(String(requesterRole).toUpperCase()) && !roles.includes("MASTER")) {
+      return { allowed: false, status: "POLICY_ROLE_FORBIDDEN", reason: `Rule ${rule.rule_code || "OWNER_POLICY"} does not allow requester role.` };
+    }
+  }
+  const rank = { LOW: 0, MEDIUM: 1, HIGH: 2, CRITICAL: 3 };
+  let risk = policy.risk || "CRITICAL";
+  let requireApproval = policy.requireApproval === true;
+  for (const rule of matching) {
+    const level = String(rule.risk_level || "CRITICAL").toUpperCase();
+    if (rank[level] === undefined) {
+      return { allowed: false, status: "POLICY_STATE_INVALID", reason: "Owner policy contains an invalid risk level." };
+    }
+    if (rank[level] > rank[risk]) risk = level;
+    if (rule.require_approval === true) requireApproval = true;
+  }
+  return { ...policy, risk, requireApproval, status: requireApproval ? "WAITING_APPROVAL" : "POLICY_ALLOWED" };
+}
