@@ -121,12 +121,12 @@ async function executeOneTask(env) {
     `select=id,title,objective,owner_id,status,locked_by&owner_id=eq.${owner}&status=eq.IN%20PROGRESS&locked_by=is.null&order=created_at.asc&limit=1`
   );
   if (!Array.isArray(tasks) || tasks.length === 0) {
-    await writeHeartbeat(env, "IDLE", "No unlocked IN PROGRESS task.");
+    await writeHeartbeat(env, "IDLE");
     return;
   }
 
   const task = tasks[0];
-  const executionId = `cf_${Date.now()}_${String(task.id).slice(0, 8)}`;
+  const executionId = `cf_${crypto.randomUUID()}`;
   const claimed = await db(
     env,
     "ujang_tasks",
@@ -142,7 +142,7 @@ async function executeOneTask(env) {
     }
   );
   if (!Array.isArray(claimed) || claimed.length !== 1) {
-    await writeHeartbeat(env, "IDLE", "Task already claimed by another executor.");
+    await writeHeartbeat(env, "IDLE");
     return;
   }
 
@@ -155,7 +155,6 @@ async function executeOneTask(env) {
       `Objektif: ${task.objective || task.title}`
     ].join("\n");
     const result = await generateText(env, prompt);
-    const evidence = `worker://execution/${executionId}`;
     await db(
       env,
       "ujang_tasks",
@@ -164,10 +163,11 @@ async function executeOneTask(env) {
         method: "PATCH",
         headers: { Prefer: "return=minimal" },
         body: {
-          status: "COMPLETED",
+          status: "UNVERIFIED",
           qa_status: "UNVERIFIED",
-          evidence_url: evidence,
-          result_summary: result.text.slice(0, 2000),
+          evidence_url: null,
+          verification_note: "AI_DRAFT_ONLY: Worker hanya menghasilkan teks; tidak ada aksi eksternal atau perubahan sistem yang dieksekusi. Perlu eksekusi dan QA terpisah.",
+          result_summary: `AI draft only (${result.provider}/${result.model}); no external action executed.`,
           result: {
             execution_id: executionId,
             provider: result.provider,
@@ -175,13 +175,14 @@ async function executeOneTask(env) {
             output: result.text,
             generated_at: new Date().toISOString()
           },
-          completed_at: new Date().toISOString(),
-          locked_by: null
+          completed_at: null,
+          locked_by: null,
+          lease_expires_at: null
         }
       }
     );
-    await writeHeartbeat(env, "IDLE", `Task ${task.id} completed; QA remains UNVERIFIED.`);
-    console.log("TASK_COMPLETED_UNVERIFIED", task.id, executionId, result.provider);
+    await writeHeartbeat(env, "IDLE");
+    console.log("TASK_AI_DRAFT_SAVED_UNVERIFIED", task.id, executionId, result.provider);
   } catch (error) {
     try {
       await db(
@@ -195,7 +196,8 @@ async function executeOneTask(env) {
             status: "FAILED",
             qa_status: "UNVERIFIED",
             verification_note: `Cloudflare executor error: ${error.message}`.slice(0, 1000),
-            locked_by: null
+            locked_by: null,
+            lease_expires_at: null
           }
         }
       );
