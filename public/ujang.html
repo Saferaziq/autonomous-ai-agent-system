@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>UJANG COMMAND CENTER V2.0 — Master AI Agent</title>
+  <title>NEXAFLOW DIGITAL SOLUSI — Master AI Agent</title>
   <meta name="theme-color" content="#0f172a" />
   <link rel="manifest" href="./manifest-ujang.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-ujang-192.png" />
@@ -82,7 +82,7 @@
                     <div class="text-xs font-bold text-white mt-0.5">Owner / Cron</div>
                     <div class="text-[10px] text-[#9CA3AF] mt-0.5">${escapeHtml(selected.workflow_code)}</div>
                   </div>
-                  ${(parsedSteps.length ? parsedSteps : [{ step: 1, agent: 'UJANG MASTER', action: 'Orchestrate Task', gate: 'AUTO' }]).map((st, idx) => `
+                  ${(parsedSteps.length ? parsedSteps : [{ step: 1, agent: 'NEXAFLOW AI CORE', action: 'Orchestrate Task', gate: 'AUTO' }]).map((st, idx) => `
                     <div class="flex items-center gap-1 text-emerald-400 font-mono text-xs px-1">
                       <span class="w-6 h-0.5 ${String(selected.status || '').toUpperCase() === 'ACTIVE' && !state.emergencyStopped ? 'bg-emerald-400 animate-pulse' : 'bg-slate-600'}"></span>
                       <span>&#9654;</span>
@@ -92,7 +92,7 @@
                         <span class="text-[9px] font-mono text-emerald-300 uppercase">STEP ${idx + 1}</span>
                         <span class="text-[8px] font-bold px-1.5 py-0.5 rounded ${String(st.gate || '').toUpperCase() === 'OWNER' ? 'bg-amber-500/15 text-amber-300' : 'bg-cyan-500/15 text-cyan-300'}">${escapeHtml(st.gate || 'SAFE')}</span>
                       </div>
-                      <div class="text-xs font-bold text-white mt-0.5 truncate">${escapeHtml(st.agent || st.assigned_agent || 'UJANG MASTER')}</div>
+                      <div class="text-xs font-bold text-white mt-0.5 truncate">${escapeHtml(st.agent || st.assigned_agent || 'NEXAFLOW AI CORE')}</div>
                       <div class="text-[10px] text-[#9CA3AF] mt-0.5 truncate">${escapeHtml(st.action || st.title || st.name || 'Eksekusi langkah')}</div>
                     </div>
                   `).join('')}
@@ -173,7 +173,7 @@
         document.getElementById('wfRunSelectedBtn').onclick = async () => {
           if (state.emergencyStopped) return toast('Ditolak: Emergency STOP aktif!', 'error');
           if (!state.schemaReady || !state.user) return toast('Supabase belum siap', 'error');
-          const firstAgent = (parsedSteps[0] && (parsedSteps[0].agent || parsedSteps[0].assigned_agent)) || 'UJANG MASTER';
+          const firstAgent = (parsedSteps[0] && (parsedSteps[0].agent || parsedSteps[0].assigned_agent)) || 'NEXAFLOW AI CORE';
           const { error } = await state.supabase.from('ujang_tasks').insert({
             owner_id: state.user.id,
             title: `[WF:${selected.workflow_code}] ${selected.name}`,
@@ -337,7 +337,7 @@
       <div class="flex items-center gap-3">
         <div class="w-12 h-12 rounded-2xl bg-[#161920] border border-[#39536E] flex items-center justify-center text-[#22D3EE] font-extrabold text-xl">U</div>
         <div>
-          <h1 class="text-lg font-extrabold tracking-tight text-white">UJANG COMMAND CENTER V2.0</h1>
+          <h1 class="text-lg font-extrabold tracking-tight text-white">NEXAFLOW DIGITAL SOLUSI</h1>
           <p class="text-xs text-slate-400">Owner-Controlled Autonomous Business Operating System</p>
         </div>
       </div>
@@ -955,7 +955,7 @@
         return { skill: s, score };
       }).filter(x => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 4).map(x => x.skill);
 
-      let suggestedAgent = 'UJANG MASTER';
+      let suggestedAgent = 'NEXAFLOW AI CORE';
       if (state.agents.length) {
         const agMatch = state.agents.find(a => {
           const hay = `${a.name} ${a.role}`.toLowerCase();
@@ -1211,7 +1211,7 @@
         finance: 'Finance, Margin >=50% & Profitability',
         settings: 'AI Providers & System Configuration'
       };
-      document.getElementById('pageTitle').textContent = titles[state.tab] || 'UJANG COMMAND CENTER V2.0';
+      document.getElementById('pageTitle').textContent = titles[state.tab] || 'NEXAFLOW DIGITAL SOLUSI';
 
       if (state.tab === 'home') renderHome(main);
       else if (state.tab === 'live-office') renderLiveOffice(main);
@@ -1631,7 +1631,7 @@
           } else {
             await state.supabase.from('ujang_approvals').insert({
               owner_id: state.user.id,
-              requester: 'UJANG MASTER',
+              requester: 'NEXAFLOW AI CORE',
               action_summary: intent.raw,
               risk_level: 'HIGH',
               status: 'WAITING APPROVAL'
@@ -1844,7 +1844,7 @@
               const shortHash = String(gData.payload_hash || '').slice(0, 16);
               await state.supabase.from('ujang_approvals').insert({
                 owner_id: state.user.id,
-                requester: 'UJANG MASTER',
+                requester: 'NEXAFLOW AI CORE',
                 action_summary: `[${execId}] [${shortHash}] ${tool}: ${JSON.stringify(args).slice(0, 180)}`,
                 risk_level: pol.risk,
                 status: 'WAITING APPROVAL'
@@ -2440,7 +2440,7 @@ UJANG berjalan sebagai antarmuka bisnis responsif; kontrol perangkat Android buk
 
       const v2Loaded = state.skills.filter(s => (s.skill_code || '').startsWith('SK-V2-')).length;
       const modsReady = MASTER_MODULES.filter(m => m.status === 'VERIFIED').length;
-      const agentSys = `Anda adalah UJANG COMMAND CENTER V2.0, Autonomous AI Agent milik Owner. Bahasa Indonesia santai, cerdas, langsung ke inti, TANPA simbol ### atau ***.
+      const agentSys = `Anda adalah NEXAFLOW DIGITAL SOLUSI, Autonomous AI Agent milik Owner. Bahasa Indonesia santai, cerdas, langsung ke inti, TANPA simbol ### atau ***.
 Aturan WAJIB Absolute Honesty: Jangan pernah mengarang hasil eksekusi. Untuk operasi bisnis, gunakan konektor atau tool yang tersedia, patuhi persetujuan Owner, dan verifikasi hasil dengan bukti.
 Status Sistem: TotalSkills=${state.skills.length} (Aktif=${activeSkillsCount}, SkillV2=${v2Loaded}/12), Agents=${state.agents.length}, MasterModules=${MASTER_MODULES.length} (Verified=${modsReady}), SupabaseSchema=${state.schemaReady}.
 Arsitektur V2.0 Aktif di UI: 34 Master Modules (MOD-01 s.d. MOD-34), Policy & Risk Evaluator, Execution ID, Latched Emergency Stop, serta katalog 12 skill baru V2.0 (SK-V2-001..019) + 14 skill enhanced. Jika Owner bertanya data Supabase, PANGGIL tool supabase_query (koneksi Supabase sudah terhubung di aplikasi, JANGAN minta URL/API Key ke Owner).
