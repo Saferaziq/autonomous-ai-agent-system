@@ -37,8 +37,8 @@ async function invoke(body, options = {}) {
     if (url.pathname.endsWith("/ujang_tasks") && method === "GET") return Response.json([{ id: taskId, title: "Existing task", status: "IN PROGRESS" }]);
     if (url.pathname.endsWith("/ujang_agents") && method === "GET") return Response.json(options.agent ? [options.agent] : []);
     if (url.pathname.endsWith("/ujang_task_steps") && method === "POST") {
-      if (options.duplicate) return Response.json({ message: "duplicate key" }, 409);
-      return Response.json(payload.map((row, index) => ({ id: "step-row-" + index, step_id: row.step_id })), 201);
+      if (options.duplicate) return new Response(JSON.stringify({ message: "duplicate key" }), { status: 409, headers: { "Content-Type": "application/json" } });
+      return new Response(JSON.stringify(payload.map((row, index) => ({ id: "step-row-" + index, step_id: row.step_id }))), { status: 201, headers: { "Content-Type": "application/json" } });
     }
     if (url.pathname.endsWith("/ujang_audit_logs") && method === "POST") return new Response(null, { status: 201 });
     throw new Error("Unexpected fetch: " + url.href);
