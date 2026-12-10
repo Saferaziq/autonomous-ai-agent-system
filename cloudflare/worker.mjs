@@ -119,7 +119,7 @@ async function executeOneTask(env) {
   const tasks = await db(
     env,
     "ujang_tasks",
-    `select=id,title,objective,owner_id,status,locked_by,lease_expires_at,retry_count&owner_id=eq.${owner}&status=eq.IN%20PROGRESS&retry_count=lt.${MAX_TASK_ATTEMPTS}&or=(locked_by.is.null,lease_expires_at.lt.${encodeURIComponent(new Date().toISOString())})&order=created_at.asc&limit=1`
+    `select=id,title,objective,owner_id,status,locked_by,lease_expires_at,retry_count&owner_id=eq.${owner}&status=eq.IN%20PROGRESS&and=(retry_count.lt.${MAX_TASK_ATTEMPTS},or(locked_by.is.null,lease_expires_at.lt.${encodeURIComponent(new Date().toISOString())}))&order=created_at.asc&limit=1`
   );
   if (!Array.isArray(tasks) || tasks.length === 0) {
     await writeHeartbeat(env, "IDLE");
@@ -130,11 +130,11 @@ async function executeOneTask(env) {
   const executionId = `cf_${crypto.randomUUID()}`;
   const retryCount = Number.isInteger(Number(task.retry_count)) ? Number(task.retry_count) : 0;
   if (retryCount >= MAX_TASK_ATTEMPTS) return;
-  const retryGuard = retryCount === 0 ? "or=(retry_count.is.null,retry_count.eq.0)" : `retry_count=eq.${retryCount}`;
+  const retryGuard = retryCount === 0 ? "or(retry_count.is.null,retry_count.eq.0)" : `retry_count.eq.${retryCount}`;
   const claimed = await db(
     env,
     "ujang_tasks",
-    `id=eq.${encodeURIComponent(task.id)}&owner_id=eq.${owner}&status=eq.IN%20PROGRESS&${retryGuard}&or=(locked_by.is.null,lease_expires_at.lt.${encodeURIComponent(new Date().toISOString())})&select=id`,
+    `id=eq.${encodeURIComponent(task.id)}&owner_id=eq.${owner}&status=eq.IN%20PROGRESS&and=(${retryGuard},or(locked_by.is.null,lease_expires_at.lt.${encodeURIComponent(new Date().toISOString())}))&select=id`,
     {
       method: "PATCH",
       headers: { Prefer: "return=representation" },
