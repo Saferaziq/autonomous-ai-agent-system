@@ -45,8 +45,7 @@ async function writeHeartbeat(env, status, detail = "") {
         worker_name: "cloudflare-ujang-worker",
         status,
         active_tasks: 0,
-        last_heartbeat: new Date().toISOString(),
-        detail: detail.slice(0, 500)
+        last_heartbeat: new Date().toISOString()
       }
     });
   } catch (error) {
@@ -239,7 +238,6 @@ export default {
       const target = new URL(url.pathname + url.search, VERCEL_ORIGIN);
       const requestHeaders = new Headers(request.headers);
       requestHeaders.set("Origin", VERCEL_ORIGIN);
-      requestHeaders.set("Host", new URL(VERCEL_ORIGIN).host);
       const init = {
         method: request.method,
         headers: requestHeaders,
