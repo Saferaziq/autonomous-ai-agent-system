@@ -1,9 +1,9 @@
 # NexaFlow Digital Solusi — AI Business Operating System
 
 ## Product identity
-The product identity is **NexaFlow Digital Solusi**. The former internal codename UJANG is retired from customer-facing product identity. Existing technical identifiers, database table names, API routes, and repository paths that contain the legacy codename are retained temporarily for backward compatibility; they are not the product brand.
+The existing **UJANG system remains the core autonomous engine and technical identity**. **NexaFlow Digital Solusi is the business and product brand built on top of UJANG**; it does not replace, fork, or rebuild UJANG. The existing GitHub repository, Vercel project, Supabase project, backend, workers, APIs, database, AI provider routing, agents, skills, memory, workflows, task executor, and integrations remain the same ecosystem. Existing UJANG technical identifiers, database table names, API routes, and repository paths are retained.
 
-NexaFlow Digital Solusi is an Owner-controlled AI Business Operating System (ABOS) designed to help build, operate, and improve the company. Its operating cycle is:
+UJANG continues to operate autonomously as the Owner-controlled AI engine. Its business-facing role is expanded through NexaFlow Digital Solusi: an AI Business Operating System (ABOS) designed to build, operate, and improve the company. Its operating cycle is:
 
 DISCOVER → ANALYZE → PLAN → APPROVE → EXECUTE → VERIFY → DELIVER → EARN → IMPROVE.
 
@@ -43,8 +43,8 @@ DISCOVER → ANALYZE → PLAN → APPROVE → EXECUTE → VERIFY → DELIVER →
 - HRD and APK Profil Karyawan remain permanently excluded.
 
 ## Implementation boundaries
-- Preserve existing repository and project; do not create a replacement repository.
-- Keep existing technical identifiers and database names until a separately reviewed compatibility migration is approved.
+- Preserve the existing UJANG repository, Vercel project, Supabase project, deployment path, and runtime; do not create a replacement repository or parallel system.
+- Keep existing UJANG technical identifiers, database names, APIs, workers, and service contracts; no rename or migration is required for branding.
 - No Production database migrations, data deletion, merge, or deployment are included in this branch.
 - Native bridge code is retained until dependencies are proven safe to remove.
 
