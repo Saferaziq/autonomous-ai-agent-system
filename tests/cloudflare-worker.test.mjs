@@ -1,6 +1,31 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker from "../cloudflare/worker.mjs";
+import worker, { isBlockedUjangSupabaseProject } from "../cloudflare/worker.mjs";
+
+test("worker recognizes the isolated APK Kas Supabase project as blocked", () => {
+  assert.equal(isBlockedUjangSupabaseProject("lhqinxxgwsrduzdcxpox"), true);
+  assert.equal(isBlockedUjangSupabaseProject("ujang-test-project"), false);
+});
+
+test("worker refuses to access any database when the configured target is APK Kas", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => { calls += 1; throw new Error("fetch must not run"); };
+  try {
+    let scheduled;
+    worker.scheduled({}, {
+      CLOUDFLARE_CRON_ENABLED: "true",
+      SUPABASE_URL: "https://kas-project.supabase.co",
+      SUPABASE_PROJECT_REF: "lhqinxxgwsrduzdcxpox",
+      SUPABASE_SERVICE_ROLE_KEY: "test-only",
+      UJANG_OWNER_USER_ID: "owner-test"
+    }, { waitUntil(promise) { scheduled = promise; } });
+    await scheduled;
+    assert.equal(calls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
 
 const json = (value, status = 200) => new Response(JSON.stringify(value), {
   status,
@@ -40,7 +65,7 @@ test("worker reclaims an expired lease and stores AI output as UNVERIFIED", asyn
   };
   try {
     const env = {
-      CLOUDFLARE_CRON_ENABLED: "true", SUPABASE_URL: "https://supabase.test",
+      CLOUDFLARE_CRON_ENABLED: "true", SUPABASE_URL: "https://supabase.test", SUPABASE_PROJECT_REF: "ujang-test-project",
       SUPABASE_SERVICE_ROLE_KEY: "test-only", UJANG_OWNER_USER_ID: "owner-test",
       GEMINI_API_KEY: "test-only"
     };
@@ -107,7 +132,7 @@ test("worker does not generate output when atomic claim loses a concurrent race"
   try {
     let scheduled;
     worker.scheduled({}, {
-      CLOUDFLARE_CRON_ENABLED: "true", SUPABASE_URL: "https://supabase.test",
+      CLOUDFLARE_CRON_ENABLED: "true", SUPABASE_URL: "https://supabase.test", SUPABASE_PROJECT_REF: "ujang-test-project",
       SUPABASE_SERVICE_ROLE_KEY: "test-only", UJANG_OWNER_USER_ID: "owner-test"
     }, { waitUntil(promise) { scheduled = promise; } });
     await scheduled;
@@ -150,7 +175,7 @@ test("worker discards a completed draft when its execution lease is no longer cu
   try {
     let scheduled;
     worker.scheduled({}, {
-      CLOUDFLARE_CRON_ENABLED: "true", SUPABASE_URL: "https://supabase.test",
+      CLOUDFLARE_CRON_ENABLED: "true", SUPABASE_URL: "https://supabase.test", SUPABASE_PROJECT_REF: "ujang-test-project",
       SUPABASE_SERVICE_ROLE_KEY: "test-only", UJANG_OWNER_USER_ID: "owner-test",
       GEMINI_API_KEY: "test-only"
     }, { waitUntil(promise) { scheduled = promise; } });
@@ -191,7 +216,7 @@ test("worker schedules a bounded retry after provider failure", async () => {
   try {
     let scheduled;
     worker.scheduled({}, {
-      CLOUDFLARE_CRON_ENABLED: "true", SUPABASE_URL: "https://supabase.test",
+      CLOUDFLARE_CRON_ENABLED: "true", SUPABASE_URL: "https://supabase.test", SUPABASE_PROJECT_REF: "ujang-test-project",
       SUPABASE_SERVICE_ROLE_KEY: "test-only", UJANG_OWNER_USER_ID: "owner-test",
       GEMINI_API_KEY: "bad-test-key"
     }, { waitUntil(promise) { scheduled = promise; } });
@@ -233,7 +258,7 @@ test("worker marks task FAILED after the bounded retry budget is exhausted", asy
   try {
     let scheduled;
     worker.scheduled({}, {
-      CLOUDFLARE_CRON_ENABLED: "true", SUPABASE_URL: "https://supabase.test",
+      CLOUDFLARE_CRON_ENABLED: "true", SUPABASE_URL: "https://supabase.test", SUPABASE_PROJECT_REF: "ujang-test-project",
       SUPABASE_SERVICE_ROLE_KEY: "test-only", UJANG_OWNER_USER_ID: "owner-test",
       GEMINI_API_KEY: "bad-test-key"
     }, { waitUntil(promise) { scheduled = promise; } });
@@ -269,7 +294,7 @@ test("worker skips tasks whose retry budget is already exhausted", async () => {
   try {
     let scheduled;
     worker.scheduled({}, {
-      CLOUDFLARE_CRON_ENABLED: "true", SUPABASE_URL: "https://supabase.test",
+      CLOUDFLARE_CRON_ENABLED: "true", SUPABASE_URL: "https://supabase.test", SUPABASE_PROJECT_REF: "ujang-test-project",
       SUPABASE_SERVICE_ROLE_KEY: "test-only", UJANG_OWNER_USER_ID: "owner-test"
     }, { waitUntil(promise) { scheduled = promise; } });
     await scheduled;
