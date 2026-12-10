@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { diagnoseCloudflare } from "../api/cloudflare-diagnostics.js";
+import { diagnoseCloudflare } from "../cloudflare/diagnostics.js";
 
 function reply(status, data) {
   return { ok: status >= 200 && status < 300, status, text: async () => JSON.stringify(data) };
@@ -16,7 +16,7 @@ test("Cloudflare diagnostics verify user token then list Workers read-only", asy
   };
   const result = await diagnoseCloudflare({ fetchImpl, token: "test-token", accountId: "a".repeat(32) });
   assert.equal(result.status, "VERIFIED");
-  assert.equal(result.token.type, "USER");
+  assert.equal(result.token.type, "API_TOKEN");
   assert.equal(result.workers.count, 1);
   assert.equal(result.cron.changed, false);
   assert.equal(calls.length, 2);
