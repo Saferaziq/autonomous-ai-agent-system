@@ -1,5 +1,6 @@
 import { applyStrictCors, verifyOwnerSession, checkRuntimeStops } from './_security.js';
 import { decryptSecret } from './connectors.js';
+import { cancelTask, deleteRecord } from './agent-runtime-actions.js';
 
 async function resolveProviderKey({ sbUrl, sbAnon, bearer, ownerId, provider }) {
   const p = String(provider || 'gemini').toLowerCase();
@@ -171,57 +172,19 @@ export default async function handler(req, res) {
   }
 
   if (action === 'cancel_task') {
-    const taskId = String(body.taskId || '').trim();
-    if (!taskId) return res.status(400).json({ ok: false, status: 'FAILED', reason: 'taskId wajib diisi' });
-    const ownerFilter = `id=eq.${encodeURIComponent(taskId)}&owner_id=eq.${encodeURIComponent(user.id)}`;
-    const up = await ownerRest({
-      sbUrl, sbAnon, bearer, table: 'ujang_tasks', query: ownerFilter, method: 'PATCH', prefer: 'return=representation',
-      body: { status: 'FAILED', verification_note: 'Dibatalkan oleh Owner', locked_by: null, lease_expires_at: null }
+    const result = await cancelTask({
+      taskId: body.taskId, ownerId: user.id, ownerRest, writeAuditLog,
+      sbUrl, sbAnon, bearer
     });
-    if (!up.ok) return res.status(up.status).json({ ok: false, status: 'FAILED', reason: up.data?.message || 'Gagal membatalkan task' });
-    if (!Array.isArray(up.data) || up.data.length !== 1) return res.status(404).json({ ok: false, status: 'NOT_FOUND', reason: 'Task tidak ditemukan untuk akun Owner ini.' });
-
-    const approvals = await ownerRest({
-      sbUrl, sbAnon, bearer, table: 'ujang_approvals',
-      query: `task_id=eq.${encodeURIComponent(taskId)}&owner_id=eq.${encodeURIComponent(user.id)}&status=eq.WAITING%20APPROVAL`,
-      method: 'PATCH', prefer: 'return=minimal', body: { status: 'REJECTED' }
-    });
-    const audit = await writeAuditLog({ sbUrl, sbAnon, bearer, ownerId: user.id, eventType: 'RUNTIME_TASK_CANCEL', detail: `Task ${taskId} dibatalkan Owner`, status: 'EXECUTED' });
-    return res.status(200).json({
-      ok: true, status: 'EXECUTED', taskId,
-      approvalsUpdated: approvals.ok,
-      auditRecorded: audit.ok
-    });
+    return res.status(result.statusCode).json(result.body);
   }
 
   if (action === 'delete_record') {
-    const allowedTables = new Set(['ujang_tasks', 'ujang_workflows', 'ujang_approvals']);
-    const table = String(body.table || '').trim();
-    const recId = String(body.id || '').trim();
-    if (!allowedTables.has(table)) {
-      return res.status(403).json({ ok: false, status: 'FORBIDDEN', reason: 'Tabel tidak diizinkan untuk delete_record: ' + table });
-    }
-    if (!recId) return res.status(400).json({ ok: false, status: 'FAILED', reason: 'id wajib diisi' });
-
-    if (table === 'ujang_tasks') {
-      const approvalDelete = await ownerRest({
-        sbUrl, sbAnon, bearer, table: 'ujang_approvals',
-        query: `task_id=eq.${encodeURIComponent(recId)}&owner_id=eq.${encodeURIComponent(user.id)}`,
-        method: 'DELETE', prefer: 'return=minimal'
-      });
-      if (!approvalDelete.ok) return res.status(approvalDelete.status).json({ ok: false, status: 'FAILED', reason: 'Gagal menghapus approval terkait task.' });
-    }
-
-    const del = await ownerRest({
-      sbUrl, sbAnon, bearer, table,
-      query: `id=eq.${encodeURIComponent(recId)}&owner_id=eq.${encodeURIComponent(user.id)}`,
-      method: 'DELETE', prefer: 'return=representation'
+    const result = await deleteRecord({
+      table: body.table, recordId: body.id, ownerId: user.id,
+      ownerRest, writeAuditLog, sbUrl, sbAnon, bearer
     });
-    if (!del.ok) return res.status(del.status).json({ ok: false, status: 'FAILED', reason: del.data?.message || 'Gagal menghapus record' });
-    if (!Array.isArray(del.data) || del.data.length !== 1) return res.status(404).json({ ok: false, status: 'NOT_FOUND', reason: 'Record tidak ditemukan untuk akun Owner ini.' });
-
-    const audit = await writeAuditLog({ sbUrl, sbAnon, bearer, ownerId: user.id, eventType: 'RUNTIME_DELETE', detail: `Hapus ${table}:${recId}`, status: 'EXECUTED' });
-    return res.status(200).json({ ok: true, status: 'EXECUTED', table, id: recId, auditRecorded: audit.ok });
+    return res.status(result.statusCode).json(result.body);
   }
 
   return res.status(400).json({ ok: false, status: 'FAILED', reason: 'Action runtime tidak dikenal: ' + action });
