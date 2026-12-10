@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>NEXAFLOW DIGITAL SOLUSI — Master AI Agent</title>
+  <title>NexaFlow Autonomous Business Command Center — UJANG Core</title>
   <meta name="theme-color" content="#0f172a" />
   <link rel="manifest" href="./manifest-ujang.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-ujang-192.png" />
@@ -309,6 +309,15 @@
       border-left: 2px solid var(--cyan) !important;
       color: #fff !important;
     }
+  
+    /* NexaFlow Business Command Center — responsive review layer */
+    .nf-kpi { min-height: 112px; background: linear-gradient(145deg, rgba(20,27,40,.96), rgba(14,17,24,.98)); border: 1px solid rgba(148,163,184,.13); }
+    .nf-kpi-label { color: #9CA3AF; font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+    .nf-stage { min-width: 104px; flex: 1 1 104px; border: 1px solid rgba(148,163,184,.14); background: rgba(17,24,39,.68); border-radius: 12px; padding: 10px 12px; }
+    .nf-stage small { display:block; color:#64748B; font-size:9px; letter-spacing:.1em; font-weight:700; }
+    .nf-stage strong { display:block; color:#E5E7EB; font-size:11px; margin-top:4px; }
+    #mainContent { max-width: 1440px; }
+    @media (max-width: 640px) { #mainContent { padding-left: 12px; padding-right: 12px; } .nf-kpi { min-height: 100px; } }
   </style>
 </head>
 <body class="min-h-screen bg-[#0B0C0F] text-[#F3F4F6]">
@@ -406,7 +415,7 @@
           <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-slate-200 to-slate-500 flex items-center justify-center text-[#090A0C] font-black text-xs">U</div>
           <div>
             <div class="text-sm font-extrabold tracking-wide text-white">NexaFlow</div>
-            <div class="text-[10px] text-slate-400">Autonomous Agency</div>
+            <div class="text-[10px] text-slate-400">Powered by UJANG Core</div>
           </div>
         </div>
         <button id="btnCloseDrawer" type="button" class="lg:hidden px-2 py-1 rounded-lg bg-[#161920] text-xs text-slate-300">✕</button>
@@ -1270,9 +1279,9 @@
           <!-- MODERN COMMAND HEADER -->
           <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <div class="text-[10px] font-bold tracking-widest text-slate-400 uppercase">COMMAND CENTER &bull; V6.1</div>
-              <h2 class="text-xl sm:text-2xl font-extrabold text-white tracking-tight mt-0.5">Welcome back, UJANG</h2>
-              <p class="text-xs text-slate-400">${ownerOk ? escapeHtml(state.user.email) : 'Belum login'} &bull; Supabase ${state.schemaReady ? 'Connected' : 'Pending'} &bull; Business Operating System</p>
+              <div class="text-[10px] font-bold tracking-[0.18em] text-cyan-300 uppercase">NEXAFLOW DIGITAL SOLUSI · AUTONOMOUS BUSINESS</div>
+              <h2 class="text-xl sm:text-2xl font-extrabold text-white tracking-tight mt-0.5">Business Command Center</h2>
+              <p class="text-xs text-slate-400">UJANG Core · ${ownerOk ? escapeHtml(state.user.email) : 'Owner belum login'} · Supabase ${state.schemaReady ? 'Connected' : 'Pending'}</p>
             </div>
             <div class="flex items-center gap-2 flex-wrap">
               <span class="px-2.5 py-1.5 rounded-lg bg-[#111318] border border-[#1F222A] text-[11px] font-semibold ${state.emergencyStopped ? 'text-rose-400' : 'text-emerald-400'}">
@@ -1281,6 +1290,40 @@
               <button type="button" data-qnav="live-office" class="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-xs font-bold text-emerald-300">Live Office</button>
             </div>
           </div>
+
+          <!-- BUSINESS SNAPSHOT: no fabricated revenue, lead, or customer metrics -->
+          <section class="space-y-2.5">
+            <div class="flex items-end justify-between gap-2 flex-wrap">
+              <div><div class="text-[10px] font-bold tracking-[0.16em] text-slate-500 uppercase">Business Snapshot</div><h3 class="text-sm font-semibold text-white mt-0.5">Kinerja bisnis NexaFlow</h3></div>
+              <span class="text-[10px] text-slate-500">Angka tampil setelah sumber data bisnis terverifikasi</span>
+            </div>
+            <div class="grid grid-cols-2 xl:grid-cols-4 gap-2.5">
+              <div class="nf-kpi rounded-2xl p-3.5 space-y-2"><div class="nf-kpi-label">Pendapatan terverifikasi</div><div class="text-lg font-bold text-white">Belum tersedia</div><div class="text-[10px] text-slate-500">Menunggu data invoice & pembayaran</div></div>
+              <div class="nf-kpi rounded-2xl p-3.5 space-y-2"><div class="nf-kpi-label">Pelanggan aktif</div><div class="text-lg font-bold text-white">Belum tersedia</div><div class="text-[10px] text-slate-500">CRM belum menjadi sumber angka resmi</div></div>
+              <div class="nf-kpi rounded-2xl p-3.5 space-y-2"><div class="nf-kpi-label">Peluang tervalidasi</div><div class="text-lg font-bold text-white">Belum tersedia</div><div class="text-[10px] text-slate-500">Menunggu sumber lead dengan bukti</div></div>
+              <div class="nf-kpi rounded-2xl p-3.5 space-y-2"><div class="nf-kpi-label">Margin bersih</div><div class="text-lg font-bold text-white">Belum tersedia</div><div class="text-[10px] text-slate-500">Perlu biaya, pajak & pembayaran aktual</div></div>
+            </div>
+          </section>
+          <section class="panel rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2 flex-wrap"><div><div class="text-[10px] font-bold tracking-[0.16em] text-cyan-300 uppercase">UJANG Autonomous Engine</div><h3 class="text-sm font-semibold text-white mt-0.5">Siklus operasi bisnis</h3></div><span class="text-[10px] text-slate-500">Model alur kerja · bukan status eksekusi real-time</span></div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="nf-stage"><small>01 · DISCOVER</small><strong>Temukan peluang</strong></div>
+              <div class="nf-stage"><small>02 · ANALYZE</small><strong>Analisis kebutuhan</strong></div>
+              <div class="nf-stage"><small>03 · PLAN</small><strong>Susun rencana</strong></div>
+              <div class="nf-stage"><small>04 · APPROVE</small><strong>Persetujuan Owner</strong></div>
+              <div class="nf-stage"><small>05 · EXECUTE</small><strong>Eksekusi UJANG</strong></div>
+              <div class="nf-stage"><small>06 · VERIFY</small><strong>QA & bukti</strong></div>
+              <div class="nf-stage"><small>07 · DELIVER</small><strong>Serah terima</strong></div>
+              <div class="nf-stage"><small>08 · EARN</small><strong>Pembayaran</strong></div>
+              <div class="nf-stage"><small>09 · IMPROVE</small><strong>Evaluasi</strong></div>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button type="button" data-qnav="crm" class="px-3 py-2 rounded-lg bg-blue-500/10 border border-blue-400/25 text-blue-200 text-[11px] font-semibold">Sales & CRM</button>
+              <button type="button" data-qnav="pm" class="px-3 py-2 rounded-lg bg-blue-500/10 border border-blue-400/25 text-blue-200 text-[11px] font-semibold">Project Management</button>
+              <button type="button" data-qnav="finance" class="px-3 py-2 rounded-lg bg-blue-500/10 border border-blue-400/25 text-blue-200 text-[11px] font-semibold">Finance Center</button>
+              <button type="button" data-qnav="chat" class="px-3 py-2 rounded-lg bg-cyan-400/10 border border-cyan-300/25 text-cyan-200 text-[11px] font-semibold">Buka UJANG Command Console</button>
+            </div>
+          </section>
 
           <!-- 4 KPI CARDS (100% REAL STATE) -->
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -3869,16 +3912,16 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
   
     let __navMode = 'modern';
     const MODERN_MENU_ITEMS = [
-      { label: 'Dashboard', tab: 'home' },
-      { label: 'Agent Workforce', tab: 'live-office' },
-      { label: 'Operations', tab: 'tasks' },
+      { label: 'Business Overview', tab: 'home' },
+      { label: 'Agent Center', tab: 'live-office' },
+      { label: 'Tasks & Evidence', tab: 'tasks' },
       { label: 'Workflow Center', tab: 'workflows' },
-      { label: 'CRM', tab: 'crm' },
+      { label: 'Sales & CRM', tab: 'crm' },
       { label: 'Finance', tab: 'finance' },
-      { label: 'Knowledge', tab: 'knowledge' },
+      { label: 'Memory & Skills', tab: 'knowledge' },
       { label: 'Integrations', tab: 'connectors' },
       { label: 'Governance', tab: 'sec' },
-      { label: 'Analytics', tab: 'agent-perf' },
+      { label: 'Business Intelligence', tab: 'agent-perf' },
       { label: 'Settings', tab: 'settings' }
     ];
     function renderDrawerNav(filter = '') {
