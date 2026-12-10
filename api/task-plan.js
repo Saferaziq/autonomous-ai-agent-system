@@ -22,6 +22,13 @@ export default async function handler(req, res) {
   if (!auth.ok) return res.status(auth.status).json({ ok: false, status: auth.code, reason: auth.reason });
   const { user, bearer, sbUrl, sbAnon } = auth;
 
+  if (process.env.UJANG_TASK_PLAN_ENABLED !== "true") {
+    return res.status(503).json({
+      ok: false, status: "TASK_PLAN_NOT_ENABLED",
+      reason: "Task planning belum diaktifkan. Owner RLS policies belum diterapkan pada ujang_task_steps."
+    });
+  }
+
   let body;
   try { body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body; }
   catch { return res.status(400).json({ ok: false, status: "BAD_REQUEST", reason: "JSON tidak valid." }); }
