@@ -19,7 +19,7 @@ function makeResponse() {
   };
 }
 
-function mockFetch({ agent, emergencyStopped = false, masterStop = false } = {}) {
+function mockFetch({ agent, emergencyStopped = false, masterStop = false, rules = [] } = {}) {
   const calls = [];
   globalThis.fetch = async (input, init = {}) => {
     const url = new URL(input);
@@ -32,6 +32,7 @@ function mockFetch({ agent, emergencyStopped = false, masterStop = false } = {})
       if (url.searchParams.has("id")) return Response.json(agent ? [agent] : []);
       return Response.json(agent ? [agent] : []);
     }
+    if (url.pathname.endsWith("/ujang_policy_rules")) return Response.json(rules);
     if (url.pathname.endsWith("/ujang_settings")) return Response.json([{ emergency_stopped: emergencyStopped }]);
     if (url.pathname.endsWith("/ujang_connector_runtime_controls")) return Response.json([{ master_stop: masterStop }]);
     if (url.pathname.endsWith("/ujang_audit_logs") || url.pathname.endsWith("/ujang_security_events")) {
@@ -116,4 +117,27 @@ test("approval payload hash is stable when approval and agent routing metadata a
   const base = { to: "client@example.test", subject: "Quote" };
   const retry = { ...base, approval_id: "approval-1", agent_id: "agent-1", division: "SALES_CRM" };
   assert.equal(computePayloadHash("gmail_draft", base), computePayloadHash("gmail_draft", retry));
+});
+
+test("active Owner policy rules can elevate read-only tools to approval-required", async () => {
+  const { res } = await invoke({ action: "web_search", args: {}, division: "MASTER" }, {
+    rules: [{
+      rule_code: "STRICT_NO_FABRICATION_LOCK", target_tool: "*", risk_level: "CRITICAL",
+      require_approval: true, allowed_roles: ["OWNER"], active: true
+    }]
+  });
+  assert.equal(res.statusCode, 403);
+  assert.equal(res.body.status, "WAITING_APPROVAL");
+  assert.equal(res.body.risk, "CRITICAL");
+});
+
+test("active Owner policy rules can deny requesters outside allowed_roles", async () => {
+  const { res } = await invoke({ action: "web_search", args: {}, division: "MASTER" }, {
+    rules: [{
+      rule_code: "RESTRICTED_QA_ONLY", target_tool: "*", risk_level: "HIGH",
+      require_approval: false, allowed_roles: ["QA_WORKER"], active: true
+    }]
+  });
+  assert.equal(res.statusCode, 403);
+  assert.equal(res.body.status, "POLICY_ROLE_FORBIDDEN");
 });
