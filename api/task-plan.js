@@ -178,7 +178,8 @@ export default async function handler(req, res) {
       steps_created: inserted.length, step_ids: inserted.map(row => row.step_id),
       audit_recorded: true, execution_started: false
     });
-  } catch {
+  } catch (error) {
+    console.error("TASK_PLAN_PERSIST_FAILED", error?.message || "unknown error");
     return res.status(503).json({ ok: false, status: "PLAN_PERSIST_FAILED", reason: "Database tidak dapat dijangkau." });
   }
 }
