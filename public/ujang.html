@@ -1612,6 +1612,114 @@
       });
     }
 
+
+    // V3.1 workspace pages: grounded in the current UJANG runtime; no synthetic execution.
+    const UJANG_PRD_SECTIONS = [
+      'Product Vision','Problem Statement','Target Users','User Journeys','Functional Scope',
+      'Non-Functional Requirements','System Architecture','Data Model','Authentication & Roles',
+      'Owner Authority','Agent Architecture','Model Routing','Memory & Context','Workflow Design',
+      'Task Lifecycle','Approval Gates','Integration Contracts','Security & RLS','Observability & Audit',
+      'Failure Handling','QA & Acceptance Criteria','Release & Rollback','Open Decisions'
+    ];
+    const UJANG_PRD_KEY = 'ujang_v31_prd_draft';
+    function readUjangPrdDraft() {
+      try { const raw = safeStorageGet(UJANG_PRD_KEY); const parsed = raw ? JSON.parse(raw) : {}; return parsed && typeof parsed === 'object' ? parsed : {}; }
+      catch (_) { return {}; }
+    }
+    function renderV31Topology(main) {
+      const agents = Array.isArray(state.agents) ? state.agents : [];
+      const workflows = Array.isArray(state.workflows) ? state.workflows : [];
+      const activeTasks = (state.tasks || []).filter(t => ['RUNNING','IN PROGRESS','IN_PROGRESS','ACTIVE'].includes(String(t.status || '').toUpperCase()));
+      const live = !!state.supabase && !!state.schemaReady && !state.previewMode;
+      const groups = [
+        {name:'OWNER & GOVERNANCE',detail:'Owner Authority · Approval Gate · Emergency STOP',count:state.approvals.length + (state.emergencyStopped ? 1 : 0)},
+        {name:'AGENT RUNTIME',detail:'Agent registry · status berasal dari ujang_agents',count:agents.length},
+        {name:'WORKFLOW ENGINE',detail:'Workflow registry · ujang_workflows',count:workflows.length},
+        {name:'TASK EXECUTOR',detail:'Task queue · status berasal dari ujang_tasks',count:state.tasks.length},
+        {name:'KNOWLEDGE LAYER',detail:'Memory dan skills yang berhasil dimuat',count:state.memory.length + state.skills.length}
+      ];
+      main.innerHTML = `
+        <div class="space-y-4">
+          <section class="panel rounded-2xl p-4">
+            <div class="flex flex-wrap items-center justify-between gap-3"><div><div class="text-xs font-bold tracking-widest text-cyan-300">WORKFLOW TOPOLOGY</div><h2 class="text-lg font-bold text-white mt-1">Peta komponen UJANG</h2><p class="text-xs text-slate-400 mt-1">Relasi ditampilkan sebagai peta konseptual. Garis bukan bukti koneksi runtime.</p></div><span class="text-[10px] font-mono rounded-lg border px-2 py-1 ${live?'border-cyan-500/40 text-cyan-300':'border-amber-500/40 text-amber-300'}">${live?'DATA RUNTIME TERHUBUNG':'PREVIEW / DATA TERBATAS'}</span></div>
+            <div class="grid grid-cols-1 md:grid-cols-5 gap-3 mt-4">
+              ${groups.map((g,i)=>`<div class="panel-inset rounded-xl p-3 min-h-32"><div class="text-[10px] font-bold tracking-wider text-cyan-300">${String(i+1).padStart(2,'0')} / ${g.name}</div><div class="text-2xl font-mono font-bold text-white mt-3">${g.count}</div><p class="text-[10px] leading-relaxed text-slate-400 mt-2">${g.detail}</p></div>`).join('')}
+            </div>
+          </section>
+          <section class="panel rounded-2xl p-4 space-y-3">
+            <div class="flex flex-wrap justify-between gap-2"><h3 class="text-xs font-bold text-white tracking-widest">RUNTIME INVENTORY</h3><span class="text-[10px] text-slate-500">Tidak ada edge live yang diklaim</span></div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div class="panel-inset rounded-xl p-3"><div class="text-xs font-semibold text-white">Agents</div><div class="text-xs text-slate-400 mt-1">${agents.length ? agents.slice(0,8).map(a=>escapeHtml(a.name || a.agent_code || 'Agent')).join(' · ') : 'Belum ada data agen yang dimuat.'}</div></div>
+              <div class="panel-inset rounded-xl p-3"><div class="text-xs font-semibold text-white">Workflows</div><div class="text-xs text-slate-400 mt-1">${workflows.length ? workflows.slice(0,8).map(w=>escapeHtml(w.name || w.workflow_code || 'Workflow')).join(' · ') : 'Belum ada workflow yang dimuat.'}</div></div>
+              <div class="panel-inset rounded-xl p-3"><div class="text-xs font-semibold text-white">Task runtime</div><div class="text-xs text-slate-400 mt-1">${activeTasks.length} task berstatus aktif dari data yang dimuat. Ini bukan bukti worker sedang memproses tanpa heartbeat/evidence.</div></div>
+            </div>
+          </section>
+        </div>`;
+    }
+    function renderV31Prd(main) {
+      const draft = readUjangPrdDraft();
+      const selected = Math.max(0, Math.min(22, Number(state.prdSectionIndex || 0)));
+      const section = UJANG_PRD_SECTIONS[selected];
+      main.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-[250px_minmax(0,1fr)] gap-3">
+          <aside class="panel rounded-2xl p-3"><div class="text-xs font-bold tracking-widest text-cyan-300 px-2 py-2">PRD WORKSPACE</div><div class="text-[10px] text-slate-500 px-2 pb-2">23 sections · local draft</div><div class="space-y-1 max-h-[65vh] overflow-y-auto">${UJANG_PRD_SECTIONS.map((n,i)=>`<button type="button" data-prd-section="${i}" class="w-full text-left rounded-lg px-2.5 py-2 text-xs ${i===selected?'bg-cyan-400/15 text-cyan-200 border border-cyan-400/30':'text-slate-400 hover:bg-white/5'}"><span class="font-mono mr-2">${String(i+1).padStart(2,'0')}</span>${n}</button>`).join('')}</div></aside>
+          <section class="panel rounded-2xl p-4 space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><div><div class="text-[10px] tracking-widest text-violet-300">SECTION ${String(selected+1).padStart(2,'0')} / 23</div><h2 class="text-lg font-bold text-white">${section}</h2></div><span id="prdSaveState" class="text-[10px] text-slate-400">Draft lokal</span></div>
+            <textarea id="prdSectionBody" rows="18" class="w-full rounded-xl bg-[#070a11] border border-cyan-900/50 text-slate-200 text-sm p-4 outline-none focus:border-cyan-400/60" placeholder="Tulis kebutuhan, keputusan, acceptance criteria, atau catatan untuk bagian ini...">${escapeHtml(draft[section] || '')}</textarea>
+            <div class="flex flex-wrap gap-2"><button type="button" id="prdSaveBtn" class="px-4 py-2 rounded-lg bg-cyan-400 text-slate-950 text-xs font-bold">Simpan Draft</button><button type="button" id="prdExportBtn" class="px-4 py-2 rounded-lg border border-slate-600 text-slate-200 text-xs font-semibold">Export Markdown</button><span class="text-[10px] text-slate-500 self-center">Penyimpanan lokal browser. Belum disimpan ke database/worker.</span></div>
+          </section>
+        </div>`;
+      main.querySelectorAll('[data-prd-section]').forEach(btn=>btn.addEventListener('click',()=>{
+        const body=document.getElementById('prdSectionBody'); const current=readUjangPrdDraft();
+        current[UJANG_PRD_SECTIONS[Number(state.prdSectionIndex||0)]]=body?.value||'';
+        safeStorageSet(UJANG_PRD_KEY,JSON.stringify(current));
+        state.prdSectionIndex=Number(btn.dataset.prdSection); renderV31Prd(main);
+      }));
+      document.getElementById('prdSaveBtn')?.addEventListener('click',()=>{
+        const all=readUjangPrdDraft(); all[section]=document.getElementById('prdSectionBody')?.value||'';
+        const ok=safeStorageSet(UJANG_PRD_KEY,JSON.stringify(all));
+        const el=document.getElementById('prdSaveState'); if(el) el.textContent=ok===false?'Gagal menyimpan draft':'Draft tersimpan di browser';
+        toast(ok===false?'Draft gagal disimpan':'Draft PRD tersimpan lokal',ok===false?'error':'success');
+      });
+      document.getElementById('prdExportBtn')?.addEventListener('click',()=>{
+        const all=readUjangPrdDraft(); all[section]=document.getElementById('prdSectionBody')?.value||'';
+        const md='# UJANG PRD WORKSPACE V3.1\\n\\n'+UJANG_PRD_SECTIONS.map((n,i)=>'## '+(i+1)+'. '+n+'\\n\\n'+(all[n]||'_Belum diisi._')).join('\\n\\n');
+        const blob=new Blob([md],{type:'text/markdown;charset=utf-8'}); const url=URL.createObjectURL(blob);
+        const a=document.createElement('a'); a.href=url; a.download='ujang-prd-v3.1.md'; a.click(); URL.revokeObjectURL(url);
+      });
+    }
+    function renderV31Router(main) {
+      const cfg=state.aiConfig||{}; const provider=cfg.provider||'belum dikonfigurasi'; const model=cfg.model||'belum dikonfigurasi';
+      main.innerHTML=`
+        <div class="space-y-3">
+          <section class="panel rounded-2xl p-4"><div class="text-[10px] tracking-widest text-violet-300 font-bold">AI ROUTER SWARM</div><h2 class="text-lg text-white font-bold mt-1">Konfigurasi model UJANG</h2><p class="text-xs text-slate-400 mt-1">Halaman ini membaca konfigurasi runtime. Multi-model parallel dispatch tidak diaktifkan dari UI ini karena endpoint swarm terverifikasi belum teridentifikasi.</p>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4"><div class="panel-inset rounded-xl p-3"><div class="text-[10px] text-slate-500">PRIMARY PROVIDER</div><div class="text-sm font-bold text-cyan-300 mt-2">${escapeHtml(provider)}</div></div><div class="panel-inset rounded-xl p-3"><div class="text-[10px] text-slate-500">PRIMARY MODEL</div><div class="text-sm font-bold text-white mt-2">${escapeHtml(model)}</div></div><div class="panel-inset rounded-xl p-3"><div class="text-[10px] text-slate-500">BACKUP ROUTE</div><div class="text-sm font-bold text-white mt-2">${escapeHtml(cfg.backupProvider||'not configured')} / ${escapeHtml(cfg.backupModel||'not configured')}</div></div></div>
+            <div class="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-200">Status: konfigurasi model terbaca dari pengaturan aplikasi. Ini bukan bukti API key valid, model tersedia, atau eksekusi swarm berhasil. Uji provider dilakukan melalui halaman Settings/konektor yang sudah ada.</div>
+            <button type="button" id="routerSettingsBtn" class="mt-3 px-4 py-2 rounded-lg border border-cyan-500/40 text-cyan-200 text-xs font-semibold">Buka AI Settings</button>
+          </section>
+        </div>`;
+      document.getElementById('routerSettingsBtn')?.addEventListener('click',()=>{state.tab='settings';renderNav();renderView();});
+    }
+    function renderV31Terminal(main) {
+      main.innerHTML=`
+        <section class="panel rounded-2xl p-4 space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><div><div class="text-[10px] tracking-widest text-cyan-300 font-bold">UJANG TERMINAL</div><h2 class="text-lg font-bold text-white">Read-only Operations Console</h2></div><span class="text-[10px] border border-amber-500/40 text-amber-300 rounded-lg px-2 py-1">NO SHELL ACCESS</span></div>
+          <div id="v31TerminalOutput" class="rounded-xl bg-[#03060b] border border-cyan-900/50 p-3 min-h-56 max-h-[55vh] overflow-y-auto font-mono text-xs text-emerald-300 whitespace-pre-wrap">UJANG OPS CONSOLE V3.1\nKetik help untuk melihat perintah yang tersedia.\nPerintah hanya membaca state yang sudah dimuat di aplikasi.</div>
+          <form id="v31TerminalForm" class="flex gap-2"><span class="text-cyan-300 font-mono self-center">ujang&gt;</span><input id="v31TerminalInput" autocomplete="off" class="flex-1 min-w-0 rounded-lg bg-black/40 border border-slate-700 px-3 py-2 text-xs text-white font-mono" placeholder="help | status | agents | tasks | logs" /><button class="px-4 py-2 rounded-lg bg-cyan-400 text-slate-950 text-xs font-bold" type="submit">Run</button></form>
+          <p class="text-[10px] text-slate-500">Tidak menjalankan command OS, SQL, shell, atau operasi tulis. Emergency STOP tetap dikelola melalui kontrol resmi Owner.</p>
+        </section>`;
+      document.getElementById('v31TerminalForm')?.addEventListener('submit',e=>{
+        e.preventDefault(); const input=document.getElementById('v31TerminalInput'); const out=document.getElementById('v31TerminalOutput');
+        const cmd=String(input?.value||'').trim().toLowerCase(); if(!cmd)return; let result='';
+        if(cmd==='help') result='Commands: help, status, agents, tasks, logs, clear';
+        else if(cmd==='status') result='Backend: '+(state.previewMode?'LOCAL PREVIEW':state.schemaReady?'SCHEMA READY':'NOT VERIFIED')+'\\nEmergency STOP: '+(state.emergencyStopped?'ACTIVE':'not active')+'\\nAgents loaded: '+state.agents.length+'\\nTasks loaded: '+state.tasks.length+'\\nWorkflows loaded: '+state.workflows.length;
+        else if(cmd==='agents') result=state.agents.length?state.agents.map(a=>(a.agent_code||a.id||'-')+' | '+(a.name||'-')+' | '+(a.status||'UNKNOWN')).join('\\n'):'No agent records loaded.';
+        else if(cmd==='tasks') result=state.tasks.length?state.tasks.slice(0,20).map(t=>(t.id||'-')+' | '+(t.title||'-')+' | '+(t.status||'UNKNOWN')+' | evidence: '+(t.evidence_url?'yes':'no')).join('\\n'):'No task records loaded.';
+        else if(cmd==='logs') result=state.logs.length?state.logs.slice(0,20).map(l=>(l.created_at||'-')+' | '+(l.action||l.event_type||l.event||'event')+' | '+(l.description||l.details||'')).join('\\n'):'No audit records loaded.';
+        else if(cmd==='clear'){out.textContent='UJANG OPS CONSOLE V3.1\\nOutput cleared.';input.value='';return;}
+        else result='Unknown command. Type help.';
+        out.textContent+='\\n\\nujang> '+cmd+'\\n'+result; out.scrollTop=out.scrollHeight; input.value='';
+      });
+    }
+
     function renderView() {
       if (window.__ujangOfficeAnimId) { cancelAnimationFrame(window.__ujangOfficeAnimId); window.__ujangOfficeAnimId = null; }
       if (window.__ujangOfficeResizeFn) { window.removeEventListener('resize', window.__ujangOfficeResizeFn); window.__ujangOfficeResizeFn = null; }
@@ -1631,10 +1739,18 @@
         memory: '14. Memory Center & Worker Outputs',
         connectors: 'Integrations, API Key Vault & Custom Connectors',
         finance: 'Finance, Margin >=50% & Profitability',
-        settings: 'AI Providers & System Configuration'
+        settings: 'AI Providers & System Configuration',
+        'v31-topology': 'Workflow Topology · Conceptual Map',
+        'v31-prd': 'PRD Workspace · 23 Sections',
+        'v31-router': 'AI Router Swarm · Provider Configuration',
+        'v31-terminal': 'UJANG Terminal · Read-only Operations'
       };
       document.getElementById('pageTitle').textContent = titles[state.tab] || 'NEXAFLOW DIGITAL SOLUSI';
 
+      if (state.tab === 'v31-topology') renderV31Topology(main);
+      else if (state.tab === 'v31-prd') renderV31Prd(main);
+      else if (state.tab === 'v31-router') renderV31Router(main);
+      else if (state.tab === 'v31-terminal') renderV31Terminal(main);
       if (state.tab === 'home') renderHome(main);
       else if (state.tab === 'live-office') renderLiveOffice(main);
       else if (state.tab === 'chat') renderChat(main);
@@ -4204,6 +4320,10 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
       { section:'AUTONOMY', label:'Agent Center', tab:'live-office' },
       { section:'AUTONOMY', label:'Task & Evidence', tab:'tasks' },
       { section:'AUTONOMY', label:'Workflow Center', tab:'workflows' },
+      { section:'AUTONOMY', label:'Workflow Topology', tab:'v31-topology' },
+      { section:'KNOWLEDGE', label:'PRD Workspace', tab:'v31-prd' },
+      { section:'PLATFORM', label:'AI Router Swarm', tab:'v31-router' },
+      { section:'SYSTEM', label:'UJANG Terminal', tab:'v31-terminal' },
       { section:'KNOWLEDGE', label:'Memory & Skills', tab:'knowledge' },
       { section:'KNOWLEDGE', label:'Research Center', tab:'research' },
       { section:'PLATFORM', label:'Integration Center', tab:'connectors' },
