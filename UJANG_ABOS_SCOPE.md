@@ -47,3 +47,23 @@ DISCOVER → ANALYZE → PLAN → APPROVE → EXECUTE → VERIFY → DELIVER →
 - Keep existing technical identifiers and database names until a separately reviewed compatibility migration is approved.
 - No Production database migrations, data deletion, merge, or deployment are included in this branch.
 - Native bridge code is retained until dependencies are proven safe to remove.
+
+
+## Isolation boundaries — HRD, Cash App, and APK
+
+- NexaFlow Digital Solusi ABOS must operate only on its explicitly allowlisted business domains and tables.
+- HRD remains a separate application/domain. No NexaFlow agent, workflow, migration, seed, or business API may read, write, update, or delete HRD data or schema.
+- The Cash application remains a separate application/domain. Its ledger/transaction tables, settings, balances, and permissions are outside the ABOS write scope. No shared finance module may silently treat Cash-app records as NexaFlow agency finance records.
+- APK Profil Karyawan remains a separate HRD-owned application and is permanently out of NexaFlow ABOS scope.
+- Android is only a client platform for accessing NexaFlow. No Android Accessibility, screen control, notification capture, installed-app inventory, or device-management capability is part of the ABOS product.
+- Isolation must be enforced server-side: separate credentials/roles and RLS policies, explicit table allowlists, deny-by-default authorization, and audit logs. UI hiding or prompt instructions alone are not security boundaries.
+- Before any schema or integration change, verify actual table ownership, grants, RLS policies, foreign keys, triggers, views, and service-role call paths in an isolated staging environment. Do not infer isolation from table names alone.
+- Any cross-domain access requires a separately scoped integration, least-privilege credentials, documented data contract, and explicit Owner approval. Default is DENY.
+- No HRD or Cash data/schema migrations, cleanup, deletion, renaming, or backfills are authorized by this scope.
+
+### Isolation acceptance criteria
+1. ABOS role cannot SELECT/INSERT/UPDATE/DELETE HRD or Cash application tables.
+2. HRD and Cash application roles cannot access ABOS tables unless explicitly granted by their own owners.
+3. Automated tests prove denied cross-domain access and successful access to ABOS-owned tables in isolated staging.
+4. Emergency STOP and audit logging remain active for ABOS execution.
+5. APK remains a separately released application; no APK package, signing, or deployment changes are included.
