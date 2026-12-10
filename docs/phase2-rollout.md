@@ -32,6 +32,8 @@ Apply only after explicit Owner approval, in this order:
 
 All functions use `SECURITY INVOKER`, derive Owner identity from `auth.uid()`, and grant execution only to `authenticated`.
 
+The workflow applies these artifacts only to an ephemeral PostgreSQL 15 CI fixture and runs transactional tests for RLS isolation, capability verification, task-step QA, retry recovery, and audit writes. This does not touch Production.
+
 ## Feature flags
 
 Keep all flags OFF until the matching SQL is reviewed and deployed:
