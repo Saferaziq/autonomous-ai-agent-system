@@ -3,7 +3,7 @@
 This branch converts the current static-assets deployment into a module Worker while retaining the UJANG static UI.
 
 ## Routing
-- Static UI/assets are served from `./public` through the `ASSETS` binding.
+- Static UI/assets are served from the repository root (`./`) through the `ASSETS` binding.
 - `/api/*` is proxied to the existing Vercel backend at `https://autonomous-ai-agent-system.vercel.app`. Owner JWT authorization remains enforced by the Vercel API.
 - The Worker does not expose Supabase service-role credentials to the browser.
 
