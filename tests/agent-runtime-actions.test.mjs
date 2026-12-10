@@ -78,3 +78,15 @@ test("deleteRecord never claims deletion when database returns no deleted row", 
   assert.equal(result.body.status, "NOT_FOUND");
   assert.equal(auditCalls, 0);
 });
+
+
+test("deleteRecord reports PARTIAL when the audit write fails after deletion", async () => {
+  const result = await deleteRecord({
+    ...base, table: "ujang_workflows", recordId: "workflow-1", ownerId,
+    ownerRest: async () => ({ ok: true, status: 200, data: [{ id: "workflow-1" }] }),
+    writeAuditLog: async () => ({ ok: false, error: "audit unavailable" })
+  });
+  assert.equal(result.statusCode, 207);
+  assert.equal(result.body.status, "PARTIAL");
+  assert.equal(result.body.auditRecorded, false);
+});
