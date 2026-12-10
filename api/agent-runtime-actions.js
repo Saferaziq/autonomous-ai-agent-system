@@ -48,7 +48,7 @@ export async function cancelTask({ taskId, ownerId, ownerRest, writeAuditLog, sb
   };
 }
 
-export async function deleteRecord({ table, recordId, ownerId, ownerRest, writeAuditLog, sbUrl, sbAnon, bearer }) {
+export async function deleteRecord({ table, recordId, ownerId, ownerRest, ownerRpc, taskDeleteRpcEnabled = false, writeAuditLog, sbUrl, sbAnon, bearer }) {
   const target = String(table || '').trim();
   const id = String(recordId || '').trim();
   if (!ALLOWED_DELETE_TABLES.has(target)) {
@@ -58,13 +58,56 @@ export async function deleteRecord({ table, recordId, ownerId, ownerRest, writeA
 
   const ownerFilter = `id=eq.${encodeURIComponent(id)}&owner_id=eq.${encodeURIComponent(ownerId)}`;
   if (target === 'ujang_tasks') {
-    // A REST sequence cannot atomically delete approvals and their parent task.
-    // Fail closed until a reviewed transactional RPC exists; never risk partial deletion.
+    // Keep this disabled until the reviewed SQL artifact is deliberately deployed
+    // and the runtime environment flag is explicitly enabled.
+    if (taskDeleteRpcEnabled !== true || typeof ownerRpc !== 'function') {
+      return {
+        statusCode: 409,
+        body: {
+          ok: false, status: 'TRANSACTION_REQUIRED',
+          reason: 'RPC penghapusan task belum diaktifkan setelah deployment dan persetujuan Owner.'
+        }
+      };
+    }
+
+    let rpc;
+    try {
+      rpc = await ownerRpc({
+        sbUrl, sbAnon, bearer,
+        functionName: 'ujang_delete_task_transactional',
+        body: { p_task_id: id }
+      });
+    } catch (error) {
+      return { statusCode: 503, body: { ok: false, status: 'FAILED', reason: error.message || 'RPC task delete gagal.' } };
+    }
+    if (!rpc?.ok) {
+      return {
+        statusCode: 503,
+        body: { ok: false, status: 'FAILED', reason: rpc?.data?.message || 'RPC belum tersedia atau ditolak database.' }
+      };
+    }
+
+    const outcome = rpc.data || {};
+    if (outcome.status === 'NOT_FOUND') {
+      return { statusCode: 404, body: { ok: false, status: 'NOT_FOUND', reason: 'Task tidak ditemukan untuk akun Owner ini.' } };
+    }
+    if (outcome.status === 'BLOCKED_CHILD_TASKS') {
+      return { statusCode: 409, body: { ok: false, status: 'BLOCKED', reason: 'Task masih memiliki task anak; selesaikan atau pindahkan relasinya terlebih dahulu.' } };
+    }
+    if (outcome.status === 'BLOCKED_ACTIVE_LEASE') {
+      return { statusCode: 409, body: { ok: false, status: 'BLOCKED', reason: 'Task masih dikunci worker atau masa lease belum berakhir.' } };
+    }
+    if (outcome.status !== 'DELETED' || String(outcome.task_id || '').toLowerCase() !== id.toLowerCase() || outcome.audit_recorded !== true) {
+      return { statusCode: 502, body: { ok: false, status: 'UNCONFIRMED', reason: 'RPC tidak mengembalikan bukti penghapusan dan audit yang lengkap.' } };
+    }
+
     return {
-      statusCode: 409,
+      statusCode: 200,
       body: {
-        ok: false, status: 'TRANSACTION_REQUIRED',
-        reason: 'Penghapusan task dinonaktifkan sampai tersedia RPC transaksional yang telah diuji dan disetujui.'
+        ok: true, status: 'EXECUTED', table: target, id,
+        approvalsDeleted: Number(outcome.approvals_deleted || 0),
+        auditRecorded: true,
+        transaction: 'ujang_delete_task_transactional'
       }
     };
   }
