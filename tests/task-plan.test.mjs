@@ -32,6 +32,7 @@ async function invoke(body, options = {}) {
     const payload = init.body ? JSON.parse(init.body) : null;
     calls.push({ url, method, payload });
     if (url.pathname === "/auth/v1/user") return Response.json({ id: "owner-test", email: "owner@example.test" });
+    if (url.pathname.endsWith("/ujang_agent_capabilities")) return Response.json(options.capabilities === false ? [] : [{ id: "capability-1" }]);
     if (url.pathname.endsWith("/ujang_policy_rules")) return Response.json(options.rules || []);
     if (url.pathname.endsWith("/ujang_settings")) return Response.json([{ emergency_stopped: Boolean(options.emergencyStopped) }]);
     if (url.pathname.endsWith("/ujang_connector_runtime_controls")) return Response.json([{ master_stop: false }]);
@@ -123,4 +124,17 @@ test("task planning remains disabled until Owner RLS policies are deployed", asy
   assert.equal(res.statusCode, 503);
   assert.equal(res.body.status, "TASK_PLAN_NOT_ENABLED");
   assert.equal(calls.some(call => call.url.pathname.endsWith("/ujang_task_steps")), false);
+});
+
+test("task plan rejects agents without a verified action capability", async () => {
+  const { res, calls } = await invoke({
+    task_id: taskId,
+    steps: [{ id: "research-1", action: "web_search", args: { query: "UJANG" }, division: "RESEARCH_CORE", agent_id: agentId }]
+  }, {
+    agent: { id: agentId, role: "Riset web, GitHub & verifikasi sumber", status: "STANDBY" },
+    capabilities: false
+  });
+  assert.equal(res.statusCode, 403);
+  assert.equal(res.body.status, "AGENT_CAPABILITY_UNVERIFIED");
+  assert.equal(calls.some(call => call.url.pathname.endsWith("/ujang_task_steps") && call.method === "POST"), false);
 });
