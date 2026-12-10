@@ -25,6 +25,7 @@ function response() {
 }
 
 async function invoke(body, options = {}) {
+  process.env.UJANG_TASK_PLAN_ENABLED = options.enabled === false ? "false" : "true";
   const calls = [];
   globalThis.fetch = async (input, init = {}) => {
     const url = new URL(input);
@@ -119,10 +120,9 @@ test("task plan honors active wildcard policy rules and does not persist unappro
 });
 
 test("task planning remains disabled until Owner RLS policies are deployed", async () => {
-  process.env.UJANG_TASK_PLAN_ENABLED = "false";
   const { res, calls } = await invoke({
     task_id: taskId, steps: [{ id: "read-1", action: "web_search", args: {} }]
-  });
+  }, { enabled: false });
   assert.equal(res.statusCode, 503);
   assert.equal(res.body.status, "TASK_PLAN_NOT_ENABLED");
   assert.equal(calls.some(call => call.url.pathname.endsWith("/ujang_task_steps")), false);
