@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { normalizeProviderError } from './provider-error.js';
-import { diagnoseCloudflare } from './cloudflare-diagnostics.js';
+import { diagnoseCloudflare } from '../cloudflare/diagnostics.js';
 import {
   applyStrictCors,
   verifyOwnerSession,
