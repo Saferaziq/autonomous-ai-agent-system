@@ -2,13 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import handler from "../api/task-plan.js";
 
-const envKeys = ["SUPABASE_URL","SUPABASE_ANON_KEY","UJANG_OWNER_USER_ID","UJANG_OWNER_EMAIL"];
+const envKeys = ["SUPABASE_URL","SUPABASE_ANON_KEY","UJANG_OWNER_USER_ID","UJANG_OWNER_EMAIL","UJANG_TASK_PLAN_ENABLED"];
 const originalEnv = Object.fromEntries(envKeys.map(key => [key, process.env[key]]));
 const originalFetch = globalThis.fetch;
 process.env.SUPABASE_URL = "https://supabase.test";
 process.env.SUPABASE_ANON_KEY = "anon-test";
 process.env.UJANG_OWNER_USER_ID = "owner-test";
 process.env.UJANG_OWNER_EMAIL = "owner@example.test";
+process.env.UJANG_TASK_PLAN_ENABLED = "true";
 
 const taskId = "123e4567-e89b-42d3-a456-426614174001";
 const agentId = "123e4567-e89b-42d3-a456-426614174002";
@@ -112,4 +113,14 @@ test("task plan honors active wildcard policy rules and does not persist unappro
   assert.equal(res.statusCode, 403);
   assert.equal(res.body.status, "APPROVAL_REQUIRED");
   assert.equal(calls.some(call => call.url.pathname.endsWith("/ujang_task_steps") && call.method === "POST"), false);
+});
+
+test("task planning remains disabled until Owner RLS policies are deployed", async () => {
+  process.env.UJANG_TASK_PLAN_ENABLED = "false";
+  const { res, calls } = await invoke({
+    task_id: taskId, steps: [{ id: "read-1", action: "web_search", args: {} }]
+  });
+  assert.equal(res.statusCode, 503);
+  assert.equal(res.body.status, "TASK_PLAN_NOT_ENABLED");
+  assert.equal(calls.some(call => call.url.pathname.endsWith("/ujang_task_steps")), false);
 });
