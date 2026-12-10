@@ -52,11 +52,11 @@ export function validateReadOnlySelect(sql) {
     }
   }
   // Narrow SELECT grammar: reject comma joins before checking every FROM/JOIN relation.
-  const fromIndex = low.search(/\\bfrom\\b/);
+  const fromIndex = low.search(/\bfrom\b/);
   if (fromIndex < 0) {
     return { ok: false, reason: 'DIBLOKIR KEAMANAN: Query SELECT wajib merujuk tabel ujang_* yang valid.' };
   }
-  const fromClause = low.slice(fromIndex + 4).split(/\\b(?:where|group\\s+by|order\\s+by|having|limit|offset|fetch|for)\\b/)[0];
+  const fromClause = low.slice(fromIndex + 4).split(/\b(?:where|group\s+by|order\s+by|having|limit|offset|fetch|for)\b/)[0];
   if (fromClause.includes(',')) {
     return { ok: false, reason: 'DIBLOKIR KEAMANAN: Comma-separated relations pada FROM ditolak.' };
   }
