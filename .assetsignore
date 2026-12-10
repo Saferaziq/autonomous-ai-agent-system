@@ -1,0 +1,18 @@
+# Keep repository metadata and local build files private
+.git
+.git/**
+**/.git/**
+.wrangler
+.wrangler/**
+**/.wrangler/**
+
+# Internal deployment configuration and source
+.github
+.github/**
+cloudflare
+cloudflare/**
+wrangler.toml
+CLOUDFLARE_UJANG_SETUP.md
+
+# HRD is explicitly outside UJANG scope
+hrd.html
