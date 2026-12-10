@@ -55,44 +55,16 @@ test("deleteRecord blocks non-allowlisted tables before any database call", asyn
   assert.equal(calls, 0);
 });
 
-test("deleteRecord checks Owner-scoped task existence before deleting approvals", async () => {
-  const calls = [];
-  let auditCalls = 0;
-  const result = await deleteRecord({
-    ...base, table: "ujang_tasks", recordId: "foreign-task", ownerId,
-    ownerRest: async args => {
-      calls.push(args);
-      return { ok: true, status: 200, data: [] };
-    },
-    writeAuditLog: async () => { auditCalls++; return { ok: true }; }
-  });
-  assert.equal(result.statusCode, 404);
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].method, "GET");
-  assert.match(calls[0].query, /owner_id=eq.owner-123/);
-  assert.equal(auditCalls, 0);
-});
-
-test("deleteRecord removes dependent approvals then the Owner-scoped task and audits", async () => {
-  const calls = [];
-  const auditEvents = [];
+test("deleteRecord blocks task deletion until transactional RPC exists", async () => {
+  let calls = 0;
   const result = await deleteRecord({
     ...base, table: "ujang_tasks", recordId: "task-2", ownerId,
-    ownerRest: async args => {
-      calls.push(args);
-      if (args.method === "GET") return { ok: true, status: 200, data: [{ id: "task-2" }] };
-      if (args.table === "ujang_approvals") return { ok: true, status: 204, data: null };
-      return { ok: true, status: 200, data: [{ id: "task-2" }] };
-    },
-    writeAuditLog: async args => { auditEvents.push(args); return { ok: true }; }
+    ownerRest: async () => { calls++; return { ok: true, status: 200, data: [{ id: "task-2" }] }; },
+    writeAuditLog: async () => ({ ok: true })
   });
-  assert.equal(result.statusCode, 200);
-  assert.equal(result.body.status, "EXECUTED");
-  assert.equal(calls[0].method, "GET");
-  assert.equal(calls[1].table, "ujang_approvals");
-  assert.equal(calls[2].table, "ujang_tasks");
-  assert.match(calls[2].query, /owner_id=eq.owner-123/);
-  assert.equal(auditEvents[0].eventType, "RUNTIME_DELETE");
+  assert.equal(result.statusCode, 409);
+  assert.equal(result.body.status, "TRANSACTION_REQUIRED");
+  assert.equal(calls, 0);
 });
 
 test("deleteRecord never claims deletion when database returns no deleted row", async () => {
