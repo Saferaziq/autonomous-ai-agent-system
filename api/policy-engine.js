@@ -1,0 +1,86 @@
+const DIVISION_TOOLS = Object.freeze({
+  SALES_CRM: new Set(["web_search","browse_url","crm_action","gmail_list","gmail_read","gmail_draft","drive_search","drive_create","drive_read","supabase_query","handoff_task","update_task","save_memory"]),
+  DEVELOPER: new Set(["github_action","supabase_query","supabase_admin","manage_skill","web_search","browse_url","drive_search","drive_create","drive_read","run_js_sandbox","handoff_task","update_task","save_memory"]),
+  FINANCE: new Set(["crm_action","drive_search","drive_create","drive_read","gmail_list","gmail_read","supabase_query","handoff_task","update_task","save_memory"]),
+  SECURITY_QA: new Set(["supabase_query","device_diagnostic","read_screen","read_notifications","take_screenshot","web_search","browse_url","handoff_task","update_task","save_memory"]),
+  RESEARCH_CORE: new Set(["web_search","browse_url","drive_search","drive_create","drive_read","save_memory","supabase_query","handoff_task","update_task"])
+});
+
+const READ_ONLY_TOOLS = new Set([
+  "web_search","browse_url","gmail_list","gmail_read","drive_search","drive_read",
+  "supabase_query","device_diagnostic","read_screen","read_notifications","take_screenshot"
+]);
+const HIGH_RISK_TOOLS = new Set([
+  "gmail_draft","webhook_call","run_js_sandbox","click_text","input_text","open_app",
+  "create_repo","upsert_file","drive_create","crm_action","github_action","manage_skill",
+  "supabase_admin","update_task","save_memory","handoff_task"
+]);
+const CRITICAL_TOOLS = new Set([
+  "create_agent","run_migration","delete_email","transfer_ownership","modify_owner_identity",
+  "delete_record","delete_task","execute_sql","run_shell","deploy_production","toggle_master_stop"
+]);
+const FORBIDDEN_PATTERNS = [
+  /ujang_owner_identity/i,
+  /transfer.*owner/i,
+  /change.*owner_id/i,
+  /grant.*owner/i,
+  /escalat.*privilege/i,
+  /\b(kas_entries|kas_settings|hrd_settings|employees|payslips|leave_requests|technician_assets)\b/i
+];
+
+export function normalizeDivision(rawDivision) {
+  const raw = String(rawDivision || "").trim().toUpperCase();
+  if (["MASTER","UJANG MASTER","UJANG_MASTER","OWNER","ALL"].includes(raw)) return "MASTER";
+  if (["SALES_CRM","DEVELOPER","FINANCE","SECURITY_QA","RESEARCH_CORE"].includes(raw)) return raw;
+  if (raw.includes("SALES") || raw.includes("MARKETING") || raw.includes("CRM")) return "SALES_CRM";
+  if (raw.includes("DEV") || raw.includes("TECH") || raw.includes("INFRA")) return "DEVELOPER";
+  if (raw.includes("FIN") || raw.includes("KEUANGAN")) return "FINANCE";
+  if (raw.includes("SEC") || raw.includes("QA") || raw.includes("AUDIT")) return "SECURITY_QA";
+  if (raw.includes("RES") || raw.includes("RISET")) return "RESEARCH_CORE";
+  return null;
+}
+
+export function classifyRisk(action) {
+  const name = String(action || "").trim();
+  if (!name || !/^[a-z][a-z0-9_]{1,63}$/.test(name)) {
+    return { risk: "CRITICAL", requireApproval: true, known: false };
+  }
+  if (CRITICAL_TOOLS.has(name)) return { risk: "CRITICAL", requireApproval: true, known: true };
+  if (HIGH_RISK_TOOLS.has(name)) return { risk: "HIGH", requireApproval: true, known: true };
+  if (READ_ONLY_TOOLS.has(name)) return { risk: "LOW", requireApproval: false, known: true };
+  // Unknown capabilities must never inherit the LOW-risk default.
+  return { risk: "CRITICAL", requireApproval: true, known: false };
+}
+
+export function evaluatePolicy({ action, args = {}, division = "MASTER" } = {}) {
+  const normalizedDivision = normalizeDivision(division);
+  if (!normalizedDivision) {
+    return { allowed: false, status: "DIVISION_UNKNOWN", reason: "Divisi agen tidak dikenal; kebijakan menolak secara default." };
+  }
+  if (!action || typeof action !== "string" || !/^[a-z][a-z0-9_]{1,63}$/.test(action.trim())) {
+    return { allowed: false, status: "ACTION_INVALID", reason: "Nama tool/action tidak valid." };
+  }
+  if (!args || typeof args !== "object" || Array.isArray(args)) {
+    return { allowed: false, status: "ARGS_INVALID", reason: "args harus berupa object JSON." };
+  }
+
+  const payload = JSON.stringify({ action, args });
+  if (FORBIDDEN_PATTERNS.some(pattern => pattern.test(payload))) {
+    return { allowed: false, status: "SECURITY_INCIDENT", reason: "Aksi menyentuh batas isolasi HRD/KAS atau kontrol kepemilikan yang dilindungi." };
+  }
+
+  const risk = classifyRisk(action);
+  if (!risk.known) {
+    return { allowed: false, status: "TOOL_NOT_REGISTERED", risk: "CRITICAL", requireApproval: true, reason: "Tool tidak terdaftar; eksekusi ditolak secara fail-closed." };
+  }
+  if (normalizedDivision !== "MASTER" && !DIVISION_TOOLS[normalizedDivision].has(action)) {
+    return { allowed: false, status: "DIVISION_FORBIDDEN", division: normalizedDivision, risk: risk.risk, requireApproval: risk.requireApproval, reason: `Divisi ${normalizedDivision} tidak memiliki izin menjalankan ${action}.` };
+  }
+  return {
+    allowed: true,
+    status: risk.requireApproval ? "WAITING_APPROVAL" : "POLICY_ALLOWED",
+    division: normalizedDivision,
+    risk: risk.risk,
+    requireApproval: risk.requireApproval
+  };
+}
