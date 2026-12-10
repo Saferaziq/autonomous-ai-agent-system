@@ -61,7 +61,7 @@ test("recovery returns database-confirmed requeue and retry exhaustion counts", 
 test("Master STOP blocks recovery writes", async () => {
   const { res, calls } = await invoke({}, { enabled: true, masterStop: true });
   assert.equal(res.statusCode, 403);
-  assert.equal(res.body.status, "MASTER_STOP");
+  assert.equal(res.body.status, "LOCKDOWN");
   assert.equal(calls.some(call => call.url.pathname.includes("/rpc/")), false);
 });
 
