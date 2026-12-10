@@ -56,6 +56,30 @@ async function ownerRest({ sbUrl, sbAnon, bearer, table, query = '', method = 'G
   }
 }
 
+async function ownerRpc({ sbUrl, sbAnon, bearer, functionName, body }) {
+  const allowed = new Set(['ujang_delete_task_transactional']);
+  if (!allowed.has(functionName)) {
+    return { ok: false, status: 403, data: { message: 'RPC tidak diizinkan.' } };
+  }
+  try {
+    const response = await fetch(`${sbUrl}/rest/v1/rpc/${functionName}`, {
+      method: 'POST',
+      headers: {
+        apikey: sbAnon,
+        Authorization: `Bearer ${bearer}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(body || {})
+    });
+    const raw = await response.text();
+    let data = null;
+    try { data = raw ? JSON.parse(raw) : null; } catch { data = raw; }
+    return { ok: response.ok, status: response.status, data };
+  } catch (error) {
+    return { ok: false, status: 503, data: { message: error.message || 'RPC request gagal.' } };
+  }
+}
+
 async function writeAuditLog({ sbUrl, sbAnon, bearer, ownerId, eventType, detail, status }) {
   return ownerRest({
     sbUrl, sbAnon, bearer, table: 'ujang_audit_logs', method: 'POST', prefer: 'return=minimal',
@@ -182,7 +206,9 @@ export default async function handler(req, res) {
   if (action === 'delete_record') {
     const result = await deleteRecord({
       table: body.table, recordId: body.id, ownerId: user.id,
-      ownerRest, writeAuditLog, sbUrl, sbAnon, bearer
+      ownerRest, ownerRpc,
+      taskDeleteRpcEnabled: process.env.UJANG_TASK_DELETE_RPC_ENABLED === 'true',
+      writeAuditLog, sbUrl, sbAnon, bearer
     });
     return res.status(result.statusCode).json(result.body);
   }
