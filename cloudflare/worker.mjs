@@ -156,13 +156,13 @@ async function executeOneTask(env) {
       `Objektif: ${task.objective || task.title}`
     ].join("\n");
     const result = await generateText(env, prompt);
-    await db(
+    const saved = await db(
       env,
       "ujang_tasks",
-      `id=eq.${encodeURIComponent(task.id)}&owner_id=eq.${owner}&execution_id=eq.${encodeURIComponent(executionId)}`,
+      `id=eq.${encodeURIComponent(task.id)}&owner_id=eq.${owner}&status=eq.IN%20PROGRESS&locked_by=eq.CLOUDFLARE_AUTONOMOUS_EXECUTOR&execution_id=eq.${encodeURIComponent(executionId)}&select=id`,
       {
         method: "PATCH",
-        headers: { Prefer: "return=minimal" },
+        headers: { Prefer: "return=representation" },
         body: {
           status: "UNVERIFIED",
           qa_status: "UNVERIFIED",
@@ -182,17 +182,23 @@ async function executeOneTask(env) {
         }
       }
     );
+    if (!Array.isArray(saved) || saved.length !== 1) {
+      // A newer execution owns the task, or the task state changed. This worker is stale.
+      console.log("STALE_EXECUTION_RESULT_DISCARDED", task.id, executionId);
+      await writeHeartbeat(env, "IDLE");
+      return;
+    }
     await writeHeartbeat(env, "IDLE");
     console.log("TASK_AI_DRAFT_SAVED_UNVERIFIED", task.id, executionId, result.provider);
   } catch (error) {
     try {
-      await db(
+      const failed = await db(
         env,
         "ujang_tasks",
-        `id=eq.${encodeURIComponent(task.id)}&owner_id=eq.${owner}&execution_id=eq.${encodeURIComponent(executionId)}`,
+        `id=eq.${encodeURIComponent(task.id)}&owner_id=eq.${owner}&status=eq.IN%20PROGRESS&locked_by=eq.CLOUDFLARE_AUTONOMOUS_EXECUTOR&execution_id=eq.${encodeURIComponent(executionId)}&select=id`,
         {
           method: "PATCH",
-          headers: { Prefer: "return=minimal" },
+          headers: { Prefer: "return=representation" },
           body: {
             status: "FAILED",
             qa_status: "UNVERIFIED",
@@ -202,6 +208,9 @@ async function executeOneTask(env) {
           }
         }
       );
+      if (!Array.isArray(failed) || failed.length !== 1) {
+        console.log("STALE_EXECUTION_FAILURE_DISCARDED", task.id, executionId);
+      }
     } catch (saveError) {
       console.error("TASK_FAILURE_WRITE_FAILED", saveError.message);
     }
