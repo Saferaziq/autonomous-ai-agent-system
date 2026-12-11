@@ -6,8 +6,8 @@
   <title>NexaFlow Autonomous Business Command Center — UJANG Core</title>
   <meta name="theme-color" content="#0f172a" />
   <link rel="manifest" href="./manifest-ujang.json" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-ujang-192.png" />
-  <link rel="apple-touch-icon" href="./icons/icon-ujang-192.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-ujang.png" />
+  <link rel="apple-touch-icon" href="./icon-ujang.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -26,6 +26,10 @@
     };
     function renderWorkflowCenterPage(main) {
       const wfs = state.workflows || [];
+      const workerHeartbeat = (state.heartbeats || []).filter(h => /github-cron-worker|cloudflare-ujang-worker/i.test(String(h.worker_name || ''))).sort((a,b) => Date.parse(b.last_heartbeat || 0) - Date.parse(a.last_heartbeat || 0))[0] || null;
+      const workerHeartbeatAt = workerHeartbeat?.last_heartbeat ? Date.parse(workerHeartbeat.last_heartbeat) : 0;
+      const workerStatus = String(workerHeartbeat?.status || '').toUpperCase();
+      const workerHealthy = Boolean(workerHeartbeatAt && Date.now() - workerHeartbeatAt <= 45 * 60 * 1000 && ['IDLE','ACTIVE','RUNNING'].includes(workerStatus));
       const filter = state.wfFilter || 'ALL';
       const filtered = wfs.filter(w => filter === 'ALL' || String(w.status || 'DRAFT').toUpperCase() === filter);
       if (!state.selectedWorkflowId && filtered.length) state.selectedWorkflowId = filtered[0].id;
@@ -45,9 +49,9 @@
             <div>
               <div class="flex items-center gap-2 flex-wrap">
                 <span class="text-xs font-extrabold tracking-wide text-white uppercase">WORKFLOW CENTER · VISUAL ORCHESTRATION</span>
-                <span class="px-2 py-0.5 rounded-full text-[9px] font-bold border ${state.emergencyStopped ? 'bg-red-500/15 text-red-300 border-red-500/30' : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'}">${state.emergencyStopped ? 'MASTER / EMERGENCY STOP AKTIF' : 'ENGINE READY'}</span>
+                <span class="px-2 py-0.5 rounded-full text-[9px] font-bold border ${state.emergencyStopped ? 'bg-red-500/15 text-red-300 border-red-500/30' : workerHealthy ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-amber-500/15 text-amber-300 border-amber-500/30'}">${state.emergencyStopped ? 'MASTER / EMERGENCY STOP AKTIF' : workerHealthy ? 'WORKER ONLINE' : 'WORKER OFFLINE / HEARTBEAT STALE'}</span>
               </div>
-              <p class="text-[11px] text-[#9CA3AF] mt-0.5">Kelola pipeline multi-agen (ujang_workflows): trigger, urutan eksekusi agen, gerbang persetujuan Owner, dan eksekusi langsung ke ujang_tasks.</p>
+              <p class="text-[11px] text-[#9CA3AF] mt-0.5">Status workflow dibaca dari ujang_workflows. Tombol hanya mengirim satu task ke worker; orkestrasi multi-langkah belum aktif.</p>
             </div>
             <div class="flex items-center gap-1.5">
               <button type="button" id="wfSyncBtn" class="px-3 py-1.5 rounded-lg text-[10px] font-bold bg-[#0F2922] text-[#22D3EE] border border-[#22D3EE]/40">Sync Workflows</button>
@@ -69,7 +73,7 @@
               </div>
               ${selected ? `
                 <div class="flex items-center gap-1.5">
-                  <button type="button" id="wfRunSelectedBtn" class="px-3 py-1.5 rounded-lg text-[10px] font-bold ${state.emergencyStopped ? 'bg-red-500/20 text-red-300 border border-red-500/40 cursor-not-allowed' : 'bg-emerald-500 text-[#0B0C0F] hover:opacity-90'}">Jalankan Pipeline</button>
+                  <button type="button" id="wfRunSelectedBtn" ${state.emergencyStopped || !workerHealthy ? 'disabled' : ''} title="${workerHealthy ? 'Kirim satu task ke worker' : 'Worker tidak memiliki heartbeat baru; task tidak dapat dikirim'}" class="px-3 py-1.5 rounded-lg text-[10px] font-bold ${state.emergencyStopped ? 'bg-red-500/20 text-red-300 border border-red-500/40 cursor-not-allowed' : workerHealthy ? 'bg-emerald-500 text-[#0B0C0F] hover:opacity-90' : 'bg-amber-500/15 text-amber-300 border border-amber-500/40 cursor-not-allowed'}">Kirim 1 Task ke Worker</button>
                   <button type="button" id="wfToggleSelectedBtn" class="px-3 py-1.5 rounded-lg text-[10px] font-bold bg-[#161920] text-[#22D3EE] border border-[#22D3EE]/35">${String(selected.status || '').toUpperCase() === 'ACTIVE' ? 'Pause' : 'Aktifkan'}</button>
                   <button type="button" id="wfDeleteSelectedBtn" class="px-3 py-1.5 rounded-lg text-[10px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/35">Hapus</button>
                 </div>` : ''}
@@ -172,6 +176,7 @@
       if (selected) {
         document.getElementById('wfRunSelectedBtn').onclick = async () => {
           if (state.emergencyStopped) return toast('Ditolak: Emergency STOP aktif!', 'error');
+          if (!workerHealthy) return toast('Worker tidak mengirim heartbeat dalam 45 menit. Task tidak dibuat agar tidak tersangkut.', 'error');
           if (!state.schemaReady || !state.user) return toast('Supabase belum siap', 'error');
           const firstAgent = (parsedSteps[0] && (parsedSteps[0].agent || parsedSteps[0].assigned_agent)) || 'UJANG AI CORE';
           const { error } = await state.supabase.from('ujang_tasks').insert({
@@ -183,10 +188,10 @@
             risk_level: 'MEDIUM'
           });
           if (error) return toast('Gagal menjalankan workflow: ' + error.message, 'error');
-          await logAudit('WORKFLOW_RUN', `Menjalankan workflow ${selected.workflow_code}`, 'VERIFIED');
+          await logAudit('WORKFLOW_TASK_QUEUED', `Satu task dari workflow ${selected.workflow_code} dimasukkan ke antrean worker`, 'QUEUED');
           await refreshAllData();
           renderWorkflowCenterPage(main);
-          toast('Workflow dikirim ke antrean ujang_tasks!');
+          toast('Satu task dibuat dan menunggu worker mengambil antrean.');
         };
 
         document.getElementById('wfToggleSelectedBtn').onclick = async () => {
@@ -1408,7 +1413,10 @@
         const retired = /audit hp|cek email|cari drive|buka wa|cek perangkat|cek notifikasi|ringkas sesi/i;
         state.playbooks = Array.isArray(saved) ? saved.filter(item => !retired.test(String(item.title || '') + ' ' + String(item.cmd || ''))) : [];
       } catch { state.playbooks = []; }
-      const localPreviewRequested = new URLSearchParams(window.location.search).get('preview') === '1' && ['localhost', '127.0.0.1'].includes(window.location.hostname);
+      const currentHost = String(window.location.hostname || '').toLowerCase();
+      const isLocalHost = ['localhost', '127.0.0.1'].includes(currentHost);
+      const isVercelPreviewHost = currentHost.endsWith('.vercel.app') && currentHost !== 'autonomous-ai-agent-system.vercel.app';
+      const localPreviewRequested = isVercelPreviewHost || (new URLSearchParams(window.location.search).get('preview') === '1' && isLocalHost);
       if (localPreviewRequested) {
         state.previewMode = true;
         state.user = { email: 'LOCAL PREVIEW' };

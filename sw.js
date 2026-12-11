@@ -1,10 +1,8 @@
-const CACHE_NAME = 'nexaflow-ujang-v6-8-cancel-delete-copy';
+const CACHE_NAME = 'ujang-command-center-v7-assets';
 const ASSETS = [
-  './',
-  './index.html',
-  './manifest.json',
   './ujang.html',
-  './manifest-ujang.json'
+  './manifest-ujang.json',
+  './icon-ujang.png'
 ];
 
 self.addEventListener('install', event => {
