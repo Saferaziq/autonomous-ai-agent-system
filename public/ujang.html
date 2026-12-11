@@ -843,6 +843,174 @@
   </style>
 
 
+
+  <style id="nexaflow-company-os-v6">
+    :root{
+      --os-bg:#0b1118;--os-sidebar:#0e1720;--os-panel:#121e29;--os-panel-2:#172633;
+      --os-line:rgba(169,190,203,.13);--os-ink:#edf3f5;--os-muted:#9aabb4;--os-faint:#70838e;
+      --os-teal:#62c8b2;--os-teal-soft:rgba(98,200,178,.12);--os-gold:#d9b779;
+      --os-red:#e87979;--os-shadow:0 16px 42px rgba(0,0,0,.17);
+      --os-sidebar-w:286px;
+    }
+    html,body{min-height:100%;background:var(--os-bg)!important}
+    body{color:var(--os-ink)!important;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif!important;letter-spacing:0}
+    #appShell{padding-left:var(--os-sidebar-w)!important;min-height:100vh;background:var(--os-bg)!important}
+    #ccDrawer{width:var(--os-sidebar-w)!important;background:var(--os-sidebar)!important;border-right:1px solid var(--os-line)!important;box-shadow:10px 0 36px rgba(0,0,0,.12)!important;padding:0!important}
+    #ccDrawer>div:first-child{min-height:92px;padding:22px 21px 18px!important;border-color:var(--os-line)!important}
+    .nf-brand-mark,.nf-header-mark{display:grid;place-items:center;background:linear-gradient(145deg,#8bd8c8,#4e9f95);color:#09201d;font-weight:900;letter-spacing:-.07em}
+    .nf-brand-mark{width:42px;height:42px;border-radius:13px;font-size:13px;box-shadow:0 8px 20px rgba(65,171,151,.15)}
+    .nf-brand-name{font-size:15px;font-weight:800;letter-spacing:-.035em;color:#f0f5f4}
+    .nf-brand-subtitle{font-size:8px;letter-spacing:.2em;font-weight:800;color:#81959b;margin-top:3px}
+    #ccDrawer>div:nth-child(2){padding:17px 15px 12px!important;border-color:var(--os-line)!important;display:flex;flex-direction:column;gap:12px}
+    .nf-nav-search-wrap{height:42px;display:flex;align-items:center;gap:8px;padding:0 10px;border:1px solid var(--os-line);border-radius:10px;background:#111e28;color:var(--os-muted)}
+    .nf-nav-search-wrap .nf-search-icon{font-size:19px;line-height:1;color:#8fa7aa}
+    #ccDrawerSearch{height:38px!important;min-height:38px!important;padding:0!important;border:0!important;outline:0!important;background:transparent!important;color:var(--os-ink)!important;font-size:11px!important;box-shadow:none!important}
+    #ccDrawerSearch::placeholder{color:#748790}
+    .nf-nav-search-wrap kbd{font:9px ui-monospace,monospace;color:#7d929b;border:1px solid var(--os-line);border-radius:5px;padding:3px 5px;white-space:nowrap}
+    .nf-nav-caption{font-size:8px;letter-spacing:.18em;font-weight:800;color:#71868d;padding:3px 3px 0}
+    #btnNavModern,#btnNavAll42{display:none!important}
+    #ccDrawerNav{padding:11px 13px 16px!important;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#2c4149 transparent}
+    .nf-nav-section{padding:19px 10px 7px!important;color:#6f858b!important;font-size:8px!important;letter-spacing:.18em!important;font-weight:850!important}
+    .nf-nav-section:first-child{padding-top:7px!important}
+    .nf-nav-item{width:100%;min-height:42px;display:flex;align-items:center;justify-content:space-between;text-align:left;padding:10px 12px!important;margin:2px 0!important;border:1px solid transparent!important;border-radius:9px!important;color:#a5b4b8!important;font-size:11px!important;font-weight:580!important;letter-spacing:.005em;transition:background .16s,border-color .16s,color .16s!important}
+    .nf-nav-item:hover{background:#172731!important;border-color:rgba(143,181,177,.08)!important;color:#eff7f4!important;transform:none!important}
+    .nf-nav-item.is-active{background:linear-gradient(90deg,rgba(75,163,147,.18),rgba(75,163,147,.055))!important;border-color:rgba(98,200,178,.15)!important;color:#bcebe0!important;box-shadow:inset 2px 0 var(--os-teal)!important}
+    .nf-nav-active-dot{width:6px;height:6px;border-radius:50%;background:var(--os-teal);box-shadow:0 0 10px rgba(98,200,178,.5)}
+    .nf-nav-console{padding:16px 3px 7px!important}
+    .nf-nav-console button{width:100%;display:flex;align-items:center;justify-content:space-between;padding:12px 13px!important;border:1px solid rgba(98,200,178,.25)!important;border-radius:10px!important;background:var(--os-teal-soft)!important;color:#bcebe0!important;font-size:10px!important;font-weight:750!important}
+    #ccDrawer>div:last-child{padding:14px 15px 17px!important;border-color:var(--os-line)!important;background:rgba(5,12,17,.14)}
+    .nf-owner-control{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid rgba(217,183,121,.18);border-radius:10px;background:rgba(217,183,121,.055)}
+    .nf-owner-control-mark{width:28px;height:28px;display:grid;place-items:center;border-radius:8px;background:rgba(217,183,121,.12);color:var(--os-gold);font-size:14px}
+    .nf-owner-control b,.nf-owner-control small{display:block}
+    .nf-owner-control b{font-size:8px;letter-spacing:.15em;color:#e2c895}
+    .nf-owner-control small{font-size:9px;color:#91a0a5;margin-top:3px}
+    .nf-sidebar-foot{display:flex;justify-content:space-between;align-items:center;padding:12px 2px 0;color:#667b82;font-size:7px;letter-spacing:.14em;font-weight:800}
+    .nf-sidebar-foot b{color:#8fa5a7;font:9px ui-monospace,monospace}
+    #appShell>header{height:76px;min-height:76px;padding:0 34px!important;display:flex;align-items:center;gap:18px;background:rgba(11,17,24,.92)!important;border-bottom:1px solid var(--os-line)!important;box-shadow:none!important;backdrop-filter:blur(18px)}
+    .nf-header-mark{width:38px;height:38px;border-radius:11px;font-size:11px}
+    .nf-header-context{font-size:8px;font-weight:850;letter-spacing:.16em;color:#7e9298;margin-bottom:4px}
+    .nf-header-context span{color:#49635f;padding:0 5px}
+    #pageTitle{font-size:14px!important;font-weight:760!important;letter-spacing:-.025em!important;color:var(--os-ink)!important}
+    #ownerBadge{font-family:Inter,system-ui,sans-serif!important;font-size:9px!important;color:#87999f!important;margin-top:2px}
+    .nf-command-shortcut{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;border:1px solid rgba(98,200,178,.28);border-radius:8px;background:var(--os-teal-soft);color:#b9e8dd;font-size:10px;font-weight:750}
+    #btnThemeToggle{height:34px;padding:0 10px!important;border-radius:8px!important;border:1px solid var(--os-line)!important;background:#14212a!important;color:#c2d0d1!important;font-size:10px!important}
+    #systemStatusPill{font-size:8px!important;letter-spacing:.12em!important;border-radius:7px!important;padding:7px 10px!important}
+    #emergencyStopMobile{height:34px;padding:0 12px!important;border-radius:8px!important;background:#8f343b!important;box-shadow:none!important;font-size:9px!important;letter-spacing:.08em}
+    #btnToggleDrawer{height:34px;border-radius:8px!important;background:#172630!important;border:1px solid var(--os-line)!important;color:#d5e0df!important;font-size:9px!important}
+    #mainContent{width:100%;max-width:1680px!important;padding:30px 36px 56px!important;margin:0 auto!important;display:flex;flex-direction:column;gap:22px}
+    #previewBanner{margin:14px 36px 0!important;border-radius:9px!important}
+    #emergencyBanner{font-size:11px}
+    #mainContent h1,#mainContent h2,#mainContent h3,#mainContent h4{font-family:Inter,system-ui,sans-serif!important;letter-spacing:-.03em}
+    #mainContent .panel,#mainContent .panel-inset{background:var(--os-panel)!important;border:1px solid var(--os-line)!important;border-radius:12px!important;box-shadow:none!important;color:var(--os-ink)!important}
+    #mainContent input:not([type=checkbox]):not([type=radio]),#mainContent select,#mainContent textarea{min-height:39px;padding:9px 11px!important;border:1px solid var(--os-line)!important;border-radius:8px!important;background:#172530!important;color:#edf3f2!important;font-size:11px!important;box-shadow:none!important}
+    #mainContent input::placeholder,#mainContent textarea::placeholder{color:#819198!important}
+    #mainContent button{border-radius:8px}
+    #mainContent table{width:100%;border-collapse:separate;border-spacing:0;font-size:10px}
+    #mainContent thead th{padding:12px 13px!important;background:#172530!important;color:#9eb0b2!important;border-bottom:1px solid var(--os-line)!important;font-size:8px!important;letter-spacing:.12em!important;font-weight:800!important}
+    #mainContent tbody td{padding:11px 13px!important;border-bottom:1px solid var(--os-line)!important;color:#b5c2c3}
+    #mainContent tbody tr:hover{background:rgba(98,200,178,.035)!important}
+    #mainContent .nf-welcome{padding:30px 32px!important;border:1px solid var(--os-line)!important;border-radius:13px!important;background:linear-gradient(112deg,#14272d 0%,#15232b 55%,#18232b 100%)!important;box-shadow:none!important}
+    #mainContent .nf-welcome h1{font-size:29px!important;font-weight:780!important;color:#f1f7f5!important}
+    #mainContent .nf-eyebrow,#mainContent .nf-section-kicker,#mainContent .nf-panel-label{color:#84aaa4!important;letter-spacing:.16em!important}
+    #mainContent .nf-business-card,#mainContent .nf-panel,#mainContent .nf-module-card{background:var(--os-panel)!important;border:1px solid var(--os-line)!important;border-radius:11px!important;box-shadow:none!important}
+    #mainContent .nf-business-card{min-height:138px;padding:17px!important}
+    #mainContent .nf-business-card>strong{font-size:20px!important}
+    #mainContent .nf-business-card>p,#mainContent .nf-data-note{color:var(--os-muted)!important}
+    #mainContent .nf-card-top{color:#a0b1b4!important}
+    #mainContent .nf-card-top i{color:var(--os-teal)!important}
+    #mainContent .nf-card-foot{color:#708b8a!important}
+    #mainContent .nf-panel{padding:18px!important}
+    #mainContent .nf-panel-heading h3{color:var(--os-ink)!important}
+    #mainContent .nf-health-value{color:var(--os-teal)!important}
+    #mainContent .nf-task-stats>div{background:var(--os-panel-2)!important;border:1px solid var(--os-line)!important}
+    #mainContent .nf-module-card{padding:13px!important}
+    #mainContent .nf-module-card:hover{background:var(--os-panel-2)!important;border-color:rgba(98,200,178,.35)!important;transform:translateY(-1px)}
+    #mainContent .nf-module-icon{background:var(--os-teal-soft)!important;color:var(--os-teal)!important}
+    #mainContent .nf-module-copy b{color:var(--os-ink)!important}
+    #mainContent .nf-module-copy small{color:var(--os-muted)!important}
+    #mainContent .nf-primary-action{background:var(--os-teal)!important;color:#09211d!important;box-shadow:none!important}
+    #mainContent .nf-secondary-action{border:1px solid var(--os-line)!important;background:#1a2a33!important;color:#d7e2df!important}
+    #mainContent .nf-text-link{color:#8ed6c6!important}
+    #mainContent .text-white{color:var(--os-ink)!important}
+    #mainContent .text-slate-400,#mainContent .text-zinc-400,#mainContent .text-slate-500{color:var(--os-muted)!important}
+    #mainContent .text-slate-300,#mainContent .text-zinc-300{color:#c0cdce!important}
+    #mainContent .bg-\[\#0B0C0F\],#mainContent .bg-\[\#090A0C\]{background:var(--os-bg)!important}
+    #mainContent .bg-\[\#111318\],#mainContent .bg-\[\#161920\]{background:var(--os-panel)!important}
+    #mainContent .border-\[\#1F222A\]{border-color:var(--os-line)!important}
+    #mobileNav{background:rgba(14,23,32,.96)!important;border:1px solid var(--os-line)!important;border-radius:13px!important;box-shadow:0 10px 30px rgba(0,0,0,.28)!important}
+    #mobileNav button{border-radius:9px!important;font-size:8px!important}
+    body[data-nf-theme="light"]{
+      --os-bg:#f2f5f3;--os-sidebar:#fbfcfa;--os-panel:#fff;--os-panel-2:#f3f7f5;
+      --os-line:rgba(43,68,65,.14);--os-ink:#1b302d;--os-muted:#607570;--os-faint:#82938f;
+      --os-shadow:0 12px 32px rgba(32,60,53,.06);
+      background:var(--os-bg)!important;color:var(--os-ink)!important
+    }
+    body[data-nf-theme="light"] #appShell{background:var(--os-bg)!important}
+    body[data-nf-theme="light"] #ccDrawer{background:var(--os-sidebar)!important}
+    body[data-nf-theme="light"] #ccDrawer>div:first-child,body[data-nf-theme="light"] #ccDrawer>div:nth-child(2),body[data-nf-theme="light"] #ccDrawer>div:last-child{border-color:var(--os-line)!important}
+    body[data-nf-theme="light"] .nf-brand-name{color:#1b302d}
+    body[data-nf-theme="light"] .nf-brand-subtitle,body[data-nf-theme="light"] .nf-nav-caption{color:#748783}
+    body[data-nf-theme="light"] .nf-nav-search-wrap{background:#f3f7f5;border-color:var(--os-line)}
+    body[data-nf-theme="light"] #ccDrawerSearch{color:#203b36!important}
+    body[data-nf-theme="light"] #ccDrawerSearch::placeholder{color:#82938e}
+    body[data-nf-theme="light"] .nf-nav-section{color:#758984!important}
+    body[data-nf-theme="light"] .nf-nav-item{color:#50645f!important}
+    body[data-nf-theme="light"] .nf-nav-item:hover{background:#eef5f1!important;color:#1d3933!important}
+    body[data-nf-theme="light"] .nf-nav-item.is-active{background:#e7f4ef!important;color:#176d5d!important;border-color:#cfe9df!important}
+    body[data-nf-theme="light"] .nf-owner-control{background:#faf5e9;border-color:#eadfc7}
+    body[data-nf-theme="light"] .nf-owner-control b{color:#856a36}
+    body[data-nf-theme="light"] .nf-owner-control small{color:#687b74}
+    body[data-nf-theme="light"] .nf-sidebar-foot{color:#82938e}
+    body[data-nf-theme="light"] #appShell>header{background:rgba(251,252,250,.94)!important;border-color:var(--os-line)!important}
+    body[data-nf-theme="light"] .nf-header-context{color:#738780}
+    body[data-nf-theme="light"] #pageTitle{color:#1b302d!important}
+    body[data-nf-theme="light"] #ownerBadge{color:#667a74!important}
+    body[data-nf-theme="light"] .nf-command-shortcut{background:#e6f5ef;color:#176d5d;border-color:#cbe9dc}
+    body[data-nf-theme="light"] #btnThemeToggle,body[data-nf-theme="light"] #btnToggleDrawer{background:#f1f5f3!important;color:#36514a!important;border-color:var(--os-line)!important}
+    body[data-nf-theme="light"] #mainContent .panel,body[data-nf-theme="light"] #mainContent .panel-inset{background:#fff!important;color:#1b302d!important;border-color:var(--os-line)!important}
+    body[data-nf-theme="light"] #mainContent input:not([type=checkbox]):not([type=radio]),body[data-nf-theme="light"] #mainContent select,body[data-nf-theme="light"] #mainContent textarea{background:#f7faf8!important;color:#203b36!important;border-color:var(--os-line)!important}
+    body[data-nf-theme="light"] #mainContent input::placeholder,body[data-nf-theme="light"] #mainContent textarea::placeholder{color:#84958f!important}
+    body[data-nf-theme="light"] #mainContent thead th{background:#f0f5f2!important;color:#60756e!important}
+    body[data-nf-theme="light"] #mainContent tbody td{color:#50645f!important}
+    body[data-nf-theme="light"] #mainContent .nf-welcome{background:linear-gradient(112deg,#e2f1ec,#f1f7f3 58%,#edf2ed)!important}
+    body[data-nf-theme="light"] #mainContent .nf-welcome h1{color:#1a3831!important}
+    body[data-nf-theme="light"] #mainContent .nf-welcome-copy>p,body[data-nf-theme="light"] #mainContent .nf-owner-line small{color:#60756e!important}
+    body[data-nf-theme="light"] #mainContent .nf-owner-line b{color:#29463e!important}
+    body[data-nf-theme="light"] #mainContent .nf-business-card,body[data-nf-theme="light"] #mainContent .nf-panel,body[data-nf-theme="light"] #mainContent .nf-module-card{background:#fff!important}
+    body[data-nf-theme="light"] #mainContent .nf-task-stats>div{background:#f3f7f5!important}
+    body[data-nf-theme="light"] #mainContent .nf-module-copy b{color:#1b302d!important}
+    body[data-nf-theme="light"] #mainContent .nf-module-copy small,body[data-nf-theme="light"] #mainContent .nf-data-note{color:#60756e!important}
+    body[data-nf-theme="light"] #mainContent .text-white{color:#1b302d!important}
+    body[data-nf-theme="light"] #mainContent .text-slate-400,body[data-nf-theme="light"] #mainContent .text-zinc-400,body[data-nf-theme="light"] #mainContent .text-slate-500{color:#60756e!important}
+    body[data-nf-theme="light"] #mainContent .text-slate-300,body[data-nf-theme="light"] #mainContent .text-zinc-300{color:#405851!important}
+    body[data-nf-theme="light"] #mainContent .bg-\[\#0B0C0F\],body[data-nf-theme="light"] #mainContent .bg-\[\#090A0C\]{background:#f2f5f3!important}
+    body[data-nf-theme="light"] #mainContent .bg-\[\#111318\],body[data-nf-theme="light"] #mainContent .bg-\[\#161920\]{background:#fff!important}
+    body[data-nf-theme="light"] #mainContent .border-\[\#1F222A\]{border-color:var(--os-line)!important}
+    body[data-nf-theme="light"] #mobileNav{background:rgba(251,252,250,.97)!important;border-color:var(--os-line)!important}
+    @media(max-width:1100px){
+      #appShell{padding-left:0!important}
+      #ccDrawer{width:min(310px,88vw)!important}
+      #mainContent{padding:24px 22px 48px!important}
+    }
+    @media(max-width:700px){
+      #appShell>header{height:66px;min-height:66px;padding:0 13px!important}
+      .nf-header-context{display:none}
+      .nf-header-mark{width:34px;height:34px}
+      .nf-command-shortcut{width:34px;padding:0;justify-content:center}
+      .nf-command-shortcut span{display:none}
+      #mainContent{padding:18px 13px 104px!important;gap:17px}
+      #mainContent .nf-welcome{padding:22px 18px!important;align-items:flex-start;flex-direction:column}
+      #mainContent .nf-welcome h1{font-size:24px!important}
+      #mainContent .nf-business-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+      #mainContent .nf-ops-grid,#mainContent .nf-bottom-grid{grid-template-columns:1fr}
+      #mainContent .nf-module-grid{grid-template-columns:1fr}
+      #mainContent .nf-section-heading{align-items:flex-start;flex-direction:column}
+      #mainContent .nf-business-card{min-height:125px;padding:13px!important}
+      #mainContent .nf-business-card>strong{font-size:16px!important}
+      #previewBanner{margin:10px 13px 0!important}
+    }
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+  </style>
 </head>
 <body class="min-h-screen bg-[#0B0C0F] text-[#F3F4F6]">
   <div id="toastBox" class="fixed top-4 right-4 z-50 space-y-2 pointer-events-none"></div>
@@ -909,13 +1077,15 @@
   <div id="appShell" class="hidden min-h-screen flex flex-col lg:pl-72">
     <header class="sticky top-0 z-30 bg-[#0B0C0F]/85 backdrop-blur-xl border-b border-white/[0.07] px-4 md:px-6 py-3 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2.5 min-w-0">
-        <div class="w-8 h-8 rounded-xl bg-emerald-400/10 border border-emerald-400/40 flex items-center justify-center font-bold text-sm text-white shrink-0">N</div>
+        <div class="nf-header-mark shrink-0">NF</div>
         <div class="min-w-0">
+          <div class="nf-header-context">NEXAFLOW DIGITAL SOLUTION <span>/</span> COMPANY OPERATING SYSTEM</div>
           <h2 id="pageTitle" class="text-sm font-semibold tracking-tight text-white truncate">Business Overview</h2>
           <p id="ownerBadge" class="font-mono text-[10px] text-zinc-400 truncate">Owner: Memuat...</p>
         </div>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
+        <button id="headerNewCommand" type="button" class="nf-command-shortcut">＋ <span>Perintah baru</span></button>
         <button id="btnThemeToggle" type="button" class="px-2.5 py-1.5 rounded-xl border border-white/10 bg-white/5 text-[11px] font-semibold text-slate-200 hover:bg-white/10" aria-label="Ganti tema tampilan" title="Ganti tema">☼ Tema</button>
         <span id="systemStatusPill" class="px-2.5 py-1 rounded-full font-mono text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">CHECKING</span>
         <button id="btnToggleDrawer" type="button" class="lg:hidden px-2.5 py-1.5 rounded-xl bg-[#161920] border border-[#1F222A] text-[#F3F4F6] text-[11px] font-semibold">NAVIGASI</button>
@@ -938,28 +1108,29 @@
     <aside id="ccDrawer" class="hidden lg:flex fixed inset-y-0 left-0 z-50 w-72 v2-drawer flex-col bg-[#0B0C0F] border-r border-[#1F222A]">
       <div class="px-4 py-4 border-b border-[#1F222A] flex items-center justify-between">
         <div class="flex items-center gap-2.5">
-          <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-slate-200 to-slate-500 flex items-center justify-center text-[#090A0C] font-black text-xs">N</div>
-          <div>
-            <div class="text-sm font-extrabold tracking-wide text-white">NexaFlow</div>
-            <div class="text-[10px] text-slate-400">Powered by UJANG Core</div>
+          <div class="nf-brand-mark">NF</div>
+          <div class="min-w-0">
+            <div class="nf-brand-name">NexaFlow</div>
+            <div class="nf-brand-subtitle">DIGITAL SOLUTION</div>
           </div>
         </div>
         <button id="btnCloseDrawer" type="button" class="lg:hidden px-2 py-1 rounded-lg bg-[#161920] text-xs text-slate-300">✕</button>
       </div>
       <div class="p-2.5 border-b border-[#1F222A] space-y-2">
-        <input id="ccDrawerSearch" type="text" placeholder="Search anything..." class="w-full px-3 py-1.5 rounded-lg bg-[#111318] border border-[#1F222A] text-xs text-white outline-none focus:border-emerald-500/60" />
-        <div class="grid grid-cols-2 gap-1 text-[10px]">
-          <button id="btnNavModern" type="button" class="py-1 rounded-md bg-[#1A1D24] text-white font-semibold">10 Menu Utama</button>
-          <button id="btnNavAll42" type="button" class="py-1 rounded-md bg-[#111318] text-slate-400 font-semibold">Semua Halaman (${pages.length})</button>
-        </div>
+        <label class="nf-nav-search-wrap">
+          <span class="nf-search-icon">⌕</span>
+          <input id="ccDrawerSearch" type="search" placeholder="Cari modul perusahaan..." class="w-full px-3 py-1.5 rounded-lg bg-[#111318] border border-[#1F222A] text-xs text-white outline-none focus:border-emerald-500/60" />
+          <kbd>⌘ K</kbd>
+        </label>
+        <div class="nf-nav-caption">RUANG KERJA PERUSAHAAN</div>
       </div>
       <div id="ccDrawerNav" class="flex-1 overflow-y-auto p-2.5 space-y-1"></div>
       <div class="p-3 border-t border-[#1F222A] space-y-1.5">
-        <div class="p-2.5 rounded-xl bg-[#111318] border border-[#1F222A]">
-          <div class="flex items-center gap-2 text-xs font-semibold text-emerald-400"><span class="w-2 h-2 rounded-full bg-emerald-400"></span><span>System Online</span></div>
-          <div class="text-[10px] text-slate-400 mt-0.5">Status berdasarkan telemetry terverifikasi</div>
+        <div class="nf-owner-control">
+          <span class="nf-owner-control-mark">◈</span>
+          <div><b>OWNER CONTROL</b><small>Persetujuan dan batas eksekusi</small></div>
         </div>
-        <div class="text-[10px] font-mono text-slate-500 flex justify-between px-1"><span>v6.2 Enterprise</span><span class="text-emerald-400">Owner Control</span></div>
+        <div class="nf-sidebar-foot"><span>UJANG AUTONOMOUS CORE</span><b>V2.0</b></div>
       </div>
     </aside>
 
@@ -1830,6 +2001,12 @@
     }
 
     function renderNav() {
+      const commandButton = document.getElementById('headerNewCommand');
+      if (commandButton) commandButton.onclick = () => {
+        state.tab = 'chat';
+        renderNav();
+        renderView();
+      };
       const mNav = document.getElementById('mobileNav');
       mNav.innerHTML = NAV_ITEMS.map(it => {
         const active = state.tab === it.id;
