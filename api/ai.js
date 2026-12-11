@@ -59,11 +59,12 @@ async function fetchPriorityMemory(c, ownerId) {
   }
 }
 
-async function callSingleMentor(c, ownerId, mentorKey, prompt, systemInstruction) {
+async function callSingleMentor(c, ownerId, mentorKey, prompt, systemInstruction, providerHint = '') {
   const startMs = Date.now();
   const keyLower = String(mentorKey || 'gemini-2.5-flash').toLowerCase();
+  const selectedProvider = String(providerHint || '').toLowerCase();
 
-  if (keyLower.startsWith('gpt')) {
+  if (selectedProvider === 'openai' || keyLower.startsWith('gpt')) {
     const apiKey = await resolveProviderKey(c, ownerId, 'OPENAI_API_KEY', ['OPENAI_API_KEY', 'openai']);
     if (!apiKey) throw new Error('OPENAI_API_KEY belum terpasang di env maupun ujang_secrets_vault.');
     const r = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -90,7 +91,7 @@ async function callSingleMentor(c, ownerId, mentorKey, prompt, systemInstruction
     };
   }
 
-  if (keyLower.startsWith('claude')) {
+  if (selectedProvider === 'anthropic' || keyLower.startsWith('claude')) {
     const apiKey = await resolveProviderKey(c, ownerId, 'ANTHROPIC_API_KEY', ['ANTHROPIC_API_KEY', 'claude', 'anthropic']);
     if (!apiKey) throw new Error('ANTHROPIC_API_KEY belum terpasang di env maupun ujang_secrets_vault.');
     const modelId = mentorKey === 'claude' ? 'claude-3-7-sonnet-latest' : mentorKey;
@@ -121,7 +122,7 @@ async function callSingleMentor(c, ownerId, mentorKey, prompt, systemInstruction
     };
   }
 
-  if (keyLower.startsWith('llama') || keyLower.startsWith('mixtral') || keyLower.startsWith('gemma')) {
+  if (selectedProvider === 'groq' || keyLower.startsWith('llama') || keyLower.startsWith('mixtral') || keyLower.startsWith('gemma')) {
     const apiKey = await resolveProviderKey(c, ownerId, 'GROQ_API_KEY', ['GROQ_API_KEY', 'groq']);
     if (!apiKey) throw new Error('GROQ_API_KEY belum terpasang di env maupun ujang_secrets_vault.');
     const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -148,7 +149,7 @@ async function callSingleMentor(c, ownerId, mentorKey, prompt, systemInstruction
     };
   }
 
-  if (keyLower.startsWith('deepseek')) {
+  if (selectedProvider === 'deepseek' || keyLower.startsWith('deepseek')) {
     const apiKey = await resolveProviderKey(c, ownerId, 'DEEPSEEK_API_KEY', ['DEEPSEEK_API_KEY', 'deepseek']);
     if (!apiKey) throw new Error('DEEPSEEK_API_KEY belum terpasang di environment atau UJANG Server Vault.');
     const r = await fetch('https://api.deepseek.com/chat/completions', {
@@ -177,7 +178,7 @@ async function callSingleMentor(c, ownerId, mentorKey, prompt, systemInstruction
     };
   }
 
-  if (keyLower.includes('/')) {
+  if (selectedProvider === 'openrouter' || keyLower.includes('/')) {
     const apiKey = await resolveProviderKey(c, ownerId, 'OPENROUTER_API_KEY', ['OPENROUTER_API_KEY', 'openrouter']);
     if (!apiKey) throw new Error('OPENROUTER_API_KEY belum terpasang di env maupun ujang_secrets_vault.');
     const modelId = keyLower.includes('/') ? mentorKey : 'deepseek/deepseek-chat-v3-0324:free';
@@ -237,12 +238,12 @@ async function callSingleMentor(c, ownerId, mentorKey, prompt, systemInstruction
   };
 }
 
-async function callWithAutoFallback(c, ownerId, candidateModels, prompt, systemInstruction) {
+async function callWithAutoFallback(c, ownerId, candidateModels, prompt, systemInstruction, providerHint = '') {
   const errors = [];
   for (let i = 0; i < candidateModels.length; i++) {
     const mKey = candidateModels[i];
     try {
-      const res = await callSingleMentor(c, ownerId, mKey, prompt, systemInstruction);
+      const res = await callSingleMentor(c, ownerId, mKey, prompt, systemInstruction, i === 0 ? providerHint : '');
       if (!res.text || !String(res.text).trim()) throw new Error('Respons teks kosong');
       return { ...res, fallbackUsed: i > 0, attemptIndex: i };
     } catch (err) {
@@ -396,7 +397,7 @@ export default async function handler(req, res) {
     : (preferred ? [preferred, ...baseChain.filter(m => m !== preferred)] : baseChain);
 
   try {
-    const reply = await callWithAutoFallback(c, user.id, candidateModels, convoText, sysInstruction);
+    const reply = await callWithAutoFallback(c, user.id, candidateModels, convoText, sysInstruction, body.provider || '');
     await audit(
       c,
       user.id,
