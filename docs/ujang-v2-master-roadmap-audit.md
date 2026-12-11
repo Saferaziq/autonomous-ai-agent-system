@@ -20,13 +20,13 @@ Approved UJANG Supabase project: `lhqinxxgwsrduzdcxpox`
 Read-only inspection of the approved UJANG database found:
 
 - 53 UJANG base tables; all 53 have RLS enabled.
-- Four UJANG tables currently have zero RLS policies: `ujang_connector_credentials`, `ujang_connector_oauth`, `ujang_project_budgets`, and `ujang_task_steps`. RLS enabled without policies is not a completed access model; review and deploy correct Owner-scoped policies before relying on these tables. A separate draft PR #7 contains a task-step policy SQL artifact, but it is not merged or applied; the other three tables still need an explicit policy design.
+- Four previously policy-less UJANG tables now each have one Owner-scoped `FOR ALL TO authenticated` policy using `(select auth.uid()) = owner_id` in both `USING` and `WITH CHECK`: `ujang_connector_credentials`, `ujang_connector_oauth`, `ujang_project_budgets`, and `ujang_task_steps`. The policy count was read back from Supabase after application.
 - Agents: 22 total (4 ACTIVE, 17 STANDBY, 1 DISABLED).
 - Agent capabilities: no capability rows found; no agent-tool capability can be treated as verified.
 - Skills after device-control cleanup: 301 rows, 262 ACTIVE, 279 distinct skill codes, 12 duplicate-code groups (22 extra rows), 37 rows with evidence, and zero rows with non-empty test cases.
 - Tasks: four records currently have status `PARTIALLY COMPLETED`; no evidence here establishes end-to-end delivery.
 - Latest worker heartbeat: 2026-12-11 08:46 WIB, status IDLE, zero active tasks. This is stale relative to the audit time; worker execution is not currently verified.
-- Dashboard's explicit `V2_PAGES` navigation registry contains 35 entries, not 42. All 35 entries map to a renderer, but that does not prove every underlying business capability is operational. The old “42 Halaman” label overstated the registered navigation count.
+- The company-focused navigation registry now exposes 19 primary company routes. Technical-only pages are removed from the primary navigation; the separate advanced registry is intentionally curated rather than inflated to a target page count.
 
 The live policy table currently has three active rules: a CRITICAL Owner-only rule for `github_action`, a wildcard HIGH rule requiring approval for OWNER/MASTER, and a wildcard CRITICAL Owner-only rule. This broad approval policy prevents low-risk autonomous execution until the Owner reviews it. A draft Phase 2 PR #7 reports 89 passing Node tests plus isolated PostgreSQL staging checks, but its policy/RPC rollout artifacts remain unmerged and feature-gated OFF. These are inventory observations, not a claim that the whole company runtime is operational.
 
@@ -45,7 +45,7 @@ Status vocabulary: CREATED, EXECUTED, TESTED, VERIFIED, PRODUCTION-READY.
 | Phase | Scope | Current evidence | Status | Remaining gate |
 |---|---|---|---|---|
 | P0 | Auth and project target guard | Main branch contains the approved Supabase project guard and restricted Google Owner OAuth scopes; production deployment is READY | TESTED / production login still unverified | Complete real-browser Google login/logout/session test |
-| P0 | Database isolation | 53/53 UJANG tables have RLS enabled; Policy Gate blocks known Kas/HRD identifiers; isolated PostgreSQL CI checks were reported passing | PARTIALLY VERIFIED | Add/review policies for the four zero-policy tables; audit every API and worker allowlist; run negative cross-domain tests |
+| P0 | Database isolation | 53/53 UJANG tables have RLS enabled; the four previously policy-less UJANG tables now have Owner-scoped policies; Policy Gate blocks known Kas/HRD identifiers | PARTIALLY VERIFIED | Audit every API and worker allowlist; rerun negative cross-domain tests on the latest branch |
 | P0 | Master STOP / emergency STOP | Database-backed STOP checks and Policy Gate exist | PARTIALLY COMPLETED | Verify propagation through every worker/API route; keep cron disabled until proven |
 | P0 | Monitoring / worker | Heartbeat table exists; latest heartbeat is stale | NOT VERIFIED | Restore worker heartbeat, verify one-and-only-one scheduler, test lease/idempotency/recovery |
 | P0 | AI provider gateway | Server-side `/api/ai` exists; vault-based key resolution exists | PARTIALLY COMPLETED | Verify vault encryption/decryption end-to-end and provider-specific health checks with real keys |
@@ -66,8 +66,8 @@ Status vocabulary: CREATED, EXECUTED, TESTED, VERIFIED, PRODUCTION-READY.
 4. Removed the AI settings form's local API-key fields. Provider/model selection is persisted to the UJANG-owned `ujang_settings` row; credentials are entered separately in the server-side encrypted vault.
 5. Fixed the AI vault reader to decrypt the actual `encrypted_value + iv_hex + auth_tag_hex` row format written by `api/connectors.js`.
 6. Added direct DeepSeek API routing for `deepseek-flash` and `deepseek-v4-pro`, in addition to existing Gemini, OpenAI, Anthropic, Groq, and OpenRouter routing.
-7. Corrected the navigation label to show the actual registry count and added an explicit empty-search state. Current registry count is 35; no fake pages are added to make the number 42.
-8. Kept root and `public/ujang.html` synchronized.
+7. Replaced the inflated 42-page label with a dynamic count and curated the all-pages registry to 19 company-focused routes; removed retired device-control quick actions from the chat UI.
+8. Added durable chat persistence to `ujang_conversations` and `ujang_messages`, restore of the latest Owner conversation after login, automatic promotion of explicit Owner instructions/high-signal company decisions into `ujang_memory`, and redaction of credential-like values before transcript storage.\n9. Kept root and `public/ujang.html` synchronized.
 
 ## AI provider catalog in the current implementation
 
