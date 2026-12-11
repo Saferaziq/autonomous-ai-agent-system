@@ -12,10 +12,24 @@ const ALLOWED_READ_TABLES = new Set([
   'ujang_agent_capabilities', 'ujang_agent_assignments', 'ujang_agent_performance'
 ]);
 
-// Explicit fail-closed guard: this Supabase project is the isolated APK Kas database.
-const BLOCKED_SUPABASE_PROJECT_REFS = new Set(["lhqinxxgwsrduzdcxpox"]);
-export function isBlockedUjangSupabaseProject(projectRef) {
-  return BLOCKED_SUPABASE_PROJECT_REFS.has(String(projectRef || "").trim());
+// UJANG shares a Supabase project with separately isolated applications.
+// Restrict this endpoint to the verified project, then restrict every SQL relation to UJANG tables.
+const ALLOWED_UJANG_SUPABASE_PROJECT_REFS = new Set(["lhqinxxgwsrduzdcxpox"]);
+export function isAllowedUjangSupabaseProject(projectRef) {
+  return ALLOWED_UJANG_SUPABASE_PROJECT_REFS.has(String(projectRef || "").trim());
+}
+export function isMatchingUjangSupabaseUrl(supabaseUrl, projectRef) {
+  const ref = String(projectRef || "").trim().toLowerCase();
+  if (!ref || !supabaseUrl) return false;
+  try {
+    const url = new URL(String(supabaseUrl));
+    return url.protocol === "https:" &&
+      url.hostname.toLowerCase() === `${ref}.supabase.co` &&
+      !url.username && !url.password && !url.port &&
+      (url.pathname === "/" || url.pathname === "");
+  } catch {
+    return false;
+  }
 }
 
 const FORBIDDEN_IDENTIFIERS = [
@@ -80,11 +94,19 @@ export default async function handler(req, res) {
   const sbPat = (process.env.SUPABASE_ACCESS_TOKEN || '').trim();
   const projectRef = String(process.env.SUPABASE_PROJECT_REF || '').trim();
   if (!projectRef) return res.status(503).json({ ok: false, status: 'CONFIG_MISSING', reason: 'SUPABASE_PROJECT_REF belum diset di environment.' });
-  if (isBlockedUjangSupabaseProject(projectRef)) {
+  if (!isAllowedUjangSupabaseProject(projectRef)) {
     return res.status(503).json({
       ok: false,
-      status: 'CONFIG_TARGET_BLOCKED',
-      reason: 'Target Supabase ini terdaftar sebagai database APK Kas yang terisolasi. Akses UJANG dihentikan sampai project database UJANG yang benar dikonfigurasi.'
+      status: 'CONFIG_TARGET_NOT_ALLOWED',
+      reason: 'Project ini bukan target Supabase UJANG yang telah diverifikasi. Tidak ada query database yang dijalankan.'
+    });
+  }
+  const configuredSupabaseUrl = String(process.env.SUPABASE_URL || '').trim();
+  if (!isMatchingUjangSupabaseUrl(configuredSupabaseUrl, projectRef)) {
+    return res.status(503).json({
+      ok: false,
+      status: 'CONFIG_TARGET_MISMATCH',
+      reason: 'SUPABASE_URL tidak cocok dengan Project Reference UJANG. Tidak ada query database yang dijalankan.'
     });
   }
   if (!sbPat) {
