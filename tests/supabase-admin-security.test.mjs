@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateReadOnlySelect, isBlockedUjangSupabaseProject } from "../api/supabase-admin.js";
+import { validateReadOnlySelect, isAllowedUjangSupabaseProject } from "../api/supabase-admin.js";
 
-test("SQL admin blocks the isolated APK Kas Supabase project", () => {
-  assert.equal(isBlockedUjangSupabaseProject("lhqinxxgwsrduzdcxpox"), true);
-  assert.equal(isBlockedUjangSupabaseProject("ujang-test-project"), false);
-  assert.equal(isBlockedUjangSupabaseProject(""), false);
+test("SQL admin allows only the verified UJANG Supabase project", () => {
+  assert.equal(isAllowedUjangSupabaseProject("lhqinxxgwsrduzdcxpox"), true);
+  assert.equal(isAllowedUjangSupabaseProject("scjfiaoqzyjrdpurhaoa"), false);
+  assert.equal(isAllowedUjangSupabaseProject(""), false);
 });
 
 test("SQL admin accepts read-only queries against allowlisted UJANG tables", () => {
