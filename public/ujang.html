@@ -1267,7 +1267,8 @@
       const business = /(ujang|nexaflow|perusahaan|bisnis|produk|layanan|margin|target|workflow|proyek|pelanggan|marketing|pemasaran|integrasi|database|supabase|vercel|cloudflare)/i.test(clean);
       const directive = /(tetap|gunakan|pakai|jangan|hapus|tambahkan|ubah|rilis|disetujui|prioritaskan|wajib|selalu|hanya|harus|fokus)/i.test(clean);
       if (!explicit && !(business && directive)) return;
-      await saveUniqueMemory(memoryCategoryFor(clean), clean);
+      const memoryText = clean.replace(/^(ingat|tolong ingat|catat|simpan memori|jangan lupa)\s*/i, '').trim();
+      if (memoryText.length >= 12) await saveUniqueMemory(memoryCategoryFor(memoryText), memoryText);
     }
 
     async function persistChatMessage(role, message) {
@@ -1282,6 +1283,7 @@
           content: String(message).slice(0, 12000),
         });
         if (error) console.warn('[UJANG_MEMORY] Message persistence failed:', error.message);
+        else await state.supabase.from('ujang_conversations').update({ updated_at: new Date().toISOString() }).eq('id', conversationId).eq('owner_id', state.user.id);
       } catch (error) {
         console.warn('[UJANG_MEMORY] Message persistence failed:', error?.message || error);
       }
@@ -1538,6 +1540,37 @@
       renderView();
     }
 
+    async function loadLatestUjangConversation() {
+      if (!state.supabase || !state.user || !state.schemaReady) return;
+      const { data: conversation, error: conversationError } = await state.supabase
+        .from('ujang_conversations')
+        .select('id')
+        .eq('owner_id', state.user.id)
+        .order('updated_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (conversationError || !conversation?.id) return;
+      const { data: messages, error: messageError } = await state.supabase
+        .from('ujang_messages')
+        .select('role,content')
+        .eq('owner_id', state.user.id)
+        .eq('conversation_id', conversation.id)
+        .order('created_at', { ascending: false })
+        .limit(40);
+      if (messageError) {
+        console.warn('[UJANG_MEMORY] Conversation restore failed:', messageError.message);
+        return;
+      }
+      state.conversationId = conversation.id;
+      if (Array.isArray(messages) && messages.length) {
+        state.chatHistory = messages.reverse().map(m => ({
+          role: m.role === 'assistant' ? 'assistant' : 'user',
+          text: String(m.content || '')
+        }));
+        safeStorageSet('ujang_chat_history', JSON.stringify(state.chatHistory));
+      }
+    }
+
     async function refreshAllData() {
       if (!state.supabase || !state.user) return;
       try {
@@ -1579,6 +1612,7 @@
         state.heartbeats = (hbRes && hbRes.data) ? hbRes.data : [];
         state.qaRuns = (qaRes && qaRes.data) ? qaRes.data : [];
         state.usageBilling = (billRes && billRes.data) ? billRes.data : [];
+        if (!state.conversationId) await loadLatestUjangConversation();
       } catch (err) {
         console.error(err);
       }
@@ -2086,7 +2120,7 @@
         };
       });
 
-      document.getElementById('clearChatBtn').onclick = () => { state.chatHistory = []; safeStorageSet('ujang_chat_history', '[]'); renderChat(main); toast('Riwayat obrolan dibersihkan', 'info'); };
+      document.getElementById('clearChatBtn').onclick = () => { state.chatHistory = []; state.conversationId = null; safeStorageSet('ujang_chat_history', '[]'); renderChat(main); toast('Tampilan chat dibersihkan; arsip percakapan tersimpan di Memory UJANG.', 'info'); };
       document.getElementById('toggleOpModeBtn').onclick = () => {
         state.opMode = state.opMode === 'agent' ? 'friend' : 'agent';
         renderChat(main);
