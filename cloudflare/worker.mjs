@@ -1,9 +1,11 @@
 const VERCEL_ORIGIN = "https://autonomous-ai-agent-system.vercel.app";
 const MAX_TASK_ATTEMPTS = 3;
-const BLOCKED_SUPABASE_PROJECT_REFS = new Set(["lhqinxxgwsrduzdcxpox"]);
+// This shared Supabase project contains UJANG tables alongside isolated apps.
+// UJANG may connect only to this exact project and only through UJANG table allowlists.
+const ALLOWED_UJANG_SUPABASE_PROJECT_REFS = new Set(["lhqinxxgwsrduzdcxpox"]);
 
-export function isBlockedUjangSupabaseProject(projectRef) {
-  return BLOCKED_SUPABASE_PROJECT_REFS.has(String(projectRef || "").trim());
+export function isAllowedUjangSupabaseProject(projectRef) {
+  return ALLOWED_UJANG_SUPABASE_PROJECT_REFS.has(String(projectRef || "").trim());
 }
 
 export function isMatchingSupabaseProjectUrl(supabaseUrl, projectRef) {
@@ -260,8 +262,8 @@ async function scheduledRun(env) {
     console.error("CRON_CONFIG_MISSING", missing.join(","));
     return;
   }
-  if (isBlockedUjangSupabaseProject(env.SUPABASE_PROJECT_REF)) {
-    console.error("CRON_DATABASE_TARGET_BLOCKED: configured Supabase project belongs to isolated APK Kas.");
+  if (!isAllowedUjangSupabaseProject(env.SUPABASE_PROJECT_REF)) {
+    console.error("CRON_DATABASE_TARGET_NOT_ALLOWED: this worker is restricted to the verified UJANG Supabase project; no database request was made.");
     return;
   }
   if (!isMatchingSupabaseProjectUrl(env.SUPABASE_URL, env.SUPABASE_PROJECT_REF)) {
