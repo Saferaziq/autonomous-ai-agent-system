@@ -1424,11 +1424,14 @@
         return;
       }
       const configuredProjectRef = new URL(SUPABASE_URL).hostname.split('.')[0];
-      if (configuredProjectRef === 'lhqinxxgwsrduzdcxpox') {
+      // UJANG shares the Supabase project with isolated Kas/HRD objects.
+      // Permit only the explicitly approved UJANG project ref; all app data access
+      // remains constrained by Owner auth, RLS, and server-side ujang_* allowlists.
+      if (configuredProjectRef !== 'lhqinxxgwsrduzdcxpox') {
         state.connectionBlocked = true;
         showLogin();
         const notice = document.getElementById('supabaseConnectionNotice');
-        if (notice) notice.textContent = 'Koneksi diblokir: referensi Supabase yang tertanam mengarah ke proyek APK Kas (lhqinxxgwsrduzdcxpox), bukan database UJANG yang telah dikonfirmasi. Tidak ada request database yang dikirim.';
+        if (notice) notice.textContent = 'Koneksi diblokir: target Supabase tidak cocok dengan project UJANG yang diizinkan.';
         return;
       }
       state.supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -4307,16 +4310,23 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
     };
 
     async function connectGoogleWorkspace() {
+      if (!state.supabase) {
+        toast('Layanan login belum siap. Muat ulang halaman dan coba lagi.', 'error');
+        return;
+      }
       invalidateGoogleOAuthToken();
+      const redirectTo = new URL('/ujang.html', window.location.origin).toString();
       const { error } = await state.supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: window.location.origin + '/ujang.html',
-          scopes: 'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.compose https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file',
-          queryParams: { access_type: 'offline', prompt: 'consent' }
+          redirectTo,
+          // Login requests identity scopes only. Gmail/Drive permissions belong
+          // to the separate Integration Center connection flow, not Owner login.
+          scopes: 'openid email profile',
+          queryParams: { prompt: 'select_account' }
         }
       });
-      if (error) toast(error.message, 'error');
+      if (error) toast('Login Google gagal: ' + error.message, 'error');
     }
 
     document.getElementById('googleLoginBtn').onclick = connectGoogleWorkspace;
