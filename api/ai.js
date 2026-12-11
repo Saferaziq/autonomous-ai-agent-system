@@ -1,20 +1,27 @@
 import crypto from 'crypto';
 import { send, authenticate, adminFetch, audit } from './_ujang-auth.js';
 
-function decryptVaultSecret(encryptedPayload) {
+function decryptVaultSecret(secretRow) {
   const masterKey = process.env.UJANG_VAULT_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-  if (!masterKey || !encryptedPayload) return null;
+  if (!masterKey || !secretRow) return null;
   try {
-    const parts = String(encryptedPayload).split(':');
-    if (parts.length !== 3) return null;
     const keyHash = crypto.createHash('sha256').update(masterKey).digest();
-    const iv = Buffer.from(parts[0], 'hex');
-    const authTag = Buffer.from(parts[1], 'hex');
+    let iv, authTag, ciphertext;
+    if (typeof secretRow === 'string') {
+      const parts = secretRow.split(':');
+      if (parts.length !== 3) return null;
+      iv = Buffer.from(parts[0], 'hex');
+      authTag = Buffer.from(parts[1], 'hex');
+      ciphertext = Buffer.from(parts[2], 'hex');
+    } else {
+      iv = Buffer.from(String(secretRow.iv_hex || ''), 'hex');
+      authTag = Buffer.from(String(secretRow.auth_tag_hex || ''), 'hex');
+      ciphertext = Buffer.from(String(secretRow.encrypted_value || ''), 'base64');
+    }
+    if (iv.length !== 12 || authTag.length !== 16 || !ciphertext.length) return null;
     const decipher = crypto.createDecipheriv('aes-256-gcm', keyHash, iv);
     decipher.setAuthTag(authTag);
-    let decrypted = decipher.update(parts[2], 'hex', 'utf8');
-    decrypted += decipher.final('utf8');
-    return decrypted;
+    return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
   } catch {
     return null;
   }
@@ -26,11 +33,11 @@ async function resolveProviderKey(c, ownerId, envName, vaultKeyNames) {
     const inFilter = vaultKeyNames.map(k => `"${k}"`).join(',');
     const rows = await adminFetch(
       c,
-      `ujang_secrets_vault?owner_id=eq.${encodeURIComponent(ownerId)}&secret_key=in.(${encodeURIComponent(inFilter)})&select=secret_key,encrypted_value`
+      `ujang_secrets_vault?owner_id=eq.${encodeURIComponent(ownerId)}&secret_key=in.(${encodeURIComponent(inFilter)})&select=secret_key,encrypted_value,iv_hex,auth_tag_hex`
     );
     if (Array.isArray(rows)) {
       for (const row of rows) {
-        const plain = decryptVaultSecret(row.encrypted_value);
+        const plain = decryptVaultSecret(row);
         if (plain) return plain;
       }
     }
@@ -52,11 +59,12 @@ async function fetchPriorityMemory(c, ownerId) {
   }
 }
 
-async function callSingleMentor(c, ownerId, mentorKey, prompt, systemInstruction) {
+async function callSingleMentor(c, ownerId, mentorKey, prompt, systemInstruction, providerHint = '') {
   const startMs = Date.now();
   const keyLower = String(mentorKey || 'gemini-2.5-flash').toLowerCase();
+  const selectedProvider = String(providerHint || '').toLowerCase();
 
-  if (keyLower.startsWith('gpt')) {
+  if (selectedProvider === 'openai' || keyLower.startsWith('gpt')) {
     const apiKey = await resolveProviderKey(c, ownerId, 'OPENAI_API_KEY', ['OPENAI_API_KEY', 'openai']);
     if (!apiKey) throw new Error('OPENAI_API_KEY belum terpasang di env maupun ujang_secrets_vault.');
     const r = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -83,7 +91,7 @@ async function callSingleMentor(c, ownerId, mentorKey, prompt, systemInstruction
     };
   }
 
-  if (keyLower.startsWith('claude')) {
+  if (selectedProvider === 'anthropic' || keyLower.startsWith('claude')) {
     const apiKey = await resolveProviderKey(c, ownerId, 'ANTHROPIC_API_KEY', ['ANTHROPIC_API_KEY', 'claude', 'anthropic']);
     if (!apiKey) throw new Error('ANTHROPIC_API_KEY belum terpasang di env maupun ujang_secrets_vault.');
     const modelId = mentorKey === 'claude' ? 'claude-3-7-sonnet-latest' : mentorKey;
@@ -114,7 +122,7 @@ async function callSingleMentor(c, ownerId, mentorKey, prompt, systemInstruction
     };
   }
 
-  if (keyLower.startsWith('llama') || keyLower.startsWith('mixtral') || keyLower.startsWith('gemma')) {
+  if (selectedProvider === 'groq' || keyLower.startsWith('llama') || keyLower.startsWith('mixtral') || keyLower.startsWith('gemma')) {
     const apiKey = await resolveProviderKey(c, ownerId, 'GROQ_API_KEY', ['GROQ_API_KEY', 'groq']);
     if (!apiKey) throw new Error('GROQ_API_KEY belum terpasang di env maupun ujang_secrets_vault.');
     const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -141,7 +149,36 @@ async function callSingleMentor(c, ownerId, mentorKey, prompt, systemInstruction
     };
   }
 
-  if (keyLower.includes('/') || keyLower.startsWith('deepseek')) {
+  if (selectedProvider === 'deepseek' || keyLower.startsWith('deepseek')) {
+    const apiKey = await resolveProviderKey(c, ownerId, 'DEEPSEEK_API_KEY', ['DEEPSEEK_API_KEY', 'deepseek']);
+    if (!apiKey) throw new Error('DEEPSEEK_API_KEY belum terpasang di environment atau UJANG Server Vault.');
+    const r = await fetch('https://api.deepseek.com/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({
+        model: mentorKey,
+        messages: [
+          { role: 'system', content: systemInstruction },
+          { role: 'user', content: prompt }
+        ],
+        max_tokens: 4096,
+        stream: false
+      })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error?.message || `DeepSeek HTTP ${r.status}`);
+    return {
+      provider: 'deepseek',
+      model: mentorKey,
+      mentor: `DeepSeek (${mentorKey})`,
+      text: d.choices?.[0]?.message?.content || '',
+      promptTokens: d.usage?.prompt_tokens || 0,
+      completionTokens: d.usage?.completion_tokens || 0,
+      latencyMs: Date.now() - startMs
+    };
+  }
+
+  if (selectedProvider === 'openrouter' || keyLower.includes('/')) {
     const apiKey = await resolveProviderKey(c, ownerId, 'OPENROUTER_API_KEY', ['OPENROUTER_API_KEY', 'openrouter']);
     if (!apiKey) throw new Error('OPENROUTER_API_KEY belum terpasang di env maupun ujang_secrets_vault.');
     const modelId = keyLower.includes('/') ? mentorKey : 'deepseek/deepseek-chat-v3-0324:free';
@@ -201,12 +238,12 @@ async function callSingleMentor(c, ownerId, mentorKey, prompt, systemInstruction
   };
 }
 
-async function callWithAutoFallback(c, ownerId, candidateModels, prompt, systemInstruction) {
+async function callWithAutoFallback(c, ownerId, candidateModels, prompt, systemInstruction, providerHint = '') {
   const errors = [];
   for (let i = 0; i < candidateModels.length; i++) {
     const mKey = candidateModels[i];
     try {
-      const res = await callSingleMentor(c, ownerId, mKey, prompt, systemInstruction);
+      const res = await callSingleMentor(c, ownerId, mKey, prompt, systemInstruction, i === 0 ? providerHint : '');
       if (!res.text || !String(res.text).trim()) throw new Error('Respons teks kosong');
       return { ...res, fallbackUsed: i > 0, attemptIndex: i };
     } catch (err) {
@@ -246,7 +283,7 @@ async function handleMultiMentor(req, res, c, user, body) {
     const fullPrompt = `${String(prompt).slice(0, 24000)}${attContext}`;
     const sysPrompt = `Anda adalah mentor arsitek UJANG. Jawab akurat, implementable, dan patuhi aturan anti-simulasi: jangan pernah mengklaim status VERIFIED atau FINAL tanpa bukti nyata.${priorityMem}`;
     const activeList = mode === 'SINGLE' ? [mentors[0] || 'gemini-2.5-flash'] : mentors.slice(0, 3);
-    const fallbackChain = ['gemini-2.5-flash', 'llama-3.3-70b-versatile', 'deepseek/deepseek-chat-v3-0324:free'];
+    const fallbackChain = ['gemini-2.5-flash', 'llama-3.3-70b-versatile', 'deepseek-flash'];
 
     const results = [];
     for (let i = 0; i < activeList.length; i++) {
@@ -354,11 +391,13 @@ export default async function handler(req, res) {
     .join('\n\n');
 
   const preferred = String(body.model || process.env.UJANG_AI_MODEL || '').trim();
-  const baseChain = ['gemini-2.5-flash', 'llama-3.3-70b-versatile', 'deepseek/deepseek-chat-v3-0324:free'];
-  const candidateModels = preferred ? [preferred, ...baseChain.filter(m => m !== preferred)] : baseChain;
+  const baseChain = ['gemini-2.5-flash', 'llama-3.3-70b-versatile', 'deepseek-flash'];
+  const candidateModels = body.strict_provider
+    ? (preferred ? [preferred] : baseChain.slice(0, 1))
+    : (preferred ? [preferred, ...baseChain.filter(m => m !== preferred)] : baseChain);
 
   try {
-    const reply = await callWithAutoFallback(c, user.id, candidateModels, convoText, sysInstruction);
+    const reply = await callWithAutoFallback(c, user.id, candidateModels, convoText, sysInstruction, body.provider || '');
     await audit(
       c,
       user.id,

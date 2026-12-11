@@ -718,6 +718,131 @@
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
   </style>
 
+
+  <style id="ujang-design-system-v4">
+    :root {
+      --uj-bg:#0b1220; --uj-bg-soft:#0e1728; --uj-surface:#111d30;
+      --uj-surface-2:#16243a; --uj-surface-3:#1b2b43;
+      --uj-line:rgba(154,178,211,.16); --uj-line-strong:rgba(154,178,211,.27);
+      --uj-text:#edf3fb; --uj-muted:#9aabc2; --uj-dim:#71839d;
+      --uj-accent:#65cdbd; --uj-accent-strong:#8be0d2;
+      --uj-blue:#8eafe8; --uj-gold:#d9b875;
+      --uj-good:#59c79b; --uj-warn:#e4b765; --uj-danger:#e47d83;
+      --uj-radius:15px; --uj-shadow:0 14px 38px rgba(0,0,0,.20);
+    }
+    html,body { background:var(--uj-bg)!important; color:var(--uj-text)!important; font-family:Inter,ui-sans-serif,system-ui,sans-serif!important; }
+    body { background-image:radial-gradient(ellipse at 78% -15%,rgba(101,205,189,.075),transparent 38%),radial-gradient(ellipse at 0% 45%,rgba(86,119,173,.065),transparent 34%)!important; }
+    #appShell { min-height:100vh!important; padding-left:276px!important; background:transparent!important; }
+    #appShell>header { min-height:72px!important; height:72px!important; padding:0 30px!important; background:rgba(11,18,32,.91)!important; border-bottom:1px solid var(--uj-line)!important; box-shadow:0 8px 28px rgba(0,0,0,.12)!important; backdrop-filter:blur(18px)!important; }
+    #appShell>header h2,#pageTitle { color:var(--uj-text)!important; font-size:14px!important; font-weight:700!important; letter-spacing:-.02em!important; }
+    #ownerBadge { color:var(--uj-muted)!important; font-size:10px!important; }
+    #appShell>header>div:first-child>div:first-child { background:linear-gradient(145deg,#8be0d2,#6c9fbd)!important; color:#0b1722!important; border:0!important; border-radius:12px!important; }
+    #ccDrawer { display:flex!important; width:276px!important; background:#0e192a!important; border-right:1px solid var(--uj-line)!important; box-shadow:12px 0 38px rgba(0,0,0,.16)!important; color:var(--uj-text)!important; }
+    #ccDrawer>div:first-child,#ccDrawer>div:nth-child(2),#ccDrawer>div:last-child { border-color:var(--uj-line)!important; }
+    #ccDrawer>div:first-child { padding:20px 18px!important; }
+    #ccDrawer>div:first-child .text-white { color:var(--uj-text)!important; font-weight:750!important; letter-spacing:-.02em; }
+    #ccDrawer>div:first-child .text-slate-400 { color:var(--uj-muted)!important; }
+    #ccDrawer>div:first-child .bg-gradient-to-br { background:linear-gradient(145deg,#8be0d2,#7296c5)!important; color:#0b1722!important; border-radius:11px!important; }
+    #ccDrawerSearch { background:#14243a!important; border:1px solid var(--uj-line-strong)!important; color:var(--uj-text)!important; border-radius:10px!important; }
+    #ccDrawerSearch::placeholder { color:var(--uj-dim)!important; }
+    #ccDrawerNav { padding:12px!important; }
+    .nf-nav-section { color:#71859f!important; font-size:9px!important; font-weight:800!important; letter-spacing:.15em!important; }
+    .nf-nav-item,#ccDrawerNav [data-dtab] { color:#b0bfd3!important; border:1px solid transparent!important; border-radius:9px!important; padding:10px 11px!important; font-size:11px!important; transition:background .16s,border-color .16s,color .16s!important; }
+    .nf-nav-item:hover,#ccDrawerNav [data-dtab]:hover { color:#f4f8ff!important; background:rgba(142,175,232,.09)!important; border-color:var(--uj-line)!important; transform:none!important; }
+    .nf-nav-item.is-active,.nf-nav-item.active,.nf-nav-item[aria-current=page],#ccDrawerNav [data-dtab][class*="bg-"] { color:#dff8f3!important; background:rgba(101,205,189,.12)!important; border-color:rgba(101,205,189,.25)!important; box-shadow:inset 2px 0 var(--uj-accent)!important; }
+    #ccDrawer>div:last-child { padding:13px!important; }
+    #ccDrawer>div:last-child>div:first-child { background:#14243a!important; border:1px solid var(--uj-line)!important; border-radius:12px!important; }
+    #ccDrawer .text-slate-400,#ccDrawer .text-slate-500 { color:var(--uj-muted)!important; }
+    #mainContent { width:100%!important; max-width:1680px!important; margin:0 auto!important; padding:28px 30px 58px!important; color:var(--uj-text)!important; }
+    #mainContent h1,#mainContent h2,#mainContent h3,#mainContent h4 { color:var(--uj-text)!important; letter-spacing:-.02em; }
+    #mainContent p,#mainContent label { color:var(--uj-muted); }
+    #mainContent .panel,#mainContent .card,.nf-panel,.nf-business-card { background:linear-gradient(150deg,rgba(21,34,54,.96),rgba(16,28,46,.98))!important; border:1px solid var(--uj-line)!important; border-radius:var(--uj-radius)!important; box-shadow:var(--uj-shadow)!important; color:var(--uj-text)!important; }
+    #mainContent .panel-inset,.panel-inset { background:rgba(8,16,29,.46)!important; border:1px solid var(--uj-line)!important; border-radius:11px!important; color:var(--uj-text)!important; }
+    #mainContent .nf-welcome { background:linear-gradient(115deg,#17334a 0%,#173b42 100%)!important; border:1px solid rgba(101,205,189,.23)!important; border-radius:19px!important; color:#f5fbff!important; box-shadow:0 18px 44px rgba(0,0,0,.22)!important; }
+    #mainContent .nf-welcome h1,#mainContent .nf-welcome h2 { color:#f5fbff!important; }
+    #mainContent .nf-welcome p,#mainContent .nf-welcome .nf-owner-line small { color:#c1d4df!important; }
+    #mainContent .nf-eyebrow,#mainContent .nf-section-kicker { color:var(--uj-accent-strong)!important; letter-spacing:.14em!important; }
+    #mainContent .nf-data-note,#mainContent .nf-panel-label { color:var(--uj-muted)!important; }
+    #mainContent .nf-business-card { min-height:132px!important; padding:18px!important; }
+    #mainContent .nf-card-top { color:var(--uj-muted)!important; }
+    #mainContent .nf-card-top i,.nf-module-icon { background:rgba(101,205,189,.12)!important; color:var(--uj-accent-strong)!important; }
+    #mainContent .nf-business-card>strong,#mainContent .nf-agent-total strong { color:var(--uj-text)!important; }
+    #mainContent .nf-business-card>p,#mainContent .nf-card-foot { color:var(--uj-muted)!important; }
+    #mainContent .nf-module-card { background:var(--uj-surface)!important; border:1px solid var(--uj-line)!important; border-radius:12px!important; color:var(--uj-text)!important; box-shadow:none!important; }
+    #mainContent .nf-module-card:hover { background:var(--uj-surface-2)!important; border-color:rgba(101,205,189,.35)!important; transform:translateY(-1px)!important; }
+    #mainContent .nf-module-copy b,#mainContent .nf-module-copy small { color:var(--uj-text)!important; }
+    #mainContent .nf-module-copy small { color:var(--uj-muted)!important; }
+    #mainContent .nf-task-stats>div { background:var(--uj-surface-2)!important; border:1px solid var(--uj-line)!important; border-radius:10px!important; }
+    #mainContent .nf-task-stats strong { color:var(--uj-text)!important; }
+    #mainContent .nf-task-stats span,#mainContent .nf-health-meta span { color:var(--uj-muted)!important; }
+    #mainContent .nf-health-meta { border-color:var(--uj-line)!important; }
+    #mainContent .nf-health-meta b { color:var(--uj-text)!important; }
+    #mainContent .nf-progress-track { background:var(--uj-surface-3)!important; }
+    #mainContent .nf-progress-track span { background:linear-gradient(90deg,var(--uj-accent),var(--uj-blue))!important; }
+    #mainContent .nf-agent-total strong,#mainContent .nf-qa-summary strong { color:var(--uj-accent-strong)!important; }
+    #mainContent .nf-approval-number { color:var(--uj-gold)!important; }
+    #mainContent .nf-approval-icon { background:rgba(217,184,117,.13)!important; color:var(--uj-gold)!important; }
+    #mainContent .nf-wide-link { background:rgba(101,205,189,.09)!important; border:1px solid rgba(101,205,189,.2)!important; color:var(--uj-accent-strong)!important; border-radius:9px!important; }
+    #mainContent input:not([type=checkbox]):not([type=radio]),#mainContent select,#mainContent textarea { background:#0d192b!important; border:1px solid var(--uj-line-strong)!important; color:var(--uj-text)!important; border-radius:9px!important; box-shadow:none!important; }
+    #mainContent input::placeholder,#mainContent textarea::placeholder { color:#71839d!important; }
+    #mainContent input:focus,#mainContent select:focus,#mainContent textarea:focus { border-color:rgba(101,205,189,.6)!important; box-shadow:0 0 0 3px rgba(101,205,189,.09)!important; outline:none!important; }
+    #mainContent table { color:var(--uj-text)!important; border-color:var(--uj-line)!important; }
+    #mainContent table thead,#mainContent table thead th { background:#14243a!important; color:#aebed3!important; border-color:var(--uj-line)!important; }
+    #mainContent table tbody tr { border-color:var(--uj-line)!important; }
+    #mainContent table tbody tr:hover { background:rgba(101,205,189,.045)!important; }
+    #mainContent table td { color:#cbd6e5!important; border-color:var(--uj-line)!important; }
+    #mainContent .text-white,#mainContent [class*="text-slate-100"],#mainContent [class*="text-zinc-100"] { color:var(--uj-text)!important; }
+    #mainContent .text-slate-300,#mainContent .text-slate-400,#mainContent .text-zinc-400,#mainContent [class*="text-[#9CA3AF]"],#mainContent [class*="text-[#6B7280]"] { color:var(--uj-muted)!important; }
+    #mainContent [class*="bg-[#0B0C0F]"],#mainContent [class*="bg-[#090A0C]"],#mainContent [class*="bg-[#111318]"],#mainContent [class*="bg-[#161920]"],#mainContent [class*="bg-slate-950"] { background:var(--uj-surface-2)!important; }
+    #mainContent [class*="border-[#1F222A]"],#mainContent [class*="border-slate-800"],#mainContent [class*="border-white/"] { border-color:var(--uj-line)!important; }
+    #mainContent button { border-radius:9px; }
+    #mainContent button:focus-visible,#ccDrawer button:focus-visible { outline:2px solid rgba(101,205,189,.75)!important; outline-offset:2px!important; }
+    #mainContent button.bg-emerald-500,#mainContent button.bg-cyan-500,#mainContent .btn-primary { background:var(--uj-accent)!important; color:#08201f!important; border:1px solid transparent!important; box-shadow:0 5px 16px rgba(101,205,189,.12)!important; font-weight:750!important; }
+    #mainContent button.bg-emerald-500:hover,#mainContent button.bg-cyan-500:hover,#mainContent .btn-primary:hover { background:var(--uj-accent-strong)!important; }
+    #btnThemeToggle,#btnToggleDrawer { background:var(--uj-surface-2)!important; color:var(--uj-text)!important; border:1px solid var(--uj-line)!important; border-radius:9px!important; }
+    #systemStatusPill { border:1px solid var(--uj-line)!important; border-radius:8px!important; }
+    #previewBanner { background:rgba(217,184,117,.10)!important; border:1px solid rgba(217,184,117,.28)!important; color:#f0d9a9!important; border-radius:11px!important; }
+    #emergencyBanner { background:rgba(160,42,52,.16)!important; border:1px solid rgba(228,125,131,.35)!important; }
+    #loginView>div { background:linear-gradient(145deg,#14243a,#0e192a)!important; border:1px solid var(--uj-line-strong)!important; border-radius:20px!important; box-shadow:0 24px 70px rgba(0,0,0,.34)!important; }
+    #loginView h1 { color:var(--uj-text)!important; }
+    #loginView p,#loginView label { color:var(--uj-muted)!important; }
+    #loginView input { background:#0d192b!important; color:var(--uj-text)!important; border:1px solid var(--uj-line-strong)!important; }
+    #mobileNav { background:rgba(14,25,42,.96)!important; border:1px solid var(--uj-line-strong)!important; box-shadow:0 14px 38px rgba(0,0,0,.35)!important; backdrop-filter:blur(18px)!important; }
+    #mainContent .rounded-xl.border,#mainContent .rounded-2xl.border { border-color:var(--uj-line)!important; }
+    ::selection { background:rgba(101,205,189,.25); color:#fff; }
+    ::-webkit-scrollbar{width:7px;height:7px}::-webkit-scrollbar-thumb{background:rgba(154,178,211,.24);border-radius:8px}::-webkit-scrollbar-thumb:hover{background:rgba(101,205,189,.4)}
+    body[data-nf-theme="light"] {
+      --uj-bg:#f3f6fa;--uj-bg-soft:#f7f9fc;--uj-surface:#fff;--uj-surface-2:#f4f7fb;--uj-surface-3:#e8eef5;
+      --uj-line:rgba(42,65,94,.13);--uj-line-strong:rgba(42,65,94,.22);
+      --uj-text:#19283b;--uj-muted:#62738a;--uj-dim:#8795a8;
+      --uj-accent:#167c76;--uj-accent-strong:#126b66;--uj-blue:#456fae;--uj-gold:#946d2f;
+      --uj-good:#16845f;--uj-warn:#9b6c24;--uj-danger:#b64d59;--uj-shadow:0 10px 28px rgba(35,55,80,.07);
+      background:var(--uj-bg)!important;color:var(--uj-text)!important;
+    }
+    body[data-nf-theme="light"] #appShell>header { background:rgba(255,255,255,.92)!important; }
+    body[data-nf-theme="light"] #ccDrawer { background:#fff!important; }
+    body[data-nf-theme="light"] #ccDrawer>div:first-child .text-white,body[data-nf-theme="light"] #ccDrawerNav .nf-nav-item { color:var(--uj-text)!important; }
+    body[data-nf-theme="light"] #ccDrawer>div:first-child .text-slate-400,body[data-nf-theme="light"] #ccDrawer .text-slate-400 { color:var(--uj-muted)!important; }
+    body[data-nf-theme="light"] #ccDrawerSearch,body[data-nf-theme="light"] #mainContent input:not([type=checkbox]):not([type=radio]),body[data-nf-theme="light"] #mainContent select,body[data-nf-theme="light"] #mainContent textarea { background:#fff!important;color:var(--uj-text)!important; }
+    body[data-nf-theme="light"] #mainContent .panel,body[data-nf-theme="light"] #mainContent .card,body[data-nf-theme="light"] #mainContent .nf-panel,body[data-nf-theme="light"] #mainContent .nf-business-card,body[data-nf-theme="light"] #mainContent .nf-module-card { background:#fff!important;color:var(--uj-text)!important; }
+    body[data-nf-theme="light"] #mainContent .panel-inset,body[data-nf-theme="light"] #mainContent .nf-task-stats>div { background:#f5f8fb!important;color:var(--uj-text)!important; }
+    body[data-nf-theme="light"] #mainContent h1,body[data-nf-theme="light"] #mainContent h2,body[data-nf-theme="light"] #mainContent h3,body[data-nf-theme="light"] #mainContent h4,body[data-nf-theme="light"] #mainContent .text-white { color:var(--uj-text)!important; }
+    body[data-nf-theme="light"] #mainContent p,body[data-nf-theme="light"] #mainContent label,body[data-nf-theme="light"] #mainContent .text-slate-300,body[data-nf-theme="light"] #mainContent .text-slate-400,body[data-nf-theme="light"] #mainContent .text-zinc-400 { color:var(--uj-muted)!important; }
+    body[data-nf-theme="light"] #mainContent table thead,body[data-nf-theme="light"] #mainContent table thead th { background:#eef3f8!important;color:#52647b!important; }
+    body[data-nf-theme="light"] #mainContent table td { color:#33465d!important; }
+    body[data-nf-theme="light"] #mainContent [class*="bg-[#0B0C0F]"],body[data-nf-theme="light"] #mainContent [class*="bg-[#090A0C]"],body[data-nf-theme="light"] #mainContent [class*="bg-[#111318]"],body[data-nf-theme="light"] #mainContent [class*="bg-[#161920]"],body[data-nf-theme="light"] #mainContent [class*="bg-slate-950"] { background:#f3f6fa!important; }
+    body[data-nf-theme="light"] #mainContent .nf-welcome { background:linear-gradient(115deg,#e2edf5,#e3f1ed)!important;color:#19283b!important; }
+    body[data-nf-theme="light"] #mainContent .nf-welcome h1,body[data-nf-theme="light"] #mainContent .nf-welcome h2 { color:#19283b!important; }
+    body[data-nf-theme="light"] #mainContent .nf-welcome p,body[data-nf-theme="light"] #mainContent .nf-welcome .nf-owner-line small { color:#536b7a!important; }
+    body[data-nf-theme="light"] #loginView>div { background:#fff!important; }
+    body[data-nf-theme="light"] #loginView h1 { color:var(--uj-text)!important; }
+    body[data-nf-theme="light"] #mobileNav { background:rgba(255,255,255,.96)!important; }
+    @media(max-width:1100px) { #appShell{padding-left:0!important} #ccDrawer{width:min(300px,88vw)!important} #mainContent{padding:22px 22px 52px!important} }
+    @media(max-width:700px) { #appShell>header{height:64px!important;min-height:64px!important;padding:0 14px!important} #mainContent{padding:17px 14px 90px!important} #mainContent .nf-welcome{padding:22px!important;min-height:unset!important;align-items:flex-start!important;flex-direction:column!important} #mainContent .nf-business-grid,#mainContent .nf-ops-grid,#mainContent .nf-module-grid,#mainContent .nf-bottom-grid{grid-template-columns:1fr!important} #mainContent .nf-panel,#mainContent .panel{padding:15px!important} #previewBanner{margin:12px 14px 0!important} }
+    @media(prefers-reduced-motion:reduce) { *,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important} }
+  </style>
+
+
 </head>
 <body class="min-h-screen bg-[#0B0C0F] text-[#F3F4F6]">
   <div id="toastBox" class="fixed top-4 right-4 z-50 space-y-2 pointer-events-none"></div>
@@ -825,7 +950,7 @@
         <input id="ccDrawerSearch" type="text" placeholder="Search anything..." class="w-full px-3 py-1.5 rounded-lg bg-[#111318] border border-[#1F222A] text-xs text-white outline-none focus:border-emerald-500/60" />
         <div class="grid grid-cols-2 gap-1 text-[10px]">
           <button id="btnNavModern" type="button" class="py-1 rounded-md bg-[#1A1D24] text-white font-semibold">10 Menu Utama</button>
-          <button id="btnNavAll42" type="button" class="py-1 rounded-md bg-[#111318] text-slate-400 font-semibold">42 Halaman</button>
+          <button id="btnNavAll42" type="button" class="py-1 rounded-md bg-[#111318] text-slate-400 font-semibold">Semua Halaman (${pages.length})</button>
         </div>
       </div>
       <div id="ccDrawerNav" class="flex-1 overflow-y-auto p-2.5 space-y-1"></div>
@@ -865,30 +990,12 @@
 
 
     const AI_MODEL_PRESETS = {
-      gemini: [
-        'gemini-2.5-flash',
-        'gemini-3.8-flash',
-        'gemini-2.5-pro',
-        'gemini-2.5-flash-lite'
-      ],
-      groq: [
-        'llama-3.3-70b-versatile',
-        'llama-3.1-8b-instant',
-        'mixtral-8x7b-32768',
-        'gemma2-9b-it'
-      ],
-      openrouter: [
-        'meta-llama/llama-3.3-70b-instruct:free',
-        'deepseek/deepseek-chat-v3-0324:free',
-        'google/gemini-2.5-flash',
-        'openai/gpt-4o-mini',
-        'anthropic/claude-3.5-sonnet'
-      ],
-      custom: [
-        'gpt-4o-mini',
-        'gpt-4o',
-        'deepseek-chat'
-      ]
+      gemini: ['gemini-2.5-flash','gemini-2.5-pro','gemini-2.5-flash-lite'],
+      openai: ['gpt-4.1-mini','gpt-4.1','gpt-4o-mini','gpt-4o'],
+      anthropic: ['claude-3-7-sonnet-latest','claude-3-5-haiku-latest'],
+      deepseek: ['deepseek-flash','deepseek-v4-pro'],
+      groq: ['llama-3.3-70b-versatile','llama-3.1-8b-instant','gemma2-9b-it'],
+      openrouter: ['deepseek/deepseek-v4-pro','deepseek/deepseek-flash','openai/gpt-4.1-mini','anthropic/claude-3-7-sonnet']
     };
 
     const SPECIALIZED_AGENTS = [
@@ -1074,7 +1181,6 @@
       voiceReply: true,
       ttsVoiceURI: safeStorageGet('ujang_tts_voice', ''),
       autoMic: false,
-      pendingShotResolver: null,
       googleToken: '',
       autoPdfDrive: safeStorageGet('ujang_auto_pdf_drive', 'true') !== 'false',
       lastGoogleContext: '',
@@ -1082,12 +1188,8 @@
       aiConfig: {
         provider: 'gemini',
         model: 'gemini-2.5-flash',
-        apiKey: '',
-        backupProvider: 'gemini',
-        backupModel: 'gemini-2.5-flash',
-        backupApiKey: '',
-        customBaseUrl: '',
-        webhookUrl: ''
+        backupProvider: 'groq',
+        backupModel: 'llama-3.3-70b-versatile'
       }
     };
 
@@ -1286,44 +1388,45 @@
           console.warn('Browser TTS unavailable; trying native fallback.', error);
         }
       }
-      if (hasNativeBridge() && typeof window.UjangNative.speakText === 'function') window.UjangNative.speakText(clean);
+
     }
 
     function stopSpeakUjang() {
       if ('speechSynthesis' in window) {
         try { window.speechSynthesis.cancel(); } catch {}
       }
-      if (hasNativeBridge() && typeof window.UjangNative.stopSpeaking === 'function') {
-        try { window.UjangNative.stopSpeaking(); } catch {}
-      }
-    }
-
-    function hasNativeBridge() {
-      return typeof window.UjangNative !== 'undefined' && typeof window.UjangNative.isNative === 'function' && window.UjangNative.isNative();
     }
 
     function loadAiConfig() {
       try {
         const raw = safeStorageGet('ujang_ai_config');
-        if (raw) Object.assign(state.aiConfig, JSON.parse(raw));
+        if (raw) {
+          const saved = JSON.parse(raw);
+          state.aiConfig.provider = saved.provider || state.aiConfig.provider;
+          state.aiConfig.model = saved.model || state.aiConfig.model;
+          state.aiConfig.backupProvider = saved.backupProvider || state.aiConfig.backupProvider;
+          state.aiConfig.backupModel = saved.backupModel || state.aiConfig.backupModel;
+        }
       } catch {}
-      if (hasNativeBridge() && typeof window.UjangNative.vaultGet === 'function') {
-        const vPrim = window.UjangNative.vaultGet('ai_primary_key');
-        const vBkp = window.UjangNative.vaultGet('ai_backup_key');
-        if (vPrim) state.aiConfig.apiKey = vPrim;
-        if (vBkp) state.aiConfig.backupApiKey = vBkp;
-      }
+      state.aiConfig.apiKey = '';
+      state.aiConfig.backupApiKey = '';
+      safeStorageSet('ujang_ai_config', JSON.stringify({
+        provider: state.aiConfig.provider,
+        model: state.aiConfig.model,
+        backupProvider: state.aiConfig.backupProvider,
+        backupModel: state.aiConfig.backupModel
+      }));
     }
 
     function saveAiConfig() {
-      if (hasNativeBridge() && typeof window.UjangNative.vaultSave === 'function') {
-        window.UjangNative.vaultSave('ai_primary_key', state.aiConfig.apiKey || '');
-        window.UjangNative.vaultSave('ai_backup_key', state.aiConfig.backupApiKey || '');
-        const sanitized = { ...state.aiConfig, apiKey: '', backupApiKey: '' };
-        safeStorageSet('ujang_ai_config', JSON.stringify(sanitized));
-      } else {
-        safeStorageSet('ujang_ai_config', JSON.stringify(state.aiConfig));
-      }
+      state.aiConfig.apiKey = '';
+      state.aiConfig.backupApiKey = '';
+      safeStorageSet('ujang_ai_config', JSON.stringify({
+        provider: state.aiConfig.provider,
+        model: state.aiConfig.model,
+        backupProvider: state.aiConfig.backupProvider,
+        backupModel: state.aiConfig.backupModel
+      }));
     }
 
     function todayKey() {
@@ -1485,7 +1588,12 @@
           return;
         }
         state.schemaReady = true;
-        if (settings) state.emergencyStopped = !!settings.emergency_stopped;
+        if (settings) {
+          state.emergencyStopped = !!settings.emergency_stopped;
+          if (settings.ai_provider) state.aiConfig.provider = settings.ai_provider;
+          if (settings.ai_model) state.aiConfig.model = settings.ai_model;
+          saveAiConfig();
+        }
 
         const [tasksRes, memRes, agRes, skRes, appRes, logRes, projRes, wfRes, hbRes, qaRes, billRes] = await Promise.all([
           state.supabase.from('ujang_tasks').select('*').order('created_at', { ascending: false }).limit(30),
@@ -1601,7 +1709,7 @@
         pill.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40';
         pill.textContent = state.stopVerified ? 'STOP VERIFIED' : 'LOCKDOWN';
         banner.classList.remove('hidden');
-      } else if (state.schemaReady && state.aiConfig.apiKey) {
+      } else if (state.schemaReady && state.aiConfig.model) {
         pill.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30';
         pill.textContent = 'WEB MODE';
         banner.classList.add('hidden');
@@ -2112,7 +2220,6 @@
               risk_level: 'HIGH',
               status: 'WAITING APPROVAL'
             });
-            if (hasNativeBridge()) window.UjangNative.sendNotification('Approval Menunggu', intent.raw);
             await logAudit('APPROVAL_REQUEST', intent.raw, 'WAITING APPROVAL');
             await refreshAllData();
             pushChat('assistant', `[WAITING APPROVAL] Permintaan persetujuan dicatat di Approval Center (tab Tasks → Approvals): "${intent.raw}"` );
@@ -2146,12 +2253,6 @@
           return;
         }
 
-        if (!state.aiConfig.apiKey) {
-          pushChat('assistant', 'UNVERIFIED: API Key AI belum diatur di tab Settings.' );
-          renderChat(main);
-          return;
-        }
-
         try {
           const reply = await callAiProvider(prompt);
           pushChat('assistant', reply );
@@ -2181,774 +2282,24 @@
       return { type: 'AI_CHAT' };
     }
 
-    async function sendToProvider(provider, model, apiKey, customBaseUrl, sysPrompt, prompt, historyMsgs = []) {
-      const recent = historyMsgs.slice(-10).filter(m => m && m.text);
-      if (provider === 'gemini') {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const contents = recent.map(m => ({
-          role: m.role === 'assistant' ? 'model' : 'user',
-          parts: [{ text: m.text }]
-        }));
-        if (!contents.length || contents[contents.length - 1].parts[0].text !== prompt) {
-          contents.push({ role: 'user', parts: [{ text: prompt }] });
-        }
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: sysPrompt }] },
-            contents,
-            generationConfig: { maxOutputTokens: 2048, temperature: 0.4 }
-          })
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error?.message || 'Gemini API error');
-        const parts = data.candidates?.[0]?.content?.parts || [];
-        const fullText = parts.filter(p => !p.thought && p.text).map(p => p.text).join('');
-        return fullText || parts.map(p => p.text || '').join('') || 'Tidak ada respons.';
-      }
-      const baseUrl = provider === 'openrouter'
-        ? 'https://openrouter.ai/api/v1/chat/completions'
-        : provider === 'groq'
-        ? 'https://api.groq.com/openai/v1/chat/completions'
-        : (customBaseUrl || 'https://api.openai.com/v1/chat/completions');
-
-      const messages = [{ role: 'system', content: sysPrompt }];
-      for (const m of recent) {
-        messages.push({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.text });
-      }
-      if (!recent.length || recent[recent.length - 1].text !== prompt) {
-        messages.push({ role: 'user', content: prompt });
-      }
-      const res = await fetch(baseUrl, {
+    async function runRawAiOnce(sysPrompt, userPrompt, historyMsgs = [], strictProvider = false) {
+      if (!state.supabase || state.previewMode) throw new Error('AI backend hanya tersedia pada sesi Owner produksi.');
+      const { data: sessionData, error: sessionError } = await state.supabase.auth.getSession();
+      if (sessionError || !sessionData?.session?.access_token) throw new Error('Sesi Owner tidak tersedia untuk AI backend.');
+      const recent = historyMsgs.slice(-10).filter(m => m && m.text).map(m => ({
+        role: m.role === 'assistant' ? 'assistant' : 'user',
+        content: String(m.text).slice(0, 12000)
+      }));
+      const messages = [{ role: 'system', content: sysPrompt }, ...recent, { role: 'user', content: userPrompt }];
+      const response = await fetch('/api/ai', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
-        body: JSON.stringify({ model, messages })
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionData.session.access_token}` },
+        body: JSON.stringify({ messages: messages.slice(-30), provider: state.aiConfig.provider, model: state.aiConfig.model, strict_provider: strictProvider })
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error?.message || 'Provider API error');
-      return data.choices?.[0]?.message?.content || 'Tidak ada respons.';
-    }
-
-    window.onUjangScreenshot = function(jsonStr) {
-      if (state.pendingShotResolver) {
-        const resFn = state.pendingShotResolver;
-        state.pendingShotResolver = null;
-        try { resFn(JSON.parse(jsonStr)); } catch { resFn({ ok: false, status: 'FAILED', reason: 'Parse error' }); }
-      }
-    };
-
-    window.onUjangTtsDone = function() {
-      if (state.autoMic && state.tab === 'chat' && !state.emergencyStopped) {
-        const vb = document.getElementById('voiceBtn');
-        if (vb) setTimeout(() => vb.click(), 250);
-      }
-    };
-
-    async function runJsSandbox(code) {
-      return new Promise(resolve => {
-        try {
-          const workerCode = `
-            self.onmessage = function(e) {
-              try {
-                const fn = new Function(e.data);
-                const result = fn();
-                self.postMessage({ ok: true, status: 'VERIFIED', result: String(result ?? 'undefined') });
-              } catch (err) {
-                self.postMessage({ ok: false, status: 'FAILED', reason: err.message });
-              }
-            };
-          `;
-          const blob = new Blob([workerCode], { type: 'application/javascript' });
-          const url = URL.createObjectURL(blob);
-          const w = new Worker(url);
-          const timer = setTimeout(() => { w.terminate(); URL.revokeObjectURL(url); resolve({ ok: false, status: 'FAILED', reason: 'Sandbox timeout (3s)' }); }, 3000);
-          w.onmessage = (e) => { clearTimeout(timer); w.terminate(); URL.revokeObjectURL(url); resolve(e.data); };
-          w.onerror = (err) => { clearTimeout(timer); w.terminate(); URL.revokeObjectURL(url); resolve({ ok: false, status: 'FAILED', reason: err.message }); };
-          w.postMessage(code);
-        } catch (err) {
-          resolve({ ok: false, status: 'FAILED', reason: err.message });
-        }
-      });
-    }
-
-    async function getOwnerAuthHeaders() {
-      try {
-        if (!state.supabase) return {};
-        const { data } = await state.supabase.auth.getSession();
-        const tok = data?.session?.access_token;
-        return tok ? { Authorization: `Bearer ${tok}` } : {};
-      } catch { return {}; }
-    }
-
-    async function runWebSearch(query) {
-      const diagnostics = [];
-      try {
-        const hdrs = await getOwnerAuthHeaders();
-        const hasOwnerToken = Boolean(hdrs && hdrs.Authorization);
-        const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`, { headers: hdrs });
-        const raw = await res.text();
-        let data = null;
-        try { data = raw ? JSON.parse(raw) : null; } catch { data = null; }
-        diagnostics.push({
-          provider: 'vercel_api',
-          http_status: res.status,
-          ok: res.ok,
-          response_status: data?.status || null,
-          count: Number(data?.count || 0),
-          owner_token_present: hasOwnerToken,
-          reason: data?.reason || (!data ? 'Respons bukan JSON atau kosong.' : null)
-        });
-        if (res.ok && data?.ok && Array.isArray(data.results) && data.results.length) {
-          return { ...data, diagnostics };
-        }
-      } catch (err) {
-        diagnostics.push({
-          provider: 'vercel_api',
-          error_name: err?.name || 'Error',
-          error_message: String(err?.message || err || 'Unknown fetch error')
-        });
-      }
-      if (state.supabase) {
-        try {
-          const { data, error } = await state.supabase.functions.invoke('ujang-search', { body: { query } });
-          diagnostics.push({
-            provider: 'supabase_function',
-            http_status: error?.context?.status || error?.status || null,
-            error_name: error?.name || null,
-            error_message: error?.message || null,
-            response_status: data?.status || null,
-            count: Number(data?.count || (Array.isArray(data?.results) ? data.results.length : 0))
-          });
-          if (!error && data?.ok && Array.isArray(data.results) && data.results.length) {
-            return { ...data, diagnostics };
-          }
-        } catch (err) {
-          diagnostics.push({
-            provider: 'supabase_function',
-            error_name: err?.name || 'Error',
-            error_message: String(err?.message || err || 'Unknown function error')
-          });
-        }
-      } else {
-        diagnostics.push({ provider: 'supabase_function', skipped: 'Supabase client tidak tersedia.' });
-      }
-      return {
-        ok: false,
-        status: 'FAILED',
-        reason: 'Semua jalur pencarian gagal atau tidak mengembalikan hasil.',
-        query,
-        diagnostics
-      };
-    }
-
-    async function executeAgentTool(tool, args = {}) {
-      if (state.previewMode) return { ok: false, status: 'BLOCKED', reason: 'Aksi dinonaktifkan pada Local UI Preview.' };
-      const execId = genExecId();
-      const pol = evaluateActionPolicy(tool, args);
-      if (!pol.allowed) {
-        await logAudit('POLICY_BLOCKED', `[${execId}] ${tool}: ${pol.reason}`, 'BLOCKED');
-        return { ok: false, status: 'BLOCKED', execution_id: execId, reason: pol.reason };
-      }
-      if (pol.requireApproval) {
-        try {
-          const hdrs = { 'Content-Type': 'application/json', ...(await getOwnerAuthHeaders()) };
-          const gRes = await fetch('/api/policy-gate', {
-            method: 'POST',
-            headers: hdrs,
-            body: JSON.stringify({ action: tool, args, execution_id: execId, approval_id: args.approval_id || '' })
-          });
-          const gData = await gRes.json().catch(() => ({ ok: false, status: 'FAILED', reason: 'Policy gate response invalid' }));
-          if (!gRes.ok || !gData.allowed) {
-            if (gData.status === 'WAITING_APPROVAL' && state.schemaReady && state.user) {
-              const shortHash = String(gData.payload_hash || '').slice(0, 16);
-              await state.supabase.from('ujang_approvals').insert({
-                owner_id: state.user.id,
-                requester: 'UJANG AI CORE',
-                action_summary: `[${execId}] [${shortHash}] ${tool}: ${JSON.stringify(args).slice(0, 180)}`,
-                risk_level: pol.risk,
-                status: 'WAITING APPROVAL'
-              });
-            }
-            await logAudit('POLICY_GATE_DENIED', `[${execId}] ${tool}: ${gData.reason || gData.status}`, 'BLOCKED');
-            return { ok: false, status: gData.status || 'BLOCKED', execution_id: execId, payload_hash: gData.payload_hash, reason: gData.reason || 'Ditolak backend policy gate.' };
-          }
-        } catch (err) {
-          return { ok: false, status: 'STOP_STATE_UNKNOWN', execution_id: execId, reason: 'Backend policy gate tidak terjangkau (fail-closed): ' + err.message };
-        }
-      }
-      const nativeOk = hasNativeBridge();
-      if (tool === 'create_task') {
-        if (!state.schemaReady || !state.user) return { ok: false, status: 'BLOCKED', reason: 'Database atau sesi Owner belum siap.' };
-        const title = String(args.title || 'Tugas Baru').trim();
-        if (!title) return { ok: false, status: 'FAILED', reason: 'Judul task wajib diisi.' };
-        const match = matchSkillsAndAgent(title);
-        const { data, error } = await state.supabase.from('ujang_tasks').insert({
-          owner_id: state.user.id,
-          title,
-          objective: match.matchedSkills.map(s => s.skill_code).join(', '),
-          assigned_agent: match.suggestedAgent,
-          risk_level: 'LOW',
-          status: 'IN PROGRESS'
-        }).select('id,title,status').single();
-        if (error || !data) {
-          console.error('[create_task] INSERT failed:', error);
-          return { ok: false, status: 'FAILED', reason: error?.message || 'Supabase tidak mengembalikan data task.' };
-        }
-        await refreshAllData();
-        return { ok: true, status: 'CREATED', task: data, agent: match.suggestedAgent };
-      }
-      if (tool === 'save_memory') {
-        if (!state.schemaReady) return { ok: false, reason: 'Database belum siap' };
-        await state.supabase.from('ujang_memory').insert({ owner_id: state.user.id, category: 'Autonomous', content: args.content || '' });
-        await refreshAllData();
-        return { ok: true, status: 'VERIFIED' };
-      }
-      if (tool === 'crm_action') {
-        if (!state.schemaReady || !state.user) return { ok: false, status: 'BLOCKED', reason: 'Supabase belum login.' };
-        const act = String(args.action || 'list_clients');
-        if (act === 'list_clients') {
-          const { data, error } = await state.supabase.from('ujang_clients').select('*').order('created_at', { ascending: false }).limit(20);
-          if (error) return { ok: false, status: 'FAILED', reason: error.message };
-          return { ok: true, status: 'VERIFIED', count: (data || []).length, clients: data || [] };
-        }
-        if (act === 'add_client') {
-          const name = String(args.name || '').trim();
-          if (!name) return { ok: false, status: 'FAILED', reason: 'Nama klien wajib diisi.' };
-          const { data, error } = await state.supabase.from('ujang_clients').insert({
-            owner_id: state.user.id,
-            name,
-            company_name: String(args.company_name || ''),
-            whatsapp: String(args.whatsapp || ''),
-            email: String(args.email || ''),
-            stage: String(args.stage || 'LEAD')
-          }).select().single();
-          if (error) return { ok: false, status: 'FAILED', reason: error.message };
-          await logAudit('CRM_ADD_CLIENT', `Klien ditambahkan: ${name}`, 'VERIFIED');
-          return { ok: true, status: 'VERIFIED', client: data };
-        }
-        if (act === 'list_projects') {
-          const { data, error } = await state.supabase.from('ujang_projects').select('*').order('created_at', { ascending: false }).limit(20);
-          if (error) return { ok: false, status: 'FAILED', reason: error.message };
-          return { ok: true, status: 'VERIFIED', count: (data || []).length, projects: data || [] };
-        }
-        if (act === 'add_project') {
-          const title = String(args.title || '').trim();
-          if (!title) return { ok: false, status: 'FAILED', reason: 'Judul proyek wajib diisi.' };
-          const { data, error } = await state.supabase.from('ujang_projects').insert({
-            owner_id: state.user.id,
-            title,
-            status: String(args.status || 'PLANNED'),
-            budget_idr: Number(args.budget_idr) || 0
-          }).select().single();
-          if (error) return { ok: false, status: 'FAILED', reason: error.message };
-          await logAudit('CRM_ADD_PROJECT', `Proyek ditambahkan: ${title}`, 'VERIFIED');
-          return { ok: true, status: 'VERIFIED', project: data };
-        }
-        if (act === 'update_project') {
-          const projId = String(args.id || '').trim();
-          const projTitle = String(args.title || args.name || '').trim();
-          const nextSt = String(args.status || 'COMPLETED').toUpperCase();
-          let q = state.supabase.from('ujang_projects').update({ status: nextSt }).eq('owner_id', state.user.id);
-          if (projId) q = q.eq('id', projId);
-          else if (projTitle) q = q.ilike('title', `%${projTitle}%`);
-          else return { ok: false, status: 'FAILED', reason: 'Wajib sertakan id atau title proyek.' };
-          const { data, error } = await q.select();
-          if (error) return { ok: false, status: 'FAILED', reason: error.message };
-          if (!data || !data.length) return { ok: false, status: 'FAILED', reason: 'Proyek tidak ditemukan.' };
-          await refreshAllData();
-          await logAudit('CRM_PROJECT_UPDATE', `Proyek ${data[0].title} -> ${nextSt}`, 'VERIFIED');
-          return { ok: true, status: 'VERIFIED', updated: data.length, project: data[0] };
-        }
-        return { ok: false, status: 'FAILED', reason: 'Action crm_action tidak dikenal: ' + act };
-      }
-      if (tool === 'github_action') {
-        if (!state.supabase) return { ok: false, status: 'BLOCKED', reason: 'Supabase auth belum siap.' };
-        const { data: sessData } = await state.supabase.auth.getSession();
-        const accessToken = sessData?.session?.access_token;
-        if (!accessToken) return { ok: false, status: 'BLOCKED', reason: 'Login Owner diperlukan untuk akses GitHub API.' };
-        const act = String(args.action || 'status');
-        const isWrite = act === 'create_repo' || act === 'upsert_file';
-        let approved = false;
-        if (isWrite) {
-          approved = await new Promise(resolve => {
-            openConfirm(
-              'APPROVAL GITHUB WRITE (MOD-28)',
-              `Izinkan UJANG menjalankan aksi "${act}" ke GitHub (${escapeHtml(args.repo || args.name || '')})?`,
-              () => resolve(true),
-              () => resolve(false)
-            );
-          });
-          if (!approved) {
-            await logAudit('GITHUB_DENIED', `Owner menolak aksi ${act}`, 'REJECTED');
-            return { ok: false, status: 'REJECTED', reason: 'Ditolak oleh Owner.' };
-          }
-        }
-        try {
-          const gRes = await fetch('https://autonomous-ai-agent-system.vercel.app/api/github', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${accessToken}` },
-            body: JSON.stringify({ ...args, approved })
-          });
-          const gJson = await gRes.json();
-          await logAudit('GITHUB_ACTION', `${act}: ${gJson.status || (gJson.ok ? 'OK' : 'FAIL')}`, gJson.ok ? 'VERIFIED' : 'FAILED');
-          return gJson;
-        } catch (err) {
-          return { ok: false, status: 'FAILED', reason: err.message || 'Gagal menghubungi /api/github' };
-        }
-      }
-      if (tool === 'supabase_admin') {
-        if (!state.supabase) return { ok: false, status: 'BLOCKED', reason: 'Supabase auth belum siap.' };
-        const { data: sd } = await state.supabase.auth.getSession();
-        const tok = sd?.session?.access_token;
-        if (!tok) return { ok: false, status: 'BLOCKED', reason: 'Login Owner diperlukan.' };
-        const act = String(args.action || 'list_tables');
-        let approved = false;
-        if (act === 'run_migration') {
-          approved = await new Promise(resolve => {
-            openConfirm(
-              'APPROVAL SUPABASE MIGRATION (MOD-28)',
-              `Izinkan UJANG menjalankan migrasi SQL pada tabel ujang_*?\n${escapeHtml(String(args.sql || '').slice(0, 220))}`,
-              () => resolve(true),
-              () => resolve(false)
-            );
-          });
-          if (!approved) {
-            await logAudit('SB_MIGRATION_DENIED', 'Owner menolak migrasi SQL', 'REJECTED');
-            return { ok: false, status: 'REJECTED', reason: 'Ditolak oleh Owner.' };
-          }
-        }
-        try {
-          const r = await fetch('/api/supabase-admin', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${tok}` },
-            body: JSON.stringify({ ...args, approved })
-          });
-          const j = await r.json();
-          await logAudit('SUPABASE_ADMIN', `${act}: ${j.status || (j.ok ? 'OK' : 'FAIL')}`, j.ok ? 'VERIFIED' : 'FAILED');
-          return j;
-        } catch (err) {
-          return { ok: false, status: 'FAILED', reason: err.message || 'Gagal menghubungi /api/supabase-admin' };
-        }
-      }
-      if (tool === 'supabase_query') {
-        if (!state.schemaReady || !state.user) return { ok: false, status: 'BLOCKED', reason: 'Supabase belum terhubung/login.' };
-        const allowed = ['ujang_skills','ujang_tasks','ujang_agents','ujang_memory','ujang_approvals','ujang_audit_logs','ujang_settings','ujang_messages'];
-        const tbl = String(args.table || 'ujang_skills').trim();
-        if (!allowed.includes(tbl)) return { ok: false, status: 'BLOCKED', reason: 'Tabel tidak diizinkan oleh Policy MOD-28: ' + tbl };
-        const lim = Math.min(50, Math.max(1, Number(args.limit) || 20));
-        const { data, error, count } = await state.supabase.from(tbl).select('*', { count: 'exact' }).limit(lim);
-        if (error) return { ok: false, status: 'FAILED', reason: error.message };
-        return { ok: true, status: 'VERIFIED', table: tbl, total_rows: count ?? (data ? data.length : 0), sample: (data || []).slice(0, lim) };
-      }
-      if (tool === 'manage_skill') {
-        if (!state.schemaReady || !state.user) return { ok: false, status: 'BLOCKED', reason: 'Supabase belum login.' };
-        const act = String(args.action || 'list_v2');
-        if (act === 'list_v2') {
-          const v2InDb = state.skills.filter(s => (s.skill_code || '').startsWith('SK-V2-'));
-          return { ok: true, status: 'VERIFIED', total_skills_db: state.skills.length, v2_in_db: v2InDb.length, v2_catalog_new: V2_NEW_SKILLS.length, enhanced_names: V2_ENHANCED_SKILL_NAMES.length, items: v2InDb };
-        }
-        const name = String(args.name || '').trim();
-        if (!name) return { ok: false, status: 'FAILED', reason: 'Nama skill wajib diisi.' };
-        const dup = state.skills.find(s => (s.name || '').toLowerCase() === name.toLowerCase());
-        if (dup) return { ok: false, status: 'BLOCKED', reason: `Duplicate detection: skill "${dup.name}" (${dup.skill_code}) sudah ada.` };
-        const code = String(args.skill_code || ('SK-CUST-' + Date.now().toString().slice(-4)));
-        const { error } = await state.supabase.from('ujang_skills').insert({
-          owner_id: state.user.id,
-          skill_code: code,
-          name,
-          category: String(args.category || 'Custom'),
-          version: '2.0.0',
-          status: 'DRAFT',
-          risk_level: String(args.risk_level || 'LOW')
-        });
-        if (error) return { ok: false, status: 'FAILED', reason: error.message };
-        await refreshAllData();
-        return { ok: true, status: 'VERIFIED', skill_code: code, name, lifecycle: 'DRAFT' };
-      }
-      if (tool === 'create_agent') {
-        if (!state.schemaReady) return { ok: false, reason: 'Database belum siap' };
-        const code = 'AG-SPC-' + String(state.agents.length + 1).padStart(3, '0');
-        await state.supabase.from('ujang_agents').insert({
-          owner_id: state.user.id, agent_code: code, name: args.name || 'Specialized Agent',
-          role: args.role || 'Specialized Agent', status: 'ACTIVE', permissions_scope: 'MINIMAL'
-        });
-        await refreshAllData();
-        return { ok: true, status: 'VERIFIED', agent_code: code };
-      }
-      if (tool === 'request_approval') {
-        if (!state.schemaReady) return { ok: false, reason: 'Database belum siap' };
-        await state.supabase.from('ujang_approvals').insert({
-          owner_id: state.user.id, requester: 'UJANG AUTONOMOUS', action_summary: args.action || '',
-          risk_level: 'HIGH', status: 'WAITING APPROVAL'
-        });
-        if (nativeOk) window.UjangNative.sendNotification('Approval Menunggu', args.action || '');
-        await refreshAllData();
-        return { ok: true, status: 'WAITING APPROVAL' };
-      }
-      if (tool === 'browse_url') {
-        try {
-          const r = await fetch(`/api/browse?url=${encodeURIComponent(args.url || '')}`, { headers: await getOwnerAuthHeaders() });
-          return await r.json();
-        } catch (err) {
-          return { ok: false, status: 'FAILED', reason: err.message };
-        }
-      }
-      if (tool === 'gmail_list') {
-        if (!state.googleToken) return { ok: false, status: 'BLOCKED', reason: 'Token Google OAuth belum aktif. Buka tab System → Hubungkan / Perbarui Izin Gmail & Drive.' };
-        try {
-          const rawQ = String(args.query || '').trim();
-          const genericQ = /^(terbaru|penting|semua|all|latest|inbox|email|pesan|)$/i.test(rawQ);
-          const q = (!genericQ && rawQ) ? `&q=${encodeURIComponent(rawQ)}` : '';
-          const r = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=6${q}`, {
-            headers: { Authorization: `Bearer ${state.googleToken}` }
-          });
-          const list = await r.json();
-          if (r.status === 401 || r.status === 403) return googleReauthorizationRequired('Gmail', r.status, list.error?.message || 'Akses ditolak');
-          if (!r.ok) return { ok: false, status: 'FAILED', reason: list.error?.message || `Gmail HTTP ${r.status}` };
-          const msgs = [];
-          for (const m of (list.messages || []).slice(0, 5)) {
-            const mr = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=Date`, {
-              headers: { Authorization: `Bearer ${state.googleToken}` }
-            });
-            const md = await mr.json();
-            const hdrs = md.payload?.headers || [];
-            const getH = n => (hdrs.find(h => h.name === n) || {}).value || '';
-            msgs.push({ id: m.id, from: getH('From'), subject: getH('Subject'), date: getH('Date'), snippet: md.snippet });
-          }
-          state.lastGoogleContext = 'Gmail Terbaru: ' + msgs.map((x, idx) => `#${idx+1} [id:${x.id}] ${x.from} | ${x.subject}`).join(' ; ');
-          return { ok: true, status: 'VERIFIED', count: msgs.length, messages: msgs };
-        } catch (err) {
-          return { ok: false, status: 'FAILED', reason: err.message };
-        }
-      }
-      if (tool === 'gmail_read') {
-        if (!state.googleToken) return { ok: false, status: 'BLOCKED', reason: 'Token Google OAuth belum aktif.' };
-        try {
-          const r = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(args.id || '')}?format=full`, {
-            headers: { Authorization: `Bearer ${state.googleToken}` }
-          });
-          const d = await r.json();
-          return { ok: r.ok, status: r.ok ? 'VERIFIED' : 'FAILED', snippet: d.snippet, id: d.id };
-        } catch (err) {
-          return { ok: false, status: 'FAILED', reason: err.message };
-        }
-      }
-      if (tool === 'gmail_draft') {
-        if (!state.googleToken) return { ok: false, status: 'BLOCKED', reason: 'Token Google OAuth belum aktif.' };
-        try {
-          const rawStr = `To: ${args.to || ''}\r\nSubject: ${args.subject || ''}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n${args.body || ''}`;
-          const rawB64 = btoa(unescape(encodeURIComponent(rawStr))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-          const r = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/drafts', {
-            method: 'POST',
-            headers: { Authorization: `Bearer ${state.googleToken}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ message: { raw: rawB64 } })
-          });
-          const d = await r.json();
-          return { ok: r.ok, status: r.ok ? 'VERIFIED' : 'FAILED', draftId: d.id };
-        } catch (err) {
-          return { ok: false, status: 'FAILED', reason: err.message };
-        }
-      }
-      if (tool === 'drive_search') {
-        if (!state.googleToken) return { ok: false, status: 'BLOCKED', reason: 'Token Google OAuth belum aktif. Buka tab System → Hubungkan / Perbarui Izin Gmail & Drive.' };
-        try {
-          const rawQ = String(args.query || '').trim();
-          const genericQ = /^(terbaru|semua|file|files|drive|dokumen|latest|all|)$/i.test(rawQ);
-          const q = (!genericQ && rawQ) ? `name contains '${rawQ.replace(/'/g, '')}' and trashed = false` : 'trashed = false';
-          const r = await fetch(`https://www.googleapis.com/drive/v3/files?pageSize=10&orderBy=modifiedTime%20desc&fields=files(id,name,mimeType,modifiedTime,webViewLink)&q=${encodeURIComponent(q)}`, {
-            headers: { Authorization: `Bearer ${state.googleToken}` }
-          });
-          const d = await r.json();
-          if (r.status === 401 || r.status === 403) return googleReauthorizationRequired('Google Drive', r.status, d.error?.message || 'Akses ditolak');
-          if (!r.ok) return { ok: false, status: 'FAILED', reason: d.error?.message || `Drive HTTP ${r.status}` };
-          state.lastGoogleContext = 'Drive Terbaru: ' + (d.files || []).slice(0, 5).map((f, idx) => `#${idx+1} [id:${f.id}] ${f.name}`).join(' ; ');
-          return { ok: true, status: 'VERIFIED', count: (d.files || []).length, files: d.files || [] };
-        } catch (err) {
-          return { ok: false, status: 'FAILED', reason: err.message };
-        }
-      }
-      if (tool === 'drive_create') {
-        if (!state.googleToken) return { ok: false, status: 'BLOCKED', reason: 'Token Google Drive belum terhubung. Klik Hubungkan Gmail & Drive di tab System.' };
-        let fileName = String(args.name || ('Laporan_UJANG_' + Date.now())).trim();
-        const bodyText = String(args.content || '').trim();
-        if (!bodyText) return { ok: false, status: 'FAILED', reason: 'Isi dokumen (content) tidak boleh kosong.' };
-        const fmt = String(args.format || '').toLowerCase();
-        const wantPdf = fmt === 'pdf' || args.as_pdf === true || fileName.toLowerCase().endsWith('.pdf') || (state.autoPdfDrive && fmt !== 'gdoc' && fmt !== 'txt');
-        const asDoc = !wantPdf && fmt !== 'txt' && args.as_google_doc !== false;
-
-        if (wantPdf) {
-          fileName = fileName.replace(/\.(md|txt|docx?)$/i, '');
-          if (!fileName.toLowerCase().endsWith('.pdf')) fileName += '.pdf';
-          const buildPdfBytes = (title, content) => {
-            if (window.jspdf && window.jspdf.jsPDF) {
-              const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
-              const pageW = doc.internal.pageSize.getWidth();
-              const pageH = doc.internal.pageSize.getHeight();
-              const margin = 16;
-              const maxW = pageW - margin * 2;
-              doc.setFillColor(15, 23, 42);
-              doc.rect(0, 0, pageW, 24, 'F');
-              doc.setTextColor(255, 255, 255);
-              doc.setFont('helvetica', 'bold');
-              doc.setFontSize(13);
-              doc.text(String(title).slice(0, 75), margin, 11);
-              doc.setFont('helvetica', 'normal');
-              doc.setFontSize(8.5);
-              doc.setTextColor(148, 163, 184);
-              doc.text(`Generated by UJANG Autonomous AI Agency • ${new Date().toLocaleString('id-ID')}`, margin, 18);
-
-              let y = 32;
-              const ensureSpace = (need = 8) => {
-                if (y + need > pageH - 16) {
-                  doc.addPage();
-                  y = 18;
-                }
-              };
-              const lines = content.replace(/\r\n/g, '\n').split('\n');
-              for (const rawLine of lines) {
-                const line = rawLine.trimEnd();
-                if (!line.trim()) { y += 3; continue; }
-                if (/^#{1,2}\s+/.test(line)) {
-                  ensureSpace(12);
-                  y += 2;
-                  doc.setFont('helvetica', 'bold');
-                  doc.setFontSize(11.5);
-                  doc.setTextColor(15, 23, 42);
-                  const wrapped = doc.splitTextToSize(line.replace(/^#{1,2}\s+/, ''), maxW);
-                  doc.text(wrapped, margin, y);
-                  y += wrapped.length * 5.2 + 2;
-                } else if (/^###\s+/.test(line)) {
-                  ensureSpace(10);
-                  doc.setFont('helvetica', 'bold');
-                  doc.setFontSize(10.2);
-                  doc.setTextColor(14, 116, 144);
-                  const wrapped = doc.splitTextToSize(line.replace(/^###\s+/, ''), maxW);
-                  doc.text(wrapped, margin, y);
-                  y += wrapped.length * 4.8 + 1.5;
-                } else {
-                  doc.setFont('helvetica', 'normal');
-                  doc.setFontSize(9.5);
-                  doc.setTextColor(30, 41, 59);
-                  const clean = line.replace(/\*\*(.*?)\*\*/g, '$1');
-                  const wrapped = doc.splitTextToSize(clean, maxW);
-                  ensureSpace(wrapped.length * 4.5 + 2);
-                  doc.text(wrapped, margin, y);
-                  y += wrapped.length * 4.5 + 1;
-                }
-              }
-              const total = doc.getNumberOfPages();
-              for (let i = 1; i <= total; i++) {
-                doc.setPage(i);
-                doc.setFontSize(8);
-                doc.setTextColor(100, 116, 139);
-                doc.text(`UJANG AI • Halaman ${i} / ${total}`, pageW - margin, pageH - 8, { align: 'right' });
-              }
-              return doc.output('arraybuffer');
-            }
-            // Fallback minimal pure-JS PDF 1.4 if jsPDF CDN unavailable
-            const safeLines = content.replace(/\r\n/g, '\n').split('\n').slice(0, 45)
-              .map(s => s.replace(/[()\\]/g, ' ').replace(/[^\x20-\x7E]/g, ' ').slice(0, 88));
-            let stream = 'BT\n/F1 10 Tf\n45 780 Td\n14 TL\n';
-            for (const sl of safeLines) stream += `(${sl}) Tj T*\n`;
-            stream += 'ET';
-            const objs = [
-              '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n',
-              '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n',
-              '3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj\n',
-              `4 0 obj << /Length ${stream.length} >> stream\n${stream}\nendstream endobj\n`,
-              '5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n'
-            ];
-            let pdf = '%PDF-1.4\n';
-            const offsets = [0];
-            for (const o of objs) { offsets.push(pdf.length); pdf += o; }
-            const xrefPos = pdf.length;
-            pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
-            for (let i = 1; i < offsets.length; i++) pdf += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
-            pdf += `trailer << /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`;
-            return new TextEncoder().encode(pdf).buffer;
-          };
-
-          const pdfBuf = buildPdfBytes(fileName.replace(/\.pdf$/i, ''), bodyText);
-          const meta = { name: fileName, mimeType: 'application/pdf' };
-          const boundary = 'ujang_pdf_boundary_' + Date.now();
-          const headPart = new TextEncoder().encode(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${boundary}\r\nContent-Type: application/pdf\r\n\r\n`);
-          const tailPart = new TextEncoder().encode(`\r\n--${boundary}--`);
-          const multipartBlob = new Blob([headPart, pdfBuf, tailPart], { type: `multipart/related; boundary=${boundary}` });
-          const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType,webViewLink', {
-            method: 'POST',
-            headers: {
-              'Authorization': `Bearer ${state.googleToken}`,
-              'Content-Type': `multipart/related; boundary=${boundary}`
-            },
-            body: multipartBlob
-          });
-          const data = await res.json();
-          if (!res.ok) {
-          const detail = data.error?.message || `HTTP ${res.status}`;
-          if (res.status === 401 || res.status === 403) return googleReauthorizationRequired('Google Drive', res.status, detail);
-          return { ok: false, status: 'FAILED', reason: detail };
-        }
-          await logAudit('DRIVE_CREATE_PDF', `PDF dibuat & dikirim ke Drive: ${data.name}`, 'VERIFIED');
-          return { ok: true, status: 'VERIFIED', id: data.id, name: data.name, mimeType: data.mimeType || 'application/pdf', url: data.webViewLink || '' };
-        }
-
-        const meta = {
-          name: fileName,
-          mimeType: asDoc ? 'application/vnd.google-apps.document' : 'text/plain'
-        };
-        const boundary = 'ujang_drive_boundary_' + Date.now();
-        const multipart = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${boundary}\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n${bodyText}\r\n--${boundary}--`;
-        const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink', {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${state.googleToken}`,
-            'Content-Type': `multipart/related; boundary=${boundary}`
-          },
-          body: multipart
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          const detail = data.error?.message || `HTTP ${res.status}`;
-          if (res.status === 401 || res.status === 403) return googleReauthorizationRequired('Google Drive', res.status, detail);
-          return { ok: false, status: 'FAILED', reason: detail };
-        }
-        await logAudit('DRIVE_CREATE', `File dibuat di Drive: ${data.name}`, 'VERIFIED');
-        return { ok: true, status: 'VERIFIED', id: data.id, name: data.name, url: data.webViewLink || '' };
-      }
-      if (tool === 'drive_read') {
-        if (!state.googleToken) return { ok: false, status: 'BLOCKED', reason: 'Token Google OAuth belum aktif.' };
-        try {
-          const id = encodeURIComponent(args.id || '');
-          const metaR = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?fields=id,name,mimeType`, {
-            headers: { Authorization: `Bearer ${state.googleToken}` }
-          });
-          const meta = await metaR.json();
-          const url = meta.mimeType === 'application/vnd.google-apps.document'
-            ? `https://www.googleapis.com/drive/v3/files/${id}/export?mimeType=text/plain`
-            : `https://www.googleapis.com/drive/v3/files/${id}?alt=media`;
-          const cr = await fetch(url, { headers: { Authorization: `Bearer ${state.googleToken}` } });
-          const txt = await cr.text();
-          return { ok: cr.ok, status: cr.ok ? 'VERIFIED' : 'FAILED', name: meta.name, content: txt.slice(0, 3500) };
-        } catch (err) {
-          return { ok: false, status: 'FAILED', reason: err.message };
-        }
-      }
-      if (tool === 'web_search') {
-        return await runWebSearch(args.query || '');
-      }
-      if (tool === 'webhook_call') {
-        const url = args.url || state.aiConfig.webhookUrl;
-        if (!url) return { ok: false, status: 'BLOCKED', reason: 'Webhook URL belum diatur di Settings.' };
-        try {
-          const res = await fetch(url, {
-            method: args.method || 'GET',
-            headers: args.method === 'POST' ? { 'Content-Type': 'application/json' } : undefined,
-            body: args.method === 'POST' ? JSON.stringify(args.payload || {}) : undefined
-          });
-          const txt = await res.text();
-          return { ok: res.ok, status: res.ok ? 'VERIFIED' : 'FAILED', httpStatus: res.status, data: txt.slice(0, 1200) };
-        } catch (err) {
-          return { ok: false, status: 'FAILED', reason: err.message };
-        }
-      }
-      if (tool === 'run_js_sandbox') {
-        return await runJsSandbox(args.code || 'return "empty"');
-      }
-      if (tool === 'take_screenshot') {
-        if (!hasNativeBridge() || typeof window.UjangNative.requestScreenshot !== 'function') {
-          return { ok: false, status: 'BLOCKED', reason: 'Screenshot membutuhkan APK Native V1.5.' };
-        }
-        return await new Promise(resolve => {
-          state.pendingShotResolver = (res) => {
-            if (res.ok && res.base64) {
-              resolve({ ok: true, status: 'VERIFIED', note: 'Screenshot berhasil diambil (ukuran base64: ' + res.base64.length + ' chars).', base64PreviewLen: res.base64.length });
-            } else {
-              resolve(res);
-            }
-          };
-          window.UjangNative.requestScreenshot();
-          setTimeout(() => {
-            if (state.pendingShotResolver) {
-              state.pendingShotResolver = null;
-              resolve({ ok: false, status: 'FAILED', reason: 'Timeout menunggu izin screenshot.' });
-            }
-          }, 15000);
-        });
-      }
-      if (tool === 'handoff_task') {
-        if (!state.schemaReady || !state.user) return { ok: false, status: 'BLOCKED', reason: 'Supabase auth belum siap.' };
-        const title = String(args.title || '').trim();
-        if (!title) return { ok: false, status: 'FAILED', reason: 'Judul task handoff wajib diisi.' };
-        const assigned = String(args.assigned_agent || 'Sales & Marketing Agent');
-        const risk = ['LOW','MEDIUM','HIGH','CRITICAL'].includes(String(args.risk_level || 'LOW').toUpperCase()) ? String(args.risk_level).toUpperCase() : 'LOW';
-        const { data, error } = await state.supabase.from('ujang_tasks').insert({
-          owner_id: state.user.id,
-          title,
-          objective: String(args.objective || ''),
-          assigned_agent: assigned,
-          risk_level: risk,
-          status: 'IN PROGRESS'
-        }).select().single();
-        if (error) return { ok: false, status: 'FAILED', reason: error.message };
-        await setAgentLiveStatus(assigned, true, title);
-        await logAudit('AGENT_HANDOFF', `Delegasi ke ${assigned}: ${title}`, 'VERIFIED');
-        return { ok: true, status: 'VERIFIED', task: data };
-      }
-      if (tool === 'update_task') {
-        if (!state.schemaReady || !state.user) return { ok: false, status: 'BLOCKED', reason: 'Supabase auth belum siap.' };
-        const taskId = String(args.id || '').trim();
-        const titleMatch = String(args.title || '').trim();
-        const allowedStatuses = ['VERIFIED', 'FAILED', 'UNVERIFIED', 'WAITING APPROVAL', 'BLOCKED', 'IN PROGRESS', 'PARTIALLY COMPLETED'];
-        let nextStatus = String(args.status || 'VERIFIED').toUpperCase();
-        if (nextStatus === 'COMPLETED' || nextStatus === 'DONE') nextStatus = 'VERIFIED';
-        if (nextStatus === 'PENDING') nextStatus = 'IN PROGRESS';
-        if (!allowedStatuses.includes(nextStatus)) return { ok: false, status: 'FAILED', reason: 'Status task tidak valid.' };
-        const patch = { status: nextStatus };
-        if (['VERIFIED', 'FAILED', 'BLOCKED', 'PARTIALLY COMPLETED'].includes(nextStatus)) {
-          patch.completed_at = new Date().toISOString();
-        }
-        const noteVal = args.verification_note || args.result_summary;
-        if (noteVal) patch.verification_note = String(noteVal).slice(0, 500);
-        let q = state.supabase.from('ujang_tasks').update(patch).eq('owner_id', state.user.id);
-        if (taskId) q = q.eq('id', taskId);
-        else if (titleMatch) q = q.ilike('title', `%${titleMatch}%`);
-        else return { ok: false, status: 'FAILED', reason: 'Wajib sertakan id atau title task.' };
-        const { data, error } = await q.select();
-        if (error) return { ok: false, status: 'FAILED', reason: error.message };
-        if (!data || !data.length) return { ok: false, status: 'FAILED', reason: 'Task tidak ditemukan.' };
-        if (data[0].assigned_agent && ['COMPLETED', 'VERIFIED', 'BLOCKED', 'FAILED'].includes(nextStatus)) {
-          await setAgentLiveStatus(data[0].assigned_agent, false, 'Standby');
-        }
-        await refreshAllData();
-        await logAudit('TASK_UPDATE', `Update task ${data[0].title} -> ${nextStatus}`, 'VERIFIED');
-        return { ok: true, status: 'VERIFIED', updated: data.length, task: data[0] };
-      }
-      return { ok: false, reason: `Tool tidak dikenal: ${tool}` };
-    }
-
-    async function runRawAiOnce(sysPrompt, userPrompt, historyMsgs = []) {
-      const c = state.aiConfig;
-      const attempts = [{ provider: c.provider, model: c.model, key: c.apiKey, label: 'Primary' }];
-      if (c.provider === 'gemini' && c.model !== 'gemini-2.5-flash' && c.apiKey) {
-        attempts.push({ provider: 'gemini', model: 'gemini-2.5-flash', key: c.apiKey, label: 'Auto-Fallback Gemini 2.5' });
-      }
-      if (c.backupApiKey) {
-        attempts.push({ provider: c.backupProvider || 'groq', model: c.backupModel || 'llama-3.3-70b-versatile', key: c.backupApiKey, label: 'Backup API Key' });
-      }
-      let lastErr = null;
-      for (let i = 0; i < attempts.length; i++) {
-        const a = attempts[i];
-        try {
-          const out = await sendToProvider(a.provider, a.model, a.key, c.customBaseUrl, sysPrompt, userPrompt, historyMsgs);
-          recordAiUsage(a.provider, userPrompt.length + out.length, i > 0);
-          if (i > 0) await logAudit('AI_FAILOVER', `Dialihkan ke ${a.label} (${a.provider}/${a.model})`, 'VERIFIED');
-          return out;
-        } catch (err) {
-          lastErr = err;
-        }
-      }
-      throw lastErr || new Error('Semua provider AI gagal merespons.');
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.ok) throw new Error(payload.reason || payload.status || `AI backend HTTP ${response.status}`);
+      recordAiUsage(payload.provider || state.aiConfig.provider, userPrompt.length + String(payload.text || '').length, !!payload.fallbackUsed);
+      return payload.text || 'Provider AI tidak mengembalikan teks.';
     }
 
     async function callAiProvider(prompt) {
@@ -2959,9 +2310,9 @@
 
       if (state.opMode === 'friend') {
         const friendSys = `Lu adalah UJANG, sahabat digital pribadi dan partner kerja Owner. Bicara santai, hangat, natural bahasa Indonesia sehari-hari seperti sahabat dekat. Tetap jujur (Absolute Honesty) dan jangan pakai simbol ### atau ***.
-PENTING: Mode saat ini adalah FRIEND MODE (tanpa tools). JANGAN PERNAH mengaku sedang mengeksekusi atau membuka aplikasi—jika Owner meminta aksi HP/Email/Drive, sarankan pindah ke mode Agent.
+PENTING: Mode saat ini adalah FRIEND MODE (tanpa tools). JANGAN PERNAH mengaku sedang mengeksekusi aksi eksternal; gunakan mode Agent hanya untuk alur bisnis yang memang tersedia dan diizinkan.
 Memori Owner:\n${memCtx}
-UJANG berjalan sebagai antarmuka bisnis responsif; kontrol perangkat Android bukan bagian dari ruang lingkup.`;
+UJANG berjalan sebagai antarmuka bisnis responsif.`;
         const reply = await runRawAiOnce(friendSys, prompt, state.chatHistory);
         speakUjang(reply);
         return reply;
@@ -3003,7 +2354,6 @@ DAFTAR TOOLS YANG BISA DIPANGGIL (balas HANYA 1 JSON valid jika ingin memanggil 
 - {"tool":"handoff_task","args":{"title":"judul tugas lanjutan","assigned_agent":"Sales & Marketing Agent|Developer Agent|Finance Manager|QA & Security Auditor|Research Agent","objective":"detail instruksi lengkap untuk agen","risk_level":"LOW"}}
 - {"tool":"webhook_call","args":{"url":"opsional_url","method":"GET|POST","payload":{}}}
 - {"tool":"run_js_sandbox","args":{"code":"return 1+1"}}
-- {"tool":"take_screenshot","args":{}}
 
 Jika sudah selesai atau cukup menjawab langsung, balas langsung dengan teks biasa (BUKAN JSON).`;
 
@@ -3797,9 +3147,64 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
           </div>
 
           <div class="panel rounded-2xl p-5 space-y-3">
+            <div>
+              <h3 class="text-sm font-bold text-white">3. Social Media &amp; Growth Channels</h3>
+              <p class="text-xs text-slate-400">Simpan kredensial pemasaran NexaFlow secara terenkripsi. Penyimpanan key tidak otomatis berarti akun sudah terhubung atau boleh mempublikasikan konten.</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+              <div class="panel-inset rounded-xl p-3">
+                <strong class="text-white">Meta Business</strong>
+                <p class="text-slate-400 mt-1">Facebook Page, Instagram Professional, Meta Graph API, katalog dan lead ads.</p>
+                <p class="text-cyan-200 mt-2">Kunci: META_APP_ID, META_APP_SECRET, META_PAGE_ACCESS_TOKEN, META_PAGE_ID, INSTAGRAM_BUSINESS_ACCOUNT_ID</p>
+              </div>
+              <div class="panel-inset rounded-xl p-3">
+                <strong class="text-white">WhatsApp Business</strong>
+                <p class="text-slate-400 mt-1">WhatsApp Cloud API untuk lead masuk, customer support, dan follow-up yang memiliki persetujuan.</p>
+                <p class="text-cyan-200 mt-2">Kunci: WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_BUSINESS_ACCOUNT_ID</p>
+              </div>
+              <div class="panel-inset rounded-xl p-3">
+                <strong class="text-white">TikTok for Business</strong>
+                <p class="text-slate-400 mt-1">Content Publishing API dan Business API sesuai izin aplikasi.</p>
+                <p class="text-cyan-200 mt-2">Kunci: TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET, TIKTOK_ACCESS_TOKEN</p>
+              </div>
+              <div class="panel-inset rounded-xl p-3">
+                <strong class="text-white">LinkedIn</strong>
+                <p class="text-slate-400 mt-1">Halaman perusahaan, konten B2B, dan lead generation dengan izin organisasi.</p>
+                <p class="text-cyan-200 mt-2">Kunci: LINKEDIN_CLIENT_ID, LINKEDIN_CLIENT_SECRET, LINKEDIN_ACCESS_TOKEN, LINKEDIN_ORGANIZATION_ID</p>
+              </div>
+              <div class="panel-inset rounded-xl p-3">
+                <strong class="text-white">YouTube</strong>
+                <p class="text-slate-400 mt-1">Channel NexaFlow, video produk, tutorial, dan analitik melalui YouTube Data API.</p>
+                <p class="text-cyan-200 mt-2">Kunci: YOUTUBE_API_KEY, YOUTUBE_CHANNEL_ID</p>
+              </div>
+              <div class="panel-inset rounded-xl p-3">
+                <strong class="text-white">Telegram &amp; X</strong>
+                <p class="text-slate-400 mt-1">Telegram bot/channel untuk notifikasi dan komunitas; X untuk distribusi konten jika API access tersedia.</p>
+                <p class="text-cyan-200 mt-2">Kunci: TELEGRAM_BOT_TOKEN, TELEGRAM_CHANNEL_ID, X_API_KEY, X_API_SECRET, X_ACCESS_TOKEN, X_ACCESS_TOKEN_SECRET</p>
+              </div>
+            </div>
+            <form id="socialVaultForm" class="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">
+              <select id="socialPlatform" class="px-3 py-2 rounded-xl panel-inset text-white">
+                <option value="META_BUSINESS">Meta Business</option>
+                <option value="WHATSAPP_BUSINESS">WhatsApp Business</option>
+                <option value="TIKTOK_BUSINESS">TikTok for Business</option>
+                <option value="LINKEDIN">LinkedIn</option>
+                <option value="YOUTUBE">YouTube</option>
+                <option value="TELEGRAM">Telegram</option>
+                <option value="X">X</option>
+                <option value="GOOGLE_BUSINESS_PROFILE">Google Business Profile</option>
+              </select>
+              <input id="socialSecretKey" required placeholder="Nama key, mis. META_PAGE_ACCESS_TOKEN" class="px-3 py-2 rounded-xl panel-inset text-white font-mono" />
+              <input id="socialSecretValue" required type="password" autocomplete="new-password" placeholder="Tempel API key / access token" class="px-3 py-2 rounded-xl panel-inset text-white" />
+              <button type="submit" class="md:col-span-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold">Simpan Kredensial Sosial Media ke Vault</button>
+            </form>
+            <p class="text-[11px] text-amber-200">Status awal hanya TERSIMPAN, bukan CONNECTED. OAuth callback, token refresh, permission test, webhook verification, content publishing, dan analytics sync harus diimplementasikan serta diuji sebelum kanal dinyatakan aktif. Jangan tempel password akun; gunakan API credential resmi dan scope minimum.</p>
+          </div>
+
+          <div class="panel rounded-2xl p-5 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 class="text-sm font-bold text-white">3. Google Workspace OAuth &amp; Built-in Connectors</h3>
+                <h3 class="text-sm font-bold text-white">4. Google Workspace OAuth &amp; Built-in Connectors</h3>
                 <p class="text-xs text-slate-400">Gmail, Google Drive (Auto-PDF), GitHub, Supabase, Web Search (CSE), WhatsApp Cloud.</p>
               </div>
               <div class="flex gap-2">
@@ -3846,6 +3251,21 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
         toast(d.ok ? `Tersimpan terenkripsi: ${d.secret_key}` : (d.reason || 'Gagal simpan'), d.ok ? 'success' : 'error');
         if (d.ok) { document.getElementById('cvVal').value = ''; loadBoth(); }
       };
+      document.getElementById('socialVaultForm').onsubmit = async (ev) => {
+        ev.preventDefault();
+        const platform = document.getElementById('socialPlatform').value;
+        const key = document.getElementById('socialSecretKey').value.trim();
+        const value = document.getElementById('socialSecretValue').value;
+        const d = await callConnApi({
+          action: 'vault_save',
+          category: 'SOCIAL_MEDIA',
+          label: platform,
+          secret_key: key,
+          value
+        });
+        toast(d.ok ? `Kredensial ${platform} tersimpan terenkripsi. Koneksi belum diuji.` : (d.reason || 'Gagal menyimpan kredensial'), d.ok ? 'success' : 'error');
+        if (d.ok) { document.getElementById('socialSecretValue').value = ''; loadBoth(); }
+      };
       document.getElementById('connCustomForm').onsubmit = async (ev) => {
         ev.preventDefault();
         const d = await callConnApi({
@@ -3882,17 +3302,19 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
         <div class="panel rounded-2xl p-5 space-y-4">
           <div>
             <h3 class="text-sm font-bold text-white">AI Provider &amp; Pemilih Model</h3>
-            <p class="text-xs text-slate-400">Pilih provider dan model utama serta cadangan. API Key disimpan lokal di perangkat.</p>
+            <p class="text-xs text-slate-400">Pilih provider dan model utama. API key wajib disimpan melalui Encrypted Server Vault; browser tidak menyimpan atau mengirim key langsung ke vendor.</p>
           </div>
           <form id="aiForm" class="space-y-3 text-xs">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
                 <label class="block font-semibold text-slate-300 mb-1">Provider Utama</label>
                 <select id="cfgProvider" class="w-full px-3.5 py-2.5 rounded-xl panel-inset text-white">
-                  <option value="gemini" ${state.aiConfig.provider === 'gemini' ? 'selected' : ''}>Google Gemini API</option>
-                  <option value="groq" ${state.aiConfig.provider === 'groq' ? 'selected' : ''}>Groq (Gratis &amp; Cepat)</option>
-                  <option value="openrouter" ${state.aiConfig.provider === 'openrouter' ? 'selected' : ''}>OpenRouter (Multi-Model)</option>
-                  <option value="custom" ${state.aiConfig.provider === 'custom' ? 'selected' : ''}>OpenAI / Custom Endpoint</option>
+                  <option value="gemini" ${state.aiConfig.provider === 'gemini' ? 'selected' : ''}>Google Gemini</option>
+                  <option value="openai" ${state.aiConfig.provider === 'openai' ? 'selected' : ''}>OpenAI</option>
+                  <option value="anthropic" ${state.aiConfig.provider === 'anthropic' ? 'selected' : ''}>Anthropic Claude</option>
+                  <option value="deepseek" ${state.aiConfig.provider === 'deepseek' ? 'selected' : ''}>DeepSeek API</option>
+                  <option value="groq" ${state.aiConfig.provider === 'groq' ? 'selected' : ''}>Groq</option>
+                  <option value="openrouter" ${state.aiConfig.provider === 'openrouter' ? 'selected' : ''}>OpenRouter</option>
                 </select>
               </div>
               <div>
@@ -3906,36 +3328,10 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
               <label class="block font-semibold text-slate-300 mb-1">Custom Model ID Utama</label>
               <input id="cfgModel" value="${escapeHtml(state.aiConfig.model)}" placeholder="gemini-2.5-flash" class="w-full px-3.5 py-2.5 rounded-xl panel-inset text-white" />
             </div>
-            <div id="cfgBaseUrlWrap" class="${state.aiConfig.provider === 'custom' ? '' : 'hidden'}">
-              <label class="block font-semibold text-slate-300 mb-1">Custom Base URL (OpenAI-Compatible)</label>
-              <input id="cfgBaseUrl" value="${escapeHtml(state.aiConfig.customBaseUrl || '')}" placeholder="https://api.openai.com/v1/chat/completions" class="w-full px-3.5 py-2.5 rounded-xl panel-inset text-white" />
-            </div>
-            <div>
-              <label class="block font-semibold text-slate-300 mb-1">API Key Utama ${hasNativeBridge() && typeof window.UjangNative.vaultSave === 'function' ? '<span class="text-[#22D3EE]">(Terenkripsi Android Keystore)</span>' : ''}</label>
-              <input id="cfgKey" type="password" value="${escapeHtml(state.aiConfig.apiKey)}" placeholder="Masukkan API Key..." class="w-full px-3.5 py-2.5 rounded-xl panel-inset text-white" />
-            </div>
-
-            <div class="pt-3 border-t border-slate-800 space-y-3">
-              <div class="text-xs font-bold text-cyan-300">Provider &amp; Model Cadangan (Auto-Failover)</div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <select id="cfgBackupProvider" class="w-full px-3.5 py-2.5 rounded-xl panel-inset text-white">
-                  <option value="groq" ${bkpProv === 'groq' ? 'selected' : ''}>Groq (Direkomendasikan)</option>
-                  <option value="openrouter" ${bkpProv === 'openrouter' ? 'selected' : ''}>OpenRouter</option>
-                  <option value="gemini" ${bkpProv === 'gemini' ? 'selected' : ''}>Google Gemini API</option>
-                  <option value="custom" ${bkpProv === 'custom' ? 'selected' : ''}>OpenAI / Custom</option>
-                </select>
-                <select id="cfgBackupModelSelect" class="w-full px-3.5 py-2.5 rounded-xl panel-inset text-white">
-                  ${buildModelOptions(bkpProv, bkpModel)}
-                </select>
-              </div>
-              <div id="cfgBackupCustomWrap" class="${bkpIsCustom ? '' : 'hidden'}">
-                <input id="cfgBackupModel" value="${escapeHtml(bkpModel)}" placeholder="llama-3.3-70b-versatile" class="w-full px-3.5 py-2.5 rounded-xl panel-inset text-white" />
-              </div>
-              <input id="cfgBackupKey" type="password" value="${escapeHtml(state.aiConfig.backupApiKey || '')}" placeholder="Backup API Key (opsional)..." class="w-full px-3.5 py-2.5 rounded-xl panel-inset text-white" />
-              <div class="pt-2">
-                <label class="block font-semibold text-slate-300 mb-1">API Gateway / Webhook URL (Opsional)</label>
-                <input id="cfgWebhook" value="${escapeHtml(state.aiConfig.webhookUrl || '')}" placeholder="https://server-anda.com/webhook" class="w-full px-3.5 py-2.5 rounded-xl panel-inset text-white" />
-              </div>
+            <div class="rounded-xl border border-cyan-500/25 bg-cyan-500/5 p-3 text-xs text-slate-300">
+              <strong class="text-cyan-200">API Key disimpan terpisah di Server Vault.</strong>
+              <p class="mt-1">Nama secret: GEMINI_API_KEY, OPENAI_API_KEY, ANTHROPIC_API_KEY, DEEPSEEK_API_KEY, GROQ_API_KEY, atau OPENROUTER_API_KEY. Simpan key melalui Encrypted Server API Key Vault di bawah.</p>
+              <p class="mt-1 text-amber-200">Key lama di local storage tidak lagi digunakan. Simpan ulang key di Server Vault agar runtime dapat mengaksesnya.</p>
             </div>
             <div class="flex flex-wrap gap-2 pt-1">
               <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold">Simpan Pengaturan AI</button>
@@ -4051,7 +3447,6 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
       const modSel = document.getElementById('cfgModelSelect');
       const modWrap = document.getElementById('cfgModelCustomWrap');
       const modInp = document.getElementById('cfgModel');
-      const baseWrap = document.getElementById('cfgBaseUrlWrap');
 
       provSel.onchange = () => {
         const p = provSel.value;
@@ -4059,67 +3454,39 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
         modSel.innerHTML = buildModelOptions(p, first);
         modInp.value = first;
         modWrap.classList.add('hidden');
-        baseWrap.classList.toggle('hidden', p !== 'custom');
       };
-
       modSel.onchange = () => {
-        if (modSel.value === '__custom__') {
-          modWrap.classList.remove('hidden');
-        } else {
-          modWrap.classList.add('hidden');
-          modInp.value = modSel.value;
-        }
+        const custom = modSel.value === '__custom__';
+        modWrap.classList.toggle('hidden', !custom);
+        if (!custom) modInp.value = modSel.value;
       };
 
-      const bkpProvSel = document.getElementById('cfgBackupProvider');
-      const bkpModSel = document.getElementById('cfgBackupModelSelect');
-      const bkpWrap = document.getElementById('cfgBackupCustomWrap');
-      const bkpInp = document.getElementById('cfgBackupModel');
-
-      bkpProvSel.onchange = () => {
-        const p = bkpProvSel.value;
-        const first = (AI_MODEL_PRESETS[p] || [])[0] || '';
-        bkpModSel.innerHTML = buildModelOptions(p, first);
-        bkpInp.value = first;
-        bkpWrap.classList.add('hidden');
-      };
-
-      bkpModSel.onchange = () => {
-        if (bkpModSel.value === '__custom__') {
-          bkpWrap.classList.remove('hidden');
-        } else {
-          bkpWrap.classList.add('hidden');
-          bkpInp.value = bkpModSel.value;
-        }
-      };
-
-      document.getElementById('aiForm').onsubmit = (e) => {
+      document.getElementById('aiForm').onsubmit = async (e) => {
         e.preventDefault();
         state.aiConfig.provider = provSel.value;
-        state.aiConfig.model = (modSel.value === '__custom__' ? modInp.value.trim() : modSel.value) || 'gemini-2.5-flash';
-        state.aiConfig.customBaseUrl = document.getElementById('cfgBaseUrl').value.trim();
-        state.aiConfig.apiKey = document.getElementById('cfgKey').value.trim();
-        state.aiConfig.backupProvider = bkpProvSel.value;
-        state.aiConfig.backupModel = (bkpModSel.value === '__custom__' ? bkpInp.value.trim() : bkpModSel.value) || 'llama-3.3-70b-versatile';
-        state.aiConfig.backupApiKey = document.getElementById('cfgBackupKey').value.trim();
-        state.aiConfig.webhookUrl = document.getElementById('cfgWebhook').value.trim();
+        state.aiConfig.model = (modSel.value === '__custom__' ? modInp.value.trim() : modSel.value) || (AI_MODEL_PRESETS[provSel.value] || [])[0];
+        state.aiConfig.apiKey = '';
+        state.aiConfig.backupApiKey = '';
+        if (!state.schemaReady || !state.user) return toast('Login Owner dan database UJANG diperlukan.', 'error');
+        const { error } = await state.supabase.from('ujang_settings').upsert({
+          owner_id: state.user.id,
+          ai_provider: state.aiConfig.provider,
+          ai_model: state.aiConfig.model,
+          updated_at: new Date().toISOString()
+        });
+        if (error) return toast('Gagal menyimpan konfigurasi provider: ' + error.message, 'error');
         saveAiConfig();
         updateStatusPill();
-        toast('Konfigurasi AI disimpan di perangkat', 'success');
+        toast('Provider dan model tersimpan pada ujang_settings. API key tetap berada di Server Vault.', 'success');
       };
 
       document.getElementById('btnTestAiConn').onclick = async () => {
-        document.getElementById('aiForm').requestSubmit();
-        if (!state.aiConfig.apiKey && !state.aiConfig.backupApiKey) {
-          toast('Isi minimal satu API Key terlebih dahulu', 'error');
-          return;
-        }
-        toast('Menguji koneksi AI...', 'info');
+        toast('Menguji provider AI melalui backend server...', 'info');
         try {
-          const r = await callAiProvider('Balas singkat dengan 1 kata: SIAP');
-          toast(`Koneksi OK: ${r.slice(0, 40)}`, 'success');
+          const reply = await runRawAiOnce('Anda adalah health-check provider. Balas hanya SIAP.','Balas singkat dengan satu kata: SIAP',[],true);
+          toast(`Provider utama merespons: ${reply.slice(0, 48)}`, 'success');
         } catch (err) {
-          toast(`Gagal: ${err.message}`, 'error');
+          toast(`Tes provider gagal: ${err.message}`, 'error');
         }
       };
 
@@ -4197,7 +3564,6 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
         out.textContent = 'Menguji seluruh konektor...';
         const lines = [];
         lines.push(`Supabase Schema : ${state.schemaReady ? 'VERIFIED' : 'NOT CONFIGURED'}`);
-        lines.push(`Native Bridge   : ${hasNativeBridge() ? 'VERIFIED' : 'WEB MODE'}`);
         try {
           const ws = await runWebSearch('UMKM Bogor');
           lines.push(`Web Search      : ${ws.ok ? 'VERIFIED (' + (ws.count || 1) + ' hasil)' : 'FAILED (' + (ws.reason || '-') + ')'}`);
@@ -4246,10 +3612,6 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
         async () => {
           state.emergencyStopped = true;
           state.stopVerified = false;
-          if (hasNativeBridge()) {
-            window.UjangNative.stopAutopilot();
-            window.UjangNative.sendNotification('EMERGENCY LOCKDOWN', 'Seluruh operasi UJANG dihentikan atas perintah Owner.');
-          }
           if (state.schemaReady && state.user) {
             const { error } = await state.supabase.from('ujang_settings').upsert({
               owner_id: state.user.id,
@@ -4375,11 +3737,15 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
       { section:'DELIVERY', label:'Proposal Workspace', tab:'proposal' },
       { section:'SYSTEM', label:'Settings', tab:'settings' }
     ];
+    // Explicit navigation registry: only routes handled by renderView are listed.
+    const V2_PAGES = [{"cat":"WORKSPACE","title":"Business Overview","tab":"home"},{"cat":"WORKSPACE","title":"Virtual AI Office","tab":"live-office"},{"cat":"WORKSPACE","title":"Command Console","tab":"chat"},{"cat":"OPERATIONS","title":"Task Manager","tab":"tasks"},{"cat":"OPERATIONS","title":"Workflow Center","tab":"workflows"},{"cat":"OPERATIONS","title":"Agent Registry","tab":"registry"},{"cat":"OPERATIONS","title":"Agent Factory","tab":"agent-factory"},{"cat":"OPERATIONS","title":"Agent Performance","tab":"agent-perf"},{"cat":"OPERATIONS","title":"Skill Evolution","tab":"skill-evo"},{"cat":"KNOWLEDGE","title":"Knowledge Base & SOP","tab":"knowledge"},{"cat":"KNOWLEDGE","title":"Memory Center","tab":"memory"},{"cat":"INTEGRATIONS","title":"Integration Center","tab":"connectors"},{"cat":"FINANCE","title":"Finance Center","tab":"finance"},{"cat":"SYSTEM","title":"AI & System Settings","tab":"settings"},{"cat":"SYSTEM","title":"Master Module Registry","tab":"mod-reg"},{"cat":"SYSTEM","title":"Skill Registry & Approval","tab":"skill-registry"},{"cat":"SECURITY","title":"Security & Governance","tab":"sec"},{"cat":"SECURITY","title":"Owner Identity","tab":"owner-id"},{"cat":"GROWTH","title":"Opportunity Center","tab":"biz-dash"},{"cat":"GROWTH","title":"Sales & CRM","tab":"crm"},{"cat":"GROWTH","title":"Sales Pipeline","tab":"sales"},{"cat":"DELIVERY","title":"Project Management","tab":"pm"},{"cat":"DELIVERY","title":"Proposal Workspace","tab":"proposal"},{"cat":"DELIVERY","title":"Agent Marketplace","tab":"agent-market"},{"cat":"CAPABILITIES","title":"Voice Interface","tab":"voice"},{"cat":"CAPABILITIES","title":"Research Center","tab":"research"},{"cat":"DEVELOPMENT","title":"Developer Workspace","tab":"dev-ws"},{"cat":"DEVELOPMENT","title":"Repository Center","tab":"repo"},{"cat":"SYSTEM","title":"Backup & Recovery","tab":"backup"},{"cat":"SYSTEM","title":"Notifications","tab":"notif"},{"cat":"SYSTEM","title":"Audit Logs","tab":"logs"},{"cat":"ADVANCED","title":"Workflow Topology","tab":"v31-topology"},{"cat":"ADVANCED","title":"PRD Workspace","tab":"v31-prd"},{"cat":"ADVANCED","title":"AI Router Swarm","tab":"v31-router"},{"cat":"ADVANCED","title":"UJANG Terminal (Read-only)","tab":"v31-terminal"}];
+
     function renderDrawerNav(filter = '') {
       const box = document.getElementById('ccDrawerNav');
       if (!box) return;
       const bMod = document.getElementById('btnNavModern');
       const bAll = document.getElementById('btnNavAll42');
+      if (bAll && typeof V2_PAGES !== 'undefined') bAll.textContent = `Semua Menu (${V2_PAGES.length})`;
       if (bMod && !bMod._wired) {
         bMod._wired = true;
         bMod.onclick = () => { __navMode = 'modern'; renderDrawerNav(document.getElementById('ccDrawerSearch')?.value || ''); };
@@ -4423,7 +3789,7 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
             <span class="truncate">${escapeHtml(pg.title)}</span>
           </button>
         `).join('')}
-      `).join('');
+      `).join('') || '<div class="px-3 py-8 text-center text-xs text-slate-400">Tidak ada menu yang cocok dengan pencarian. Hapus kata kunci atau pilih Semua Menu.</div>';
       box.querySelectorAll('[data-dtab]').forEach(btn => {
         btn.onclick = () => {
           state.tab = btn.dataset.dtab;
@@ -6011,5 +5377,81 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
       });
     })();
   </script>
+
+  <style id="ujang-design-system-v5">
+    body[data-nf-theme="dark"]{
+      --uj5-bg:#0b1220;--uj5-panel:#111d30;--uj5-card:#16243a;--uj5-line:#2a3b54;
+      --uj5-ink:#edf3fb;--uj5-muted:#b0bfd3;--uj5-subtle:#8fa2bc;
+      color:var(--uj5-ink)!important;background:var(--uj5-bg)!important;color-scheme:dark;
+    }
+    body[data-nf-theme="light"]{
+      --uj5-bg:#f2f5fa;--uj5-panel:#fff;--uj5-card:#f7f9fd;--uj5-line:#d7e0ec;
+      --uj5-ink:#17243a;--uj5-muted:#52647d;--uj5-subtle:#667891;
+      color:var(--uj5-ink)!important;background:var(--uj5-bg)!important;color-scheme:light;
+    }
+    body[data-nf-theme] #appShell,body[data-nf-theme] #mainContent{color:var(--uj5-ink)!important}
+    body[data-nf-theme] #appShell>header,body[data-nf-theme] #ccDrawer{
+      color:var(--uj5-ink)!important;border-color:var(--uj5-line)!important
+    }
+    body[data-nf-theme="dark"] #appShell>header,body[data-nf-theme="dark"] #ccDrawer{background:#0e192b!important}
+    body[data-nf-theme="light"] #appShell>header,body[data-nf-theme="light"] #ccDrawer{background:#fff!important}
+    body[data-nf-theme] #mainContent .panel,body[data-nf-theme] #mainContent .panel-inset,
+    body[data-nf-theme] #mainContent .nf-panel,body[data-nf-theme] #mainContent .nf-business-card,
+    body[data-nf-theme] #mainContent .nf-kpi,body[data-nf-theme] #mainContent .nf-stage{
+      color:var(--uj5-ink)!important;border-color:var(--uj5-line)!important
+    }
+    body[data-nf-theme="dark"] #mainContent .panel,body[data-nf-theme="dark"] #mainContent .panel-inset,
+    body[data-nf-theme="dark"] #mainContent .nf-panel,body[data-nf-theme="dark"] #mainContent .nf-business-card{
+      background:var(--uj5-panel)!important
+    }
+    body[data-nf-theme="light"] #mainContent .panel,body[data-nf-theme="light"] #mainContent .panel-inset,
+    body[data-nf-theme="light"] #mainContent .nf-panel,body[data-nf-theme="light"] #mainContent .nf-business-card,
+    body[data-nf-theme="light"] #mainContent .nf-kpi,body[data-nf-theme="light"] #mainContent .nf-stage{
+      background:var(--uj5-panel)!important;box-shadow:0 8px 24px rgba(31,51,82,.06)!important
+    }
+    body[data-nf-theme="light"] #mainContent [class*="text-white"],
+    body[data-nf-theme="light"] #mainContent [class*="text-[#F3F4F6]"],
+    body[data-nf-theme="light"] #mainContent [class*="text-slate-100"],
+    body[data-nf-theme="light"] #mainContent [class*="text-slate-200"],
+    body[data-nf-theme="light"] #mainContent [class*="text-zinc-100"]{color:#17243a!important}
+    body[data-nf-theme="light"] #mainContent [class*="text-[#9CA3AF]"],
+    body[data-nf-theme="light"] #mainContent [class*="text-[#6B7280]"],
+    body[data-nf-theme="light"] #mainContent [class*="text-slate-400"],
+    body[data-nf-theme="light"] #mainContent [class*="text-slate-500"],
+    body[data-nf-theme="light"] #mainContent [class*="text-zinc-400"]{color:#52647d!important}
+    body[data-nf-theme="dark"] #mainContent [class*="text-[#6B7280]"],
+    body[data-nf-theme="dark"] #mainContent [class*="text-slate-500"]{color:#91a4be!important}
+    body[data-nf-theme="light"] #ccDrawer [class*="text-white"],
+    body[data-nf-theme="light"] #ccDrawer [class*="text-slate-400"],
+    body[data-nf-theme="light"] #ccDrawer [class*="text-slate-500"]{color:#52647d!important}
+    body[data-nf-theme] #ccDrawerNav .nf-nav-item,body[data-nf-theme] #ccDrawerNav [data-dtab]{
+      color:var(--uj5-muted)!important;font-size:12px!important;line-height:1.45!important
+    }
+    body[data-nf-theme="light"] #ccDrawerNav .nf-nav-item.is-active,
+    body[data-nf-theme="light"] #ccDrawerNav .nf-nav-item.active,
+    body[data-nf-theme="light"] #ccDrawerNav [data-dtab][class*="bg-"]{
+      color:#075e61!important;background:#dff3f0!important;border-color:#b7e2dc!important
+    }
+    body[data-nf-theme] #mainContent input,body[data-nf-theme] #mainContent select,
+    body[data-nf-theme] #mainContent textarea,body[data-nf-theme] #ccDrawerSearch{
+      color:var(--uj5-ink)!important;border:1px solid var(--uj5-line)!important
+    }
+    body[data-nf-theme="dark"] #mainContent input,body[data-nf-theme="dark"] #mainContent select,
+    body[data-nf-theme="dark"] #mainContent textarea,body[data-nf-theme="dark"] #ccDrawerSearch{background:#0d192b!important}
+    body[data-nf-theme="light"] #mainContent input,body[data-nf-theme="light"] #mainContent select,
+    body[data-nf-theme="light"] #mainContent textarea,body[data-nf-theme="light"] #ccDrawerSearch{background:#fff!important}
+    body[data-nf-theme] input::placeholder,body[data-nf-theme] textarea::placeholder{color:var(--uj5-subtle)!important;opacity:1}
+    body[data-nf-theme] #mainContent table{color:var(--uj5-ink)!important}
+    body[data-nf-theme] #mainContent th{color:var(--uj5-subtle)!important}
+    body[data-nf-theme] #mainContent td{border-color:var(--uj5-line)!important}
+    body[data-nf-theme="light"] #mainContent .nf-welcome{color:#fff!important}
+    body[data-nf-theme="light"] #mainContent .nf-welcome p,
+    body[data-nf-theme="light"] #mainContent .nf-welcome small{color:#e4edf8!important}
+    body[data-nf-theme] button:focus-visible,body[data-nf-theme] a:focus-visible,
+    body[data-nf-theme] input:focus-visible,body[data-nf-theme] select:focus-visible,
+    body[data-nf-theme] textarea:focus-visible{outline:2px solid #65cdbd!important;outline-offset:2px}
+    @media(max-width:767px){body[data-nf-theme] #mainContent{padding:18px 14px 100px!important}}
+  </style>
+
 </body>
 </html>
