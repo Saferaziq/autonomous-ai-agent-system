@@ -41,8 +41,7 @@ const DIVISION_ALLOWED_TOOLS = {
     'gmail_list', 'gmail_read', 'supabase_query', 'handoff_task', 'update_task', 'save_memory'
   ]),
   SECURITY_QA: new Set([
-    'supabase_query', 'device_diagnostic', 'read_screen', 'read_notifications',
-    'take_screenshot', 'web_search', 'browse_url', 'handoff_task', 'update_task', 'save_memory'
+    'supabase_query', 'web_search', 'browse_url', 'handoff_task', 'update_task', 'save_memory'
   ]),
   RESEARCH_CORE: new Set([
     'web_search', 'browse_url', 'drive_search', 'drive_create', 'drive_read',
