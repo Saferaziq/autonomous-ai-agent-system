@@ -6,8 +6,8 @@
   <title>NexaFlow Autonomous Business Command Center — UJANG Core</title>
   <meta name="theme-color" content="#0f172a" />
   <link rel="manifest" href="./manifest-ujang.json" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-ujang-192.png" />
-  <link rel="apple-touch-icon" href="./icons/icon-ujang-192.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-ujang.png" />
+  <link rel="apple-touch-icon" href="./icon-ujang.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -1408,7 +1408,10 @@
         const retired = /audit hp|cek email|cari drive|buka wa|cek perangkat|cek notifikasi|ringkas sesi/i;
         state.playbooks = Array.isArray(saved) ? saved.filter(item => !retired.test(String(item.title || '') + ' ' + String(item.cmd || ''))) : [];
       } catch { state.playbooks = []; }
-      const localPreviewRequested = new URLSearchParams(window.location.search).get('preview') === '1' && ['localhost', '127.0.0.1'].includes(window.location.hostname);
+      const currentHost = String(window.location.hostname || '').toLowerCase();
+      const isLocalHost = ['localhost', '127.0.0.1'].includes(currentHost);
+      const isVercelPreviewHost = currentHost.endsWith('.vercel.app') && currentHost !== 'autonomous-ai-agent-system.vercel.app';
+      const localPreviewRequested = isVercelPreviewHost || (new URLSearchParams(window.location.search).get('preview') === '1' && isLocalHost);
       if (localPreviewRequested) {
         state.previewMode = true;
         state.user = { email: 'LOCAL PREVIEW' };
