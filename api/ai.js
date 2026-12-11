@@ -391,7 +391,9 @@ export default async function handler(req, res) {
 
   const preferred = String(body.model || process.env.UJANG_AI_MODEL || '').trim();
   const baseChain = ['gemini-2.5-flash', 'llama-3.3-70b-versatile', 'deepseek-flash'];
-  const candidateModels = preferred ? [preferred, ...baseChain.filter(m => m !== preferred)] : baseChain;
+  const candidateModels = body.strict_provider
+    ? (preferred ? [preferred] : baseChain.slice(0, 1))
+    : (preferred ? [preferred, ...baseChain.filter(m => m !== preferred)] : baseChain);
 
   try {
     const reply = await callWithAutoFallback(c, user.id, candidateModels, convoText, sysInstruction);
