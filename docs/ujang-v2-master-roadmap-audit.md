@@ -28,7 +28,7 @@ Read-only inspection of the approved UJANG database found:
 - Latest worker heartbeat: 2026-12-11 08:46 WIB, status IDLE, zero active tasks. This is stale relative to the audit time; worker execution is not currently verified.
 - Dashboard's explicit `V2_PAGES` navigation registry contains 35 entries, not 42. All 35 entries map to a renderer, but that does not prove every underlying business capability is operational. The old “42 Halaman” label overstated the registered navigation count.
 
-A draft Phase 2 PR #7 reports 89 passing Node tests plus isolated PostgreSQL staging checks, but its policy/RPC rollout artifacts remain unmerged and feature-gated OFF. These are inventory observations, not a claim that the whole company runtime is operational.
+The live policy table currently has three active rules: a CRITICAL Owner-only rule for `github_action`, a wildcard HIGH rule requiring approval for OWNER/MASTER, and a wildcard CRITICAL Owner-only rule. This broad approval policy prevents low-risk autonomous execution until the Owner reviews it. A draft Phase 2 PR #7 reports 89 passing Node tests plus isolated PostgreSQL staging checks, but its policy/RPC rollout artifacts remain unmerged and feature-gated OFF. These are inventory observations, not a claim that the whole company runtime is operational.
 
 ## Implementation status by phase
 
