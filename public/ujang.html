@@ -2294,7 +2294,7 @@
       const response = await fetch('/api/ai', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionData.session.access_token}` },
-        body: JSON.stringify({ messages: messages.slice(-30), model: state.aiConfig.model, strict_provider: strictProvider })
+        body: JSON.stringify({ messages: messages.slice(-30), provider: state.aiConfig.provider, model: state.aiConfig.model, strict_provider: strictProvider })
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.ok) throw new Error(payload.reason || payload.status || `AI backend HTTP ${response.status}`);
