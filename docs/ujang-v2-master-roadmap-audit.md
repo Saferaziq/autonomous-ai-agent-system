@@ -26,7 +26,7 @@ Read-only inspection of the approved UJANG database found:
 - Skills: 308 rows, 262 ACTIVE, 284 distinct skill codes, 13 duplicate-code groups (24 extra rows), 40 rows with evidence, and zero rows with non-empty test cases.
 - Tasks: four records currently have status `PARTIALLY COMPLETED`; no evidence here establishes end-to-end delivery.
 - Latest worker heartbeat: 2026-12-11 08:46 WIB, status IDLE, zero active tasks. This is stale relative to the audit time; worker execution is not currently verified.
-- Dashboard's explicit `V2_PAGES` navigation registry contains 35 entries, not 42. Some entries route to planned/placeholder screens. The old “42 Halaman” label overstated the registered navigation count.
+- Dashboard's explicit `V2_PAGES` navigation registry contains 35 entries, not 42. All 35 entries map to a renderer, but that does not prove every underlying business capability is operational. The old “42 Halaman” label overstated the registered navigation count.
 
 These are inventory observations, not a claim that the whole company runtime is operational.
 
