@@ -30,6 +30,14 @@ Read-only inspection of the approved UJANG database found:
 
 The live policy table currently has three active rules: a CRITICAL Owner-only rule for `github_action`, a wildcard HIGH rule requiring approval for OWNER/MASTER, and a wildcard CRITICAL Owner-only rule. This broad approval policy prevents low-risk autonomous execution until the Owner reviews it. A draft Phase 2 PR #7 reports 89 passing Node tests plus isolated PostgreSQL staging checks, but its policy/RPC rollout artifacts remain unmerged and feature-gated OFF. These are inventory observations, not a claim that the whole company runtime is operational.
 
+## Social media and marketing integration status
+- Integration Center now includes an Owner-facing encrypted credential entry form for Meta Business (Facebook Page / Instagram Professional), WhatsApp Business Cloud, TikTok for Business, LinkedIn, YouTube, Telegram, X, and Google Business Profile.
+- Credential save uses authenticated `/api/connectors` `vault_save` and `ujang_secrets_vault`; saved values are masked in the vault list.
+- This UI only stores credentials. It does not establish OAuth consent, validate scopes, refresh expiring tokens, verify webhooks, publish/schedule content, sync analytics, or create campaigns. No channel may be labelled CONNECTED until those relevant checks pass.
+- Live `ujang_integrations` currently has one GitHub API row marked UNVERIFIED and no social channel rows. No social API credential has been validated.
+- Next: platform-specific OAuth/callback, least-scope permission checks, token refresh/revocation, webhook verification, content calendar/approval, publishing adapters, analytics ingestion, and lead attribution. Owner approval remains required before public publishing or paid campaigns.
+- Marketing scope should promote NexaFlow's actual offers: agency/digital services, SaaS (including NexaFlow Kasir), AI automation/integrations, and digital products. Never invent product prices/features or promote unrelated offers.
+
 ## Implementation status by phase
 
 Status vocabulary: CREATED, EXECUTED, TESTED, VERIFIED, PRODUCTION-READY.
