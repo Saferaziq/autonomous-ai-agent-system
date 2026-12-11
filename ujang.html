@@ -950,7 +950,7 @@
         <input id="ccDrawerSearch" type="text" placeholder="Search anything..." class="w-full px-3 py-1.5 rounded-lg bg-[#111318] border border-[#1F222A] text-xs text-white outline-none focus:border-emerald-500/60" />
         <div class="grid grid-cols-2 gap-1 text-[10px]">
           <button id="btnNavModern" type="button" class="py-1 rounded-md bg-[#1A1D24] text-white font-semibold">10 Menu Utama</button>
-          <button id="btnNavAll42" type="button" class="py-1 rounded-md bg-[#111318] text-slate-400 font-semibold">42 Halaman</button>
+          <button id="btnNavAll42" type="button" class="py-1 rounded-md bg-[#111318] text-slate-400 font-semibold">Semua Halaman (${pages.length})</button>
         </div>
       </div>
       <div id="ccDrawerNav" class="flex-1 overflow-y-auto p-2.5 space-y-1"></div>
@@ -4500,6 +4500,9 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
       { section:'DELIVERY', label:'Proposal Workspace', tab:'proposal' },
       { section:'SYSTEM', label:'Settings', tab:'settings' }
     ];
+    // Explicit navigation registry: only routes handled by renderView are listed.
+    const V2_PAGES = [{"cat":"WORKSPACE","title":"Business Overview","tab":"home"},{"cat":"WORKSPACE","title":"Virtual AI Office","tab":"live-office"},{"cat":"WORKSPACE","title":"Command Console","tab":"chat"},{"cat":"OPERATIONS","title":"Task Manager","tab":"tasks"},{"cat":"OPERATIONS","title":"Workflow Center","tab":"workflows"},{"cat":"OPERATIONS","title":"Agent Registry","tab":"registry"},{"cat":"OPERATIONS","title":"Agent Factory","tab":"agent-factory"},{"cat":"OPERATIONS","title":"Agent Performance","tab":"agent-perf"},{"cat":"OPERATIONS","title":"Skill Evolution","tab":"skill-evo"},{"cat":"KNOWLEDGE","title":"Knowledge Base & SOP","tab":"knowledge"},{"cat":"KNOWLEDGE","title":"Memory Center","tab":"memory"},{"cat":"INTEGRATIONS","title":"Integration Center","tab":"connectors"},{"cat":"FINANCE","title":"Finance Center","tab":"finance"},{"cat":"SYSTEM","title":"AI & System Settings","tab":"settings"},{"cat":"SYSTEM","title":"Master Module Registry","tab":"mod-reg"},{"cat":"SYSTEM","title":"Skill Registry & Approval","tab":"skill-registry"},{"cat":"SECURITY","title":"Security & Governance","tab":"sec"},{"cat":"SECURITY","title":"Owner Identity","tab":"owner-id"},{"cat":"GROWTH","title":"Opportunity Center","tab":"biz-dash"},{"cat":"GROWTH","title":"Sales & CRM","tab":"crm"},{"cat":"GROWTH","title":"Sales Pipeline","tab":"sales"},{"cat":"DELIVERY","title":"Project Management","tab":"pm"},{"cat":"DELIVERY","title":"Proposal Workspace","tab":"proposal"},{"cat":"DELIVERY","title":"Agent Marketplace","tab":"agent-market"},{"cat":"CAPABILITIES","title":"Voice Interface","tab":"voice"},{"cat":"CAPABILITIES","title":"Research Center","tab":"research"},{"cat":"DEVELOPMENT","title":"Developer Workspace","tab":"dev-ws"},{"cat":"DEVELOPMENT","title":"Repository Center","tab":"repo"},{"cat":"SYSTEM","title":"Backup & Recovery","tab":"backup"},{"cat":"SYSTEM","title":"Notifications","tab":"notif"},{"cat":"SYSTEM","title":"Audit Logs","tab":"logs"},{"cat":"ADVANCED","title":"Workflow Topology","tab":"v31-topology"},{"cat":"ADVANCED","title":"PRD Workspace","tab":"v31-prd"},{"cat":"ADVANCED","title":"AI Router Swarm","tab":"v31-router"},{"cat":"ADVANCED","title":"UJANG Terminal (Read-only)","tab":"v31-terminal"}];
+
     function renderDrawerNav(filter = '') {
       const box = document.getElementById('ccDrawerNav');
       if (!box) return;
@@ -6136,5 +6139,81 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
       });
     })();
   </script>
+
+  <style id="ujang-design-system-v5">
+    body[data-nf-theme="dark"]{
+      --uj5-bg:#0b1220;--uj5-panel:#111d30;--uj5-card:#16243a;--uj5-line:#2a3b54;
+      --uj5-ink:#edf3fb;--uj5-muted:#b0bfd3;--uj5-subtle:#8fa2bc;
+      color:var(--uj5-ink)!important;background:var(--uj5-bg)!important;color-scheme:dark;
+    }
+    body[data-nf-theme="light"]{
+      --uj5-bg:#f2f5fa;--uj5-panel:#fff;--uj5-card:#f7f9fd;--uj5-line:#d7e0ec;
+      --uj5-ink:#17243a;--uj5-muted:#52647d;--uj5-subtle:#667891;
+      color:var(--uj5-ink)!important;background:var(--uj5-bg)!important;color-scheme:light;
+    }
+    body[data-nf-theme] #appShell,body[data-nf-theme] #mainContent{color:var(--uj5-ink)!important}
+    body[data-nf-theme] #appShell>header,body[data-nf-theme] #ccDrawer{
+      color:var(--uj5-ink)!important;border-color:var(--uj5-line)!important
+    }
+    body[data-nf-theme="dark"] #appShell>header,body[data-nf-theme="dark"] #ccDrawer{background:#0e192b!important}
+    body[data-nf-theme="light"] #appShell>header,body[data-nf-theme="light"] #ccDrawer{background:#fff!important}
+    body[data-nf-theme] #mainContent .panel,body[data-nf-theme] #mainContent .panel-inset,
+    body[data-nf-theme] #mainContent .nf-panel,body[data-nf-theme] #mainContent .nf-business-card,
+    body[data-nf-theme] #mainContent .nf-kpi,body[data-nf-theme] #mainContent .nf-stage{
+      color:var(--uj5-ink)!important;border-color:var(--uj5-line)!important
+    }
+    body[data-nf-theme="dark"] #mainContent .panel,body[data-nf-theme="dark"] #mainContent .panel-inset,
+    body[data-nf-theme="dark"] #mainContent .nf-panel,body[data-nf-theme="dark"] #mainContent .nf-business-card{
+      background:var(--uj5-panel)!important
+    }
+    body[data-nf-theme="light"] #mainContent .panel,body[data-nf-theme="light"] #mainContent .panel-inset,
+    body[data-nf-theme="light"] #mainContent .nf-panel,body[data-nf-theme="light"] #mainContent .nf-business-card,
+    body[data-nf-theme="light"] #mainContent .nf-kpi,body[data-nf-theme="light"] #mainContent .nf-stage{
+      background:var(--uj5-panel)!important;box-shadow:0 8px 24px rgba(31,51,82,.06)!important
+    }
+    body[data-nf-theme="light"] #mainContent [class*="text-white"],
+    body[data-nf-theme="light"] #mainContent [class*="text-[#F3F4F6]"],
+    body[data-nf-theme="light"] #mainContent [class*="text-slate-100"],
+    body[data-nf-theme="light"] #mainContent [class*="text-slate-200"],
+    body[data-nf-theme="light"] #mainContent [class*="text-zinc-100"]{color:#17243a!important}
+    body[data-nf-theme="light"] #mainContent [class*="text-[#9CA3AF]"],
+    body[data-nf-theme="light"] #mainContent [class*="text-[#6B7280]"],
+    body[data-nf-theme="light"] #mainContent [class*="text-slate-400"],
+    body[data-nf-theme="light"] #mainContent [class*="text-slate-500"],
+    body[data-nf-theme="light"] #mainContent [class*="text-zinc-400"]{color:#52647d!important}
+    body[data-nf-theme="dark"] #mainContent [class*="text-[#6B7280]"],
+    body[data-nf-theme="dark"] #mainContent [class*="text-slate-500"]{color:#91a4be!important}
+    body[data-nf-theme="light"] #ccDrawer [class*="text-white"],
+    body[data-nf-theme="light"] #ccDrawer [class*="text-slate-400"],
+    body[data-nf-theme="light"] #ccDrawer [class*="text-slate-500"]{color:#52647d!important}
+    body[data-nf-theme] #ccDrawerNav .nf-nav-item,body[data-nf-theme] #ccDrawerNav [data-dtab]{
+      color:var(--uj5-muted)!important;font-size:12px!important;line-height:1.45!important
+    }
+    body[data-nf-theme="light"] #ccDrawerNav .nf-nav-item.is-active,
+    body[data-nf-theme="light"] #ccDrawerNav .nf-nav-item.active,
+    body[data-nf-theme="light"] #ccDrawerNav [data-dtab][class*="bg-"]{
+      color:#075e61!important;background:#dff3f0!important;border-color:#b7e2dc!important
+    }
+    body[data-nf-theme] #mainContent input,body[data-nf-theme] #mainContent select,
+    body[data-nf-theme] #mainContent textarea,body[data-nf-theme] #ccDrawerSearch{
+      color:var(--uj5-ink)!important;border:1px solid var(--uj5-line)!important
+    }
+    body[data-nf-theme="dark"] #mainContent input,body[data-nf-theme="dark"] #mainContent select,
+    body[data-nf-theme="dark"] #mainContent textarea,body[data-nf-theme="dark"] #ccDrawerSearch{background:#0d192b!important}
+    body[data-nf-theme="light"] #mainContent input,body[data-nf-theme="light"] #mainContent select,
+    body[data-nf-theme="light"] #mainContent textarea,body[data-nf-theme="light"] #ccDrawerSearch{background:#fff!important}
+    body[data-nf-theme] input::placeholder,body[data-nf-theme] textarea::placeholder{color:var(--uj5-subtle)!important;opacity:1}
+    body[data-nf-theme] #mainContent table{color:var(--uj5-ink)!important}
+    body[data-nf-theme] #mainContent th{color:var(--uj5-subtle)!important}
+    body[data-nf-theme] #mainContent td{border-color:var(--uj5-line)!important}
+    body[data-nf-theme="light"] #mainContent .nf-welcome{color:#fff!important}
+    body[data-nf-theme="light"] #mainContent .nf-welcome p,
+    body[data-nf-theme="light"] #mainContent .nf-welcome small{color:#e4edf8!important}
+    body[data-nf-theme] button:focus-visible,body[data-nf-theme] a:focus-visible,
+    body[data-nf-theme] input:focus-visible,body[data-nf-theme] select:focus-visible,
+    body[data-nf-theme] textarea:focus-visible{outline:2px solid #65cdbd!important;outline-offset:2px}
+    @media(max-width:767px){body[data-nf-theme] #mainContent{padding:18px 14px 100px!important}}
+  </style>
+
 </body>
 </html>
