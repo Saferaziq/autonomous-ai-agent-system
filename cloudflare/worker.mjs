@@ -1,5 +1,26 @@
 const VERCEL_ORIGIN = "https://autonomous-ai-agent-system.vercel.app";
 const MAX_TASK_ATTEMPTS = 3;
+// This shared Supabase project contains UJANG tables alongside isolated apps.
+// UJANG may connect only to this exact project and only through UJANG table allowlists.
+const ALLOWED_UJANG_SUPABASE_PROJECT_REFS = new Set(["lhqinxxgwsrduzdcxpox"]);
+
+export function isAllowedUjangSupabaseProject(projectRef) {
+  return ALLOWED_UJANG_SUPABASE_PROJECT_REFS.has(String(projectRef || "").trim());
+}
+
+export function isMatchingSupabaseProjectUrl(supabaseUrl, projectRef) {
+  const ref = String(projectRef || "").trim().toLowerCase();
+  if (!ref || !supabaseUrl) return false;
+  try {
+    const url = new URL(String(supabaseUrl));
+    return url.protocol === "https:" &&
+      url.hostname.toLowerCase() === `${ref}.supabase.co` &&
+      !url.username && !url.password && !url.port &&
+      (url.pathname === "/" || url.pathname === "");
+  } catch {
+    return false;
+  }
+}
 const ALLOWED_TABLES = new Set([
   "ujang_settings",
   "ujang_connector_runtime_controls",
@@ -235,10 +256,18 @@ async function scheduledRun(env) {
     console.log("CRON_GATED_OFF: GitHub Actions remains the active scheduler.");
     return;
   }
-  const required = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "UJANG_OWNER_USER_ID"];
+  const required = ["SUPABASE_URL", "SUPABASE_PROJECT_REF", "SUPABASE_SERVICE_ROLE_KEY", "UJANG_OWNER_USER_ID"];
   const missing = required.filter(key => !env[key]);
   if (missing.length) {
     console.error("CRON_CONFIG_MISSING", missing.join(","));
+    return;
+  }
+  if (!isAllowedUjangSupabaseProject(env.SUPABASE_PROJECT_REF)) {
+    console.error("CRON_DATABASE_TARGET_NOT_ALLOWED: this worker is restricted to the verified UJANG Supabase project; no database request was made.");
+    return;
+  }
+  if (!isMatchingSupabaseProjectUrl(env.SUPABASE_URL, env.SUPABASE_PROJECT_REF)) {
+    console.error("CRON_DATABASE_TARGET_MISMATCH: SUPABASE_URL host does not match SUPABASE_PROJECT_REF; no database request was made.");
     return;
   }
   try {

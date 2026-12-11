@@ -1,6 +1,6 @@
 {
-  "name": "UJANG",
-  "short_name": "U AI",
+  "name": "NexaFlow Digital Solution",
+  "short_name": "NexaFlow",
   "start_url": "https://autonomous-ai-agent-system.vercel.app/ujang.html",
   "scope": "https://autonomous-ai-agent-system.vercel.app/",
   "display": "standalone",

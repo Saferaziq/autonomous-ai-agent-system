@@ -58,5 +58,9 @@ jobs:
           psql -v ON_ERROR_STOP=1 -c "SELECT current_database(), inet_server_addr(), version();"
       - name: Create isolated UJANG-only staging schema
         run: psql -v ON_ERROR_STOP=1 -f database/testing/ujang_phase1_staging.sql
+      - name: Create disposable cross-domain isolation fixtures
+        run: psql -v ON_ERROR_STOP=1 -f database/testing/ujang_access_isolation_staging.sql
+      - name: Verify cross-domain role and RLS isolation
+        run: bash tests/access-isolation-integration.sh
       - name: Run PostgreSQL integration checks
         run: bash tests/postgres-integration.sh
