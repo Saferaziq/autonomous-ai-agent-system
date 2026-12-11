@@ -1372,16 +1372,24 @@
       if (memoryText.length >= 12) await saveUniqueMemory(memoryCategoryFor(memoryText), memoryText);
     }
 
+    function redactConversationSecrets(message) {
+      return String(message || '')
+        .replace(/(api[_ -]?key|access[_ -]?token|refresh[_ -]?token|client[_ -]?secret|password|secret)\s*[:=]\s*[^\s,;]+/gi, '$1=[REDACTED]')
+        .replace(/\bBearer\s+[A-Za-z0-9._~+\/-]{16,}/gi, 'Bearer [REDACTED]')
+        .replace(/\b(sk-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{30,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{16,})\b/g, '[REDACTED_CREDENTIAL]');
+    }
+
     async function persistChatMessage(role, message) {
       if (!state.supabase || !state.user || !state.schemaReady || !message) return;
       try {
         const conversationId = await ensureUjangConversation(role === 'user' ? message : '');
         if (!conversationId) return;
+        const safeContent = redactConversationSecrets(message).slice(0, 12000);
         const { error } = await state.supabase.from('ujang_messages').insert({
           owner_id: state.user.id,
           conversation_id: conversationId,
           role: role === 'assistant' ? 'assistant' : 'user',
-          content: String(message).slice(0, 12000)
+          content: safeContent
         });
         if (error) console.warn('[UJANG_MEMORY] Message persistence failed:', error.message);
         else await state.supabase.from('ujang_conversations').update({ updated_at: new Date().toISOString() }).eq('id', conversationId).eq('owner_id', state.user.id);
