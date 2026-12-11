@@ -3494,7 +3494,6 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
         out.textContent = 'Menguji seluruh konektor...';
         const lines = [];
         lines.push(`Supabase Schema : ${state.schemaReady ? 'VERIFIED' : 'NOT CONFIGURED'}`);
-        lines.push('Android / Device Control: REMOVED FROM SCOPE');
         try {
           const ws = await runWebSearch('UMKM Bogor');
           lines.push(`Web Search      : ${ws.ok ? 'VERIFIED (' + (ws.count || 1) + ' hasil)' : 'FAILED (' + (ws.reason || '-') + ')'}`);
