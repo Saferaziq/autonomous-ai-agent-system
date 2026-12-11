@@ -20,7 +20,7 @@ Approved UJANG Supabase project: `lhqinxxgwsrduzdcxpox`
 Read-only inspection of the approved UJANG database found:
 
 - 53 UJANG base tables; all 53 have RLS enabled.
-- Four UJANG tables currently have zero RLS policies: `ujang_connector_credentials`, `ujang_connector_oauth`, `ujang_project_budgets`, and `ujang_task_steps`. RLS enabled without policies is not a completed access model; review and deploy correct Owner-scoped policies before relying on these tables.
+- Four UJANG tables currently have zero RLS policies: `ujang_connector_credentials`, `ujang_connector_oauth`, `ujang_project_budgets`, and `ujang_task_steps`. RLS enabled without policies is not a completed access model; review and deploy correct Owner-scoped policies before relying on these tables. A separate draft PR #7 contains a task-step policy SQL artifact, but it is not merged or applied; the other three tables still need an explicit policy design.
 - Agents: 22 total (4 ACTIVE, 17 STANDBY, 1 DISABLED).
 - Agent capabilities: no capability rows found; no agent-tool capability can be treated as verified.
 - Skills: 308 rows, 262 ACTIVE, 284 distinct skill codes, 13 duplicate-code groups (24 extra rows), 40 rows with evidence, and zero rows with non-empty test cases.
@@ -28,7 +28,7 @@ Read-only inspection of the approved UJANG database found:
 - Latest worker heartbeat: 2026-12-11 08:46 WIB, status IDLE, zero active tasks. This is stale relative to the audit time; worker execution is not currently verified.
 - Dashboard's explicit `V2_PAGES` navigation registry contains 35 entries, not 42. All 35 entries map to a renderer, but that does not prove every underlying business capability is operational. The old “42 Halaman” label overstated the registered navigation count.
 
-These are inventory observations, not a claim that the whole company runtime is operational.
+A draft Phase 2 PR #7 reports 89 passing Node tests plus isolated PostgreSQL staging checks, but its policy/RPC rollout artifacts remain unmerged and feature-gated OFF. These are inventory observations, not a claim that the whole company runtime is operational.
 
 ## Implementation status by phase
 
