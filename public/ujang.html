@@ -825,7 +825,7 @@
         <input id="ccDrawerSearch" type="text" placeholder="Search anything..." class="w-full px-3 py-1.5 rounded-lg bg-[#111318] border border-[#1F222A] text-xs text-white outline-none focus:border-emerald-500/60" />
         <div class="grid grid-cols-2 gap-1 text-[10px]">
           <button id="btnNavModern" type="button" class="py-1 rounded-md bg-[#1A1D24] text-white font-semibold">10 Menu Utama</button>
-          <button id="btnNavAll42" type="button" class="py-1 rounded-md bg-[#111318] text-slate-400 font-semibold">42 Halaman</button>
+          <button id="btnNavAll42" type="button" class="py-1 rounded-md bg-[#111318] text-slate-400 font-semibold">Semua Halaman</button>
         </div>
       </div>
       <div id="ccDrawerNav" class="flex-1 overflow-y-auto p-2.5 space-y-1"></div>
@@ -1069,6 +1069,8 @@
       approvals: [],
       logs: [],
       chatHistory: [],
+      conversationId: null,
+      conversationPromise: null,
       chatStyle: 'santai',
       opMode: 'agent',
       voiceReply: true,
@@ -1226,10 +1228,74 @@
       return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
+    async function ensureUjangConversation(firstMessage = '') {
+      if (!state.supabase || !state.user || !state.schemaReady) return null;
+      if (state.conversationId) return state.conversationId;
+      if (!state.conversationPromise) {
+        state.conversationPromise = (async () => {
+          const title = String(firstMessage || 'Percakapan UJANG').replace(/\s+/g, ' ').trim().slice(0, 90) || 'Percakapan UJANG';
+          const { data, error } = await state.supabase.from('ujang_conversations')
+            .insert({ owner_id: state.user.id, workspace_mode: 'COMPANY_OPERATIONS', title, chat_mode: 'SINGLE', status: 'ACTIVE' })
+            .select('id').single();
+          if (error || !data?.id) throw error || new Error('Conversation ID tidak dikembalikan.');
+          state.conversationId = data.id;
+          return data.id;
+        })().catch(error => {
+          console.warn('[UJANG_MEMORY] Conversation persistence unavailable:', error?.message || error);
+          return null;
+        }).finally(() => { state.conversationPromise = null; });
+      }
+      return state.conversationPromise;
+    }
+
+    function memoryCategoryFor(text) {
+      const value = String(text || '').toLowerCase();
+      if (/^(ingat|tolong ingat|catat|simpan memori|jangan lupa)/i.test(value)) return 'Owner Preference';
+      if (/(harga|margin|penawaran|paket|produk|layanan|pelanggan|lead|penjualan|pemasaran|marketing)/i.test(value)) return 'Business Decision';
+      if (/(prioritas|target|roadmap|arah bisnis|perusahaan|nexaflow|ujang)/i.test(value)) return 'Business Direction';
+      if (/(jangan|harus|wajib|selalu|hanya|dilarang|approval|persetujuan|owner)/i.test(value)) return 'Operating Rule';
+      return 'Project Decision';
+    }
+
+    async function maybeSaveImportantChat(role, message) {
+      if (role !== 'user' || !state.user || !state.schemaReady) return;
+      const clean = String(message || '').replace(/\s+/g, ' ').trim();
+      if (clean.length < 18 || clean.length > 1400) return;
+      // Never copy credentials or secret material into long-term memory.
+      if (/(api[_ -]?key|access[_ -]?token|refresh[_ -]?token|bearer\s|password|kata sandi|private key|secret value|client_secret)/i.test(clean)) return;
+      const explicit = /^(ingat|tolong ingat|catat|simpan memori|jangan lupa|keputusan|mulai sekarang|mulai hari ini|prioritas|target|aturan|preferensi)/i.test(clean);
+      const business = /(ujang|nexaflow|perusahaan|bisnis|produk|layanan|margin|target|workflow|proyek|pelanggan|marketing|pemasaran|integrasi|database|supabase|vercel|cloudflare)/i.test(clean);
+      const directive = /(tetap|gunakan|pakai|jangan|hapus|tambahkan|ubah|rilis|disetujui|prioritaskan|wajib|selalu|hanya|harus|fokus)/i.test(clean);
+      if (!explicit && !(business && directive)) return;
+      await saveUniqueMemory(memoryCategoryFor(clean), clean);
+    }
+
+    async function persistChatMessage(role, message) {
+      if (!state.supabase || !state.user || !state.schemaReady || !message) return;
+      try {
+        const conversationId = await ensureUjangConversation(role === 'user' ? message : '');
+        if (!conversationId) return;
+        const { error } = await state.supabase.from('ujang_messages').insert({
+          owner_id: state.user.id,
+          conversation_id: conversationId,
+          role: role === 'assistant' ? 'assistant' : 'user',
+          content: String(message).slice(0, 12000),
+          chat_mode: state.opMode === 'friend' ? 'FRIEND' : 'AGENT',
+          workflow_stage: 'CHAT',
+          stage_status: 'RECORDED'
+        });
+        if (error) console.warn('[UJANG_MEMORY] Message persistence failed:', error.message);
+      } catch (error) {
+        console.warn('[UJANG_MEMORY] Message persistence failed:', error?.message || error);
+      }
+    }
+
     function pushChat(role, text) {
       state.chatHistory.push({ role, text });
       if (state.chatHistory.length > 40) state.chatHistory = state.chatHistory.slice(-40);
       safeStorageSet('ujang_chat_history', JSON.stringify(state.chatHistory));
+      void persistChatMessage(role, text);
+      if (role === 'user') void maybeSaveImportantChat(role, text);
     }
 
     function formatChatText(raw) {
@@ -1962,14 +2028,14 @@
             ${state.chatHistory.length === 0 ? `
               <div class="panel-inset rounded-2xl p-4 text-xs text-zinc-300 space-y-1.5">
                 <div class="font-mono font-bold text-[#22D3EE]">UJANG OS V1.8 SIAP</div>
-                <p>Berikan perintah bebas lewat teks atau suara (WhatsApp, Gmail, Google Drive, Web Browse, atau perangkat HP).</p>
+                <p>Berikan instruksi untuk strategi bisnis, pemasaran, prospek, proyek klien, operasional agen, dan evaluasi perusahaan.</p>
               </div>` :
               state.chatHistory.map(formatBubbleHtml).join('')}
           </div>
           <div class="p-3 bg-[#080a0f]/90 border-t border-white/[0.07] space-y-2.5">
             <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
               ${state.playbooks.map(pb => `<button type="button" data-quick="${escapeHtml(pb.cmd)}" class="px-2.5 py-1 rounded-full bg-emerald-400/10 border border-emerald-400/25 text-[11px] font-medium text-[#22D3EE] shrink-0">${escapeHtml(pb.title)}</button>`).join('')}
-              ${['Buka WA', 'Cek perangkat', 'Cek notifikasi'].map(q => `<button type="button" data-quick="${q}" class="px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] text-[11px] text-zinc-300 shrink-0">${q}</button>`).join('')}
+              ${['Riset prospek pelanggan', 'Buat rencana kampanye pemasaran', 'Audit progres proyek aktif'].map(q => `<button type="button" data-quick="${q}" class="px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] text-[11px] text-zinc-300 shrink-0">${q}</button>`).join('')}
               <button type="button" id="saveSessionMemBtn" class="px-2.5 py-1 rounded-full bg-cyan-400/10 border border-cyan-400/25 text-[11px] text-cyan-300 shrink-0">+ Ringkas Sesi</button>
             </div>
             <form id="chatForm" class="flex items-center gap-2 bg-[#10131c] border border-white/[0.10] rounded-2xl p-1.5 focus-within:border-emerald-400/45 transition">
@@ -4340,46 +4406,32 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
   
     let __navMode = 'modern';
     const MODERN_MENU_ITEMS = [
-      { section:'WORKSPACE', label:'Business Overview', tab:'home' },
-      { section:'GROWTH', label:'Opportunity Center', tab:'biz-dash' },
-      { section:'GROWTH', label:'Sales & CRM', tab:'crm' },
-      { section:'GROWTH', label:'Sales Pipeline', tab:'sales' },
+      { section:'DASHBOARD', label:'Business Overview', tab:'home' },
+      { section:'GROWTH & SALES', label:'Opportunity Center', tab:'biz-dash' },
+      { section:'GROWTH & SALES', label:'Sales & CRM', tab:'crm' },
+      { section:'GROWTH & SALES', label:'Sales Pipeline', tab:'sales' },
+      { section:'MARKETING', label:'Marketing & Channel Integrations', tab:'connectors' },
       { section:'DELIVERY', label:'Project Management', tab:'pm' },
-      { section:'DELIVERY', label:'Finance Center', tab:'finance' },
-      { section:'AUTONOMY', label:'Agent Center', tab:'live-office' },
-      { section:'AUTONOMY', label:'Task & Evidence', tab:'tasks' },
-      { section:'AUTONOMY', label:'Workflow Center', tab:'workflows' },
-      { section:'AUTONOMY', label:'Workflow Topology', tab:'v31-topology' },
-      { section:'KNOWLEDGE', label:'PRD Workspace', tab:'v31-prd' },
-      { section:'PLATFORM', label:'AI Router Swarm', tab:'v31-router' },
-      { section:'SYSTEM', label:'UJANG Terminal', tab:'v31-terminal' },
-      { section:'KNOWLEDGE', label:'Memory & Skills', tab:'knowledge' },
-      { section:'PLATFORM', label:'Business Intelligence', tab:'agent-perf' },
-      { section:'GOVERNANCE', label:'Master Modules', tab:'mod-reg' },
-      { section:'SYSTEM', label:'UJANG Command Console', tab:'chat' },
-      { section:'KNOWLEDGE', label:'Memory Center', tab:'memory' },
-      { section:'KNOWLEDGE', label:'Skill Registry', tab:'skill-registry' },
-      { section:'KNOWLEDGE', label:'Research Center', tab:'research' },
-      { section:'PLATFORM', label:'Integration Center', tab:'connectors' },
-      { section:'PLATFORM', label:'Voice Interface', tab:'voice' },
-      { section:'PLATFORM', label:'Agent Rental', tab:'agent-market' },
+      { section:'DELIVERY', label:'Proposals & Client Handover', tab:'proposal' },
+      { section:'DELIVERY', label:'Finance & Profitability', tab:'finance' },
+      { section:'AUTONOMOUS OPERATIONS', label:'Agent Operations', tab:'registry' },
+      { section:'AUTONOMOUS OPERATIONS', label:'Task & Evidence', tab:'tasks' },
+      { section:'AUTONOMOUS OPERATIONS', label:'Workflow Orchestration', tab:'workflows' },
+      { section:'INTELLIGENCE', label:'Business Intelligence', tab:'agent-perf' },
+      { section:'INTELLIGENCE', label:'Research Center', tab:'research' },
+      { section:'KNOWLEDGE', label:'Memory & Company Knowledge', tab:'memory' },
+      { section:'KNOWLEDGE', label:'Skills & SOP', tab:'knowledge' },
       { section:'GOVERNANCE', label:'Security & QA', tab:'sec' },
-      { section:'GOVERNANCE', label:'Owner Identity', tab:'owner-id' },
-      { section:'GOVERNANCE', label:'Audit & Logs', tab:'logs' },
-      { section:'GOVERNANCE', label:'Notifications', tab:'notif' },
-      { section:'DEVELOPER', label:'Agent Registry', tab:'registry' },
-      { section:'DEVELOPER', label:'Agent Factory', tab:'agent-factory' },
-      { section:'DEVELOPER', label:'Skill Evolution', tab:'skill-evo' },
-      { section:'DEVELOPER', label:'GitHub Workspace', tab:'dev-ws' },
-      { section:'DEVELOPER', label:'Backup & Recovery', tab:'backup' },
-      { section:'DELIVERY', label:'Proposal Workspace', tab:'proposal' },
-      { section:'SYSTEM', label:'Settings', tab:'settings' }
+      { section:'GOVERNANCE', label:'Audit Trail', tab:'logs' },
+      { section:'SYSTEM', label:'UJANG Command Chat', tab:'chat' },
+      { section:'SYSTEM', label:'Settings & Providers', tab:'settings' }
     ];
     function renderDrawerNav(filter = '') {
       const box = document.getElementById('ccDrawerNav');
       if (!box) return;
       const bMod = document.getElementById('btnNavModern');
       const bAll = document.getElementById('btnNavAll42');
+      if (bAll && typeof V2_PAGES !== 'undefined') bAll.textContent = `Semua Halaman (${V2_PAGES.length})`;
       if (bMod && !bMod._wired) {
         bMod._wired = true;
         bMod.onclick = () => { __navMode = 'modern'; renderDrawerNav(document.getElementById('ccDrawerSearch')?.value || ''); };
@@ -5969,7 +6021,7 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
 
     function renderMemoryCenterPage(main) {
       const catFilter = state.memCatFilter || 'ALL';
-      const cats = ['ALL', 'Worker Output', 'Worker QA Alert', 'Session Summary', 'Error', 'Owner Preference'];
+      const cats = ['ALL', 'Business Direction', 'Business Decision', 'Operating Rule', 'Project Decision', 'Owner Preference', 'Worker Output', 'Worker QA Alert', 'Session Summary', 'Error'];
       const rows = (state.memory || []).filter(m => catFilter === 'ALL' || m.category === catFilter);
       main.innerHTML = `
         <div class="panel rounded-2xl p-4 space-y-3">
