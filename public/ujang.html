@@ -2282,7 +2282,7 @@
       return { type: 'AI_CHAT' };
     }
 
-    async function runRawAiOnce(sysPrompt, userPrompt, historyMsgs = []) {
+    async function runRawAiOnce(sysPrompt, userPrompt, historyMsgs = [], strictProvider = false) {
       if (!state.supabase || state.previewMode) throw new Error('AI backend hanya tersedia pada sesi Owner produksi.');
       const { data: sessionData, error: sessionError } = await state.supabase.auth.getSession();
       if (sessionError || !sessionData?.session?.access_token) throw new Error('Sesi Owner tidak tersedia untuk AI backend.');
@@ -2294,7 +2294,7 @@
       const response = await fetch('/api/ai', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionData.session.access_token}` },
-        body: JSON.stringify({ messages: messages.slice(-30), model: state.aiConfig.model })
+        body: JSON.stringify({ messages: messages.slice(-30), model: state.aiConfig.model, strict_provider: strictProvider })
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.ok) throw new Error(payload.reason || payload.status || `AI backend HTTP ${response.status}`);
@@ -2310,9 +2310,9 @@
 
       if (state.opMode === 'friend') {
         const friendSys = `Lu adalah UJANG, sahabat digital pribadi dan partner kerja Owner. Bicara santai, hangat, natural bahasa Indonesia sehari-hari seperti sahabat dekat. Tetap jujur (Absolute Honesty) dan jangan pakai simbol ### atau ***.
-PENTING: Mode saat ini adalah FRIEND MODE (tanpa tools). JANGAN PERNAH mengaku sedang mengeksekusi atau membuka aplikasi—jika Owner meminta aksi HP/Email/Drive, sarankan pindah ke mode Agent.
+PENTING: Mode saat ini adalah FRIEND MODE (tanpa tools). JANGAN PERNAH mengaku sedang mengeksekusi aksi eksternal; gunakan mode Agent hanya untuk alur bisnis yang memang tersedia dan diizinkan.
 Memori Owner:\n${memCtx}
-UJANG berjalan sebagai antarmuka bisnis responsif; kontrol perangkat Android bukan bagian dari ruang lingkup.`;
+UJANG berjalan sebagai antarmuka bisnis responsif.`;
         const reply = await runRawAiOnce(friendSys, prompt, state.chatHistory);
         speakUjang(reply);
         return reply;
@@ -3413,8 +3413,8 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
       document.getElementById('btnTestAiConn').onclick = async () => {
         toast('Menguji provider AI melalui backend server...', 'info');
         try {
-          const reply = await callAiProvider('Balas singkat dengan satu kata: SIAP');
-          toast(`Koneksi AI berhasil: ${reply.slice(0, 48)}`, 'success');
+          const reply = await runRawAiOnce('Anda adalah health-check provider. Balas hanya SIAP.','Balas singkat dengan satu kata: SIAP',[],true);
+          toast(`Provider utama merespons: ${reply.slice(0, 48)}`, 'success');
         } catch (err) {
           toast(`Tes provider gagal: ${err.message}`, 'error');
         }
