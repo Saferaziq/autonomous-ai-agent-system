@@ -53,7 +53,7 @@ Status vocabulary: CREATED, EXECUTED, TESTED, VERIFIED, PRODUCTION-READY.
 ## Changes included in this branch
 
 1. Removed the Android native bridge and dashboard-side device-control paths: native screenshots, native notification actions, native autopilot calls, and native keystore references.
-2. Removed device-control tools from the SECURITY_QA division allowlist in `api/policy-gate.js`.
+2. Removed device-control tools from the SECURITY_QA division allowlist and added a server-side hard deny for retired device-control tool names across every role, including MASTER, in `api/policy-gate.js`.
 3. Changed dashboard AI chat to call the authenticated server endpoint `/api/ai`; provider keys are no longer passed from browser storage directly to vendor APIs.
 4. Removed the AI settings form's local API-key fields. Provider/model selection is persisted to the UJANG-owned `ujang_settings` row; credentials are entered separately in the server-side encrypted vault.
 5. Fixed the AI vault reader to decrypt the actual `encrypted_value + iv_hex + auth_tag_hex` row format written by `api/connectors.js`.
