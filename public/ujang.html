@@ -317,7 +317,15 @@
     .nf-stage small { display:block; color:#64748B; font-size:9px; letter-spacing:.1em; font-weight:700; }
     .nf-stage strong { display:block; color:#E5E7EB; font-size:11px; margin-top:4px; }
     #mainContent { max-width: 1440px; }
-    @media (max-width: 640px) { #mainContent { padding-left: 12px; padding-right: 12px; } .nf-kpi { min-height: 100px; } }
+    /* Keep auth gating reliable even when the external Tailwind CDN is unavailable. */
+    .hidden { display: none !important; }
+    @media (max-width: 640px) {
+      #appShell > header { padding: 10px 12px !important; flex-wrap: wrap; gap: 8px; }
+      #appShell > header > div:last-child { width: 100%; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+      #appShell > header > div:last-child > * { flex: 0 1 auto; }
+      #mainContent { padding-left: 12px; padding-right: 12px; }
+      .nf-kpi { min-height: 100px; }
+    }
   </style>
 
   <style id="nexaflow-command-center-ux">
