@@ -1,9 +1,9 @@
-# NexaFlow Digital Solusi — AI Business Operating System
+# NexaFlow Digital Solution — AI Business Operating System
 
 ## Product identity
-The existing **UJANG system remains the core autonomous engine and technical identity**. **NexaFlow Digital Solusi is the business and product brand built on top of UJANG**; it does not replace, fork, or rebuild UJANG. The existing GitHub repository, Vercel project, Supabase project, backend, workers, APIs, database, AI provider routing, agents, skills, memory, workflows, task executor, and integrations remain the same ecosystem. Existing UJANG technical identifiers, database table names, API routes, and repository paths are retained.
+The existing **UJANG system remains the core autonomous engine and technical identity**. **NexaFlow Digital Solution is the business and product brand built on top of UJANG**; it does not replace, fork, or rebuild UJANG. The existing GitHub repository, Vercel project, Supabase project, backend, workers, APIs, database, AI provider routing, agents, skills, memory, workflows, task executor, and integrations remain the same ecosystem. Existing UJANG technical identifiers, database table names, API routes, and repository paths are retained.
 
-UJANG continues to operate autonomously as the Owner-controlled AI engine. Its business-facing role is expanded through NexaFlow Digital Solusi: an AI Business Operating System (ABOS) designed to build, operate, and improve the company. Its operating cycle is:
+UJANG continues to operate autonomously as the Owner-controlled AI engine. Its business-facing role is expanded through NexaFlow Digital Solution: an AI Business Operating System (ABOS) designed to build, operate, and improve the company. Its operating cycle is:
 
 DISCOVER → ANALYZE → PLAN → APPROVE → EXECUTE → VERIFY → DELIVER → EARN → IMPROVE.
 
@@ -61,7 +61,7 @@ The existing Vercel project environment variable `SUPABASE_PROJECT_REF` was insp
 
 ## Isolation boundaries — HRD, Cash App, and APK
 
-- NexaFlow Digital Solusi ABOS must operate only on its explicitly allowlisted business domains and tables.
+- NexaFlow Digital Solution ABOS must operate only on its explicitly allowlisted business domains and tables.
 - HRD remains a separate application/domain. No NexaFlow agent, workflow, migration, seed, or business API may read, write, update, or delete HRD data or schema.
 - The Cash application remains a separate application/domain. Its ledger/transaction tables, settings, balances, and permissions are outside the ABOS write scope. No shared finance module may silently treat Cash-app records as NexaFlow agency finance records.
 - APK Profil Karyawan remains a separate HRD-owned application and is permanently out of NexaFlow ABOS scope.
