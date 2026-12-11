@@ -3836,6 +3836,8 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
       { section:'SYSTEM', label:'UJANG Command Chat', tab:'chat' },
       { section:'SYSTEM', label:'Settings & Providers', tab:'settings' }
     ];
+    const V2_PAGES = [{"cat":"WORKSPACE","title":"Business Overview","tab":"home"},{"cat":"GROWTH","title":"Opportunity Center","tab":"biz-dash"},{"cat":"GROWTH","title":"Sales & CRM","tab":"crm"},{"cat":"GROWTH","title":"Sales Pipeline","tab":"sales"},{"cat":"MARKETING","title":"Marketing & Channel Integrations","tab":"connectors"},{"cat":"DELIVERY","title":"Project Management","tab":"pm"},{"cat":"DELIVERY","title":"Proposal Workspace","tab":"proposal"},{"cat":"FINANCE","title":"Finance & Profitability","tab":"finance"},{"cat":"AUTONOMY","title":"Agent Operations","tab":"registry"},{"cat":"AUTONOMY","title":"Task & Evidence","tab":"tasks"},{"cat":"AUTONOMY","title":"Workflow Orchestration","tab":"workflows"},{"cat":"INTELLIGENCE","title":"Business Intelligence","tab":"agent-perf"},{"cat":"INTELLIGENCE","title":"Research Center","tab":"research"},{"cat":"KNOWLEDGE","title":"Memory Center","tab":"memory"},{"cat":"KNOWLEDGE","title":"Knowledge Base & SOP","tab":"knowledge"},{"cat":"GOVERNANCE","title":"Security & QA","tab":"sec"},{"cat":"GOVERNANCE","title":"Audit Trail","tab":"logs"},{"cat":"SYSTEM","title":"UJANG Command Console","tab":"chat"},{"cat":"SYSTEM","title":"Settings & Providers","tab":"settings"}];
+
     function renderDrawerNav(filter = '') {
       const box = document.getElementById('ccDrawerNav');
       if (!box) return;
