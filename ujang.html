@@ -1235,7 +1235,7 @@
         state.conversationPromise = (async () => {
           const title = String(firstMessage || 'Percakapan UJANG').replace(/\s+/g, ' ').trim().slice(0, 90) || 'Percakapan UJANG';
           const { data, error } = await state.supabase.from('ujang_conversations')
-            .insert({ owner_id: state.user.id, workspace_mode: 'COMPANY_OPERATIONS', title, chat_mode: 'SINGLE', status: 'ACTIVE' })
+            .insert({ owner_id: state.user.id, workspace_mode: 'GENERAL', title, chat_mode: 'SINGLE', status: 'ACTIVE' })
             .select('id').single();
           if (error || !data?.id) throw error || new Error('Conversation ID tidak dikembalikan.');
           state.conversationId = data.id;
@@ -1280,9 +1280,6 @@
           conversation_id: conversationId,
           role: role === 'assistant' ? 'assistant' : 'user',
           content: String(message).slice(0, 12000),
-          chat_mode: state.opMode === 'friend' ? 'FRIEND' : 'AGENT',
-          workflow_stage: 'CHAT',
-          stage_status: 'RECORDED'
         });
         if (error) console.warn('[UJANG_MEMORY] Message persistence failed:', error.message);
       } catch (error) {
@@ -1447,11 +1444,16 @@
     async function saveUniqueMemory(category, content) {
       if (!state.schemaReady || !state.user || !content) return false;
       const clean = content.trim();
-      const dup = state.memory.some(m => !m.is_expired && m.content.trim().toLowerCase() === clean.toLowerCase());
-      if (dup) return false;
-      await state.supabase.from('ujang_memory').insert({
+      const dup = state.memory.some(m => !m.is_expired && String(m.content || '').trim().toLowerCase() === clean.toLowerCase());
+      if (dup) return true;
+      const { data, error } = await state.supabase.from('ujang_memory').insert({
         owner_id: state.user.id, category, content: clean, source: 'UJANG Auto-Learning'
-      });
+      }).select('id').single();
+      if (error || !data?.id) {
+        console.warn('[UJANG_MEMORY] Memory write failed:', error?.message || 'No row returned');
+        return false;
+      }
+      state.memory.unshift({ id: data.id, owner_id: state.user.id, category, content: clean, source: 'UJANG Auto-Learning', is_expired: false });
       return true;
     }
 
@@ -2123,10 +2125,15 @@
           if (!state.schemaReady) {
             pushChat('assistant', '[BLOCKED] Database UJANG belum siap.' );
           } else {
-            await state.supabase.from('ujang_memory').insert({ owner_id: state.user.id, category: 'Owner Direct', content: intent.raw });
-            await logAudit('MEMORY_ADD', intent.raw.slice(0, 120), 'VERIFIED');
-            await refreshAllData();
-            pushChat('assistant', `[VERIFIED] Memori disimpan: "${intent.raw}"` );
+            const saved = await saveUniqueMemory('Owner Preference', intent.raw);
+            if (!saved) {
+              await logAudit('MEMORY_ADD', intent.raw.slice(0, 120), 'FAILED');
+              pushChat('assistant', '[FAILED] Memori tidak tersimpan. Periksa koneksi database dan coba lagi.');
+            } else {
+              await logAudit('MEMORY_ADD', intent.raw.slice(0, 120), 'VERIFIED');
+              await refreshAllData();
+              pushChat('assistant', `[VERIFIED] Memori tersimpan atau sudah ada: "${intent.raw}"` );
+            }
           }
           renderChat(main);
           return;
