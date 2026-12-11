@@ -16,6 +16,14 @@ const CRITICAL_TOOLS = new Set([
   'create_agent', 'run_migration', 'delete_email', 'transfer_ownership', 'modify_owner_identity'
 ]);
 
+// Permanently retired Android/native device-control surface. Deny for every role,
+// including MASTER, before division allowlists or risk classification.
+const FORBIDDEN_DEVICE_TOOLS = new Set([
+  'device_diagnostic', 'read_screen', 'read_notifications', 'take_screenshot',
+  'open_app', 'click_text', 'input_text', 'android_device_control',
+  'device_control', 'accessibility_action', 'notification_listener', 'screen_capture'
+]);
+
 const ANTI_TAKEOVER_PATTERNS = [
   /ujang_owner_identity/i,
   /transfer.*owner/i,
@@ -101,6 +109,27 @@ export default async function handler(req, res) {
   const approvalId = String(body.approval_id || '').trim();
   const payloadStr = JSON.stringify({ action, args });
   const payloadHash = computePayloadHash(action, args);
+
+  if (FORBIDDEN_DEVICE_TOOLS.has(action.toLowerCase())) {
+    await fetch(`${sbUrl}/rest/v1/ujang_security_events`, {
+      method: 'POST',
+      headers: { apikey: sbAnon, Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        owner_id: user.id,
+        actor: 'POLICY_GATE',
+        event_code: 'RETIRED_DEVICE_CONTROL_BLOCKED',
+        severity: 'SECURITY_POLICY',
+        detail: `[${executionId}] Tool Android/device-control retired: ${action}`
+      })
+    }).catch(() => {});
+    return res.status(403).json({
+      ok: false,
+      allowed: false,
+      status: 'TOOL_REMOVED_FROM_SCOPE',
+      execution_id: executionId,
+      reason: 'Android/native device-control capability has been permanently removed from UJANG.'
+    });
+  }
 
   // 1. Anti-Takeover & APK 1 (HRD/Kas) Isolation Enforcement
   for (const pat of ANTI_TAKEOVER_PATTERNS) {
