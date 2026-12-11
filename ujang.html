@@ -1011,6 +1011,17 @@
     }
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
   </style>
+  <style id="nexaflow-responsive-breakpoint-fix">
+    @media (min-width:1024px) and (max-width:1100px) {
+      #appShell { padding-left:var(--os-sidebar-w)!important; }
+      #ccDrawer { display:flex!important; width:var(--os-sidebar-w)!important; }
+    }
+    @media (max-width:1023px) {
+      #appShell { padding-left:0!important; }
+      #ccDrawer { width:min(310px,88vw)!important; }
+    }
+    #loginView h1 { letter-spacing:.035em!important; }
+  </style>
 </head>
 <body class="min-h-screen bg-[#0B0C0F] text-[#F3F4F6]">
   <div id="toastBox" class="fixed top-4 right-4 z-50 space-y-2 pointer-events-none"></div>
