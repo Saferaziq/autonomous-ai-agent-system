@@ -3232,17 +3232,19 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
         <div class="panel rounded-2xl p-5 space-y-4">
           <div>
             <h3 class="text-sm font-bold text-white">AI Provider &amp; Pemilih Model</h3>
-            <p class="text-xs text-slate-400">Pilih provider dan model utama serta cadangan. API Key disimpan lokal di perangkat.</p>
+            <p class="text-xs text-slate-400">Pilih provider dan model utama. API key wajib disimpan melalui Encrypted Server Vault; browser tidak menyimpan atau mengirim key langsung ke vendor.</p>
           </div>
           <form id="aiForm" class="space-y-3 text-xs">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
                 <label class="block font-semibold text-slate-300 mb-1">Provider Utama</label>
                 <select id="cfgProvider" class="w-full px-3.5 py-2.5 rounded-xl panel-inset text-white">
-                  <option value="gemini" ${state.aiConfig.provider === 'gemini' ? 'selected' : ''}>Google Gemini API</option>
-                  <option value="groq" ${state.aiConfig.provider === 'groq' ? 'selected' : ''}>Groq (Gratis &amp; Cepat)</option>
-                  <option value="openrouter" ${state.aiConfig.provider === 'openrouter' ? 'selected' : ''}>OpenRouter (Multi-Model)</option>
-                  <option value="custom" ${state.aiConfig.provider === 'custom' ? 'selected' : ''}>OpenAI / Custom Endpoint</option>
+                  <option value="gemini" ${state.aiConfig.provider === 'gemini' ? 'selected' : ''}>Google Gemini</option>
+                  <option value="openai" ${state.aiConfig.provider === 'openai' ? 'selected' : ''}>OpenAI</option>
+                  <option value="anthropic" ${state.aiConfig.provider === 'anthropic' ? 'selected' : ''}>Anthropic Claude</option>
+                  <option value="deepseek" ${state.aiConfig.provider === 'deepseek' ? 'selected' : ''}>DeepSeek API</option>
+                  <option value="groq" ${state.aiConfig.provider === 'groq' ? 'selected' : ''}>Groq</option>
+                  <option value="openrouter" ${state.aiConfig.provider === 'openrouter' ? 'selected' : ''}>OpenRouter</option>
                 </select>
               </div>
               <div>
@@ -3256,36 +3258,10 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
               <label class="block font-semibold text-slate-300 mb-1">Custom Model ID Utama</label>
               <input id="cfgModel" value="${escapeHtml(state.aiConfig.model)}" placeholder="gemini-2.5-flash" class="w-full px-3.5 py-2.5 rounded-xl panel-inset text-white" />
             </div>
-            <div id="cfgBaseUrlWrap" class="${state.aiConfig.provider === 'custom' ? '' : 'hidden'}">
-              <label class="block font-semibold text-slate-300 mb-1">Custom Base URL (OpenAI-Compatible)</label>
-              <input id="cfgBaseUrl" value="${escapeHtml(state.aiConfig.customBaseUrl || '')}" placeholder="https://api.openai.com/v1/chat/completions" class="w-full px-3.5 py-2.5 rounded-xl panel-inset text-white" />
-            </div>
-            <div>
-              <label class="block font-semibold text-slate-300 mb-1">API Key Utama ${hasNativeBridge() && typeof window.UjangNative.vaultSave === 'function' ? '<span class="text-[#22D3EE]">(Terenkripsi Android Keystore)</span>' : ''}</label>
-              <input id="cfgKey" type="password" value="${escapeHtml(state.aiConfig.apiKey)}" placeholder="Masukkan API Key..." class="w-full px-3.5 py-2.5 rounded-xl panel-inset text-white" />
-            </div>
-
-            <div class="pt-3 border-t border-slate-800 space-y-3">
-              <div class="text-xs font-bold text-cyan-300">Provider &amp; Model Cadangan (Auto-Failover)</div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <select id="cfgBackupProvider" class="w-full px-3.5 py-2.5 rounded-xl panel-inset text-white">
-                  <option value="groq" ${bkpProv === 'groq' ? 'selected' : ''}>Groq (Direkomendasikan)</option>
-                  <option value="openrouter" ${bkpProv === 'openrouter' ? 'selected' : ''}>OpenRouter</option>
-                  <option value="gemini" ${bkpProv === 'gemini' ? 'selected' : ''}>Google Gemini API</option>
-                  <option value="custom" ${bkpProv === 'custom' ? 'selected' : ''}>OpenAI / Custom</option>
-                </select>
-                <select id="cfgBackupModelSelect" class="w-full px-3.5 py-2.5 rounded-xl panel-inset text-white">
-                  ${buildModelOptions(bkpProv, bkpModel)}
-                </select>
-              </div>
-              <div id="cfgBackupCustomWrap" class="${bkpIsCustom ? '' : 'hidden'}">
-                <input id="cfgBackupModel" value="${escapeHtml(bkpModel)}" placeholder="llama-3.3-70b-versatile" class="w-full px-3.5 py-2.5 rounded-xl panel-inset text-white" />
-              </div>
-              <input id="cfgBackupKey" type="password" value="${escapeHtml(state.aiConfig.backupApiKey || '')}" placeholder="Backup API Key (opsional)..." class="w-full px-3.5 py-2.5 rounded-xl panel-inset text-white" />
-              <div class="pt-2">
-                <label class="block font-semibold text-slate-300 mb-1">API Gateway / Webhook URL (Opsional)</label>
-                <input id="cfgWebhook" value="${escapeHtml(state.aiConfig.webhookUrl || '')}" placeholder="https://server-anda.com/webhook" class="w-full px-3.5 py-2.5 rounded-xl panel-inset text-white" />
-              </div>
+            <div class="rounded-xl border border-cyan-500/25 bg-cyan-500/5 p-3 text-xs text-slate-300">
+              <strong class="text-cyan-200">API Key disimpan terpisah di Server Vault.</strong>
+              <p class="mt-1">Nama secret: GEMINI_API_KEY, OPENAI_API_KEY, ANTHROPIC_API_KEY, DEEPSEEK_API_KEY, GROQ_API_KEY, atau OPENROUTER_API_KEY. Simpan key melalui Encrypted Server API Key Vault di bawah.</p>
+              <p class="mt-1 text-amber-200">Key lama di local storage tidak lagi digunakan. Simpan ulang key di Server Vault agar runtime dapat mengaksesnya.</p>
             </div>
             <div class="flex flex-wrap gap-2 pt-1">
               <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold">Simpan Pengaturan AI</button>
@@ -3401,7 +3377,6 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
       const modSel = document.getElementById('cfgModelSelect');
       const modWrap = document.getElementById('cfgModelCustomWrap');
       const modInp = document.getElementById('cfgModel');
-      const baseWrap = document.getElementById('cfgBaseUrlWrap');
 
       provSel.onchange = () => {
         const p = provSel.value;
@@ -3409,67 +3384,39 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
         modSel.innerHTML = buildModelOptions(p, first);
         modInp.value = first;
         modWrap.classList.add('hidden');
-        baseWrap.classList.toggle('hidden', p !== 'custom');
       };
-
       modSel.onchange = () => {
-        if (modSel.value === '__custom__') {
-          modWrap.classList.remove('hidden');
-        } else {
-          modWrap.classList.add('hidden');
-          modInp.value = modSel.value;
-        }
+        const custom = modSel.value === '__custom__';
+        modWrap.classList.toggle('hidden', !custom);
+        if (!custom) modInp.value = modSel.value;
       };
 
-      const bkpProvSel = document.getElementById('cfgBackupProvider');
-      const bkpModSel = document.getElementById('cfgBackupModelSelect');
-      const bkpWrap = document.getElementById('cfgBackupCustomWrap');
-      const bkpInp = document.getElementById('cfgBackupModel');
-
-      bkpProvSel.onchange = () => {
-        const p = bkpProvSel.value;
-        const first = (AI_MODEL_PRESETS[p] || [])[0] || '';
-        bkpModSel.innerHTML = buildModelOptions(p, first);
-        bkpInp.value = first;
-        bkpWrap.classList.add('hidden');
-      };
-
-      bkpModSel.onchange = () => {
-        if (bkpModSel.value === '__custom__') {
-          bkpWrap.classList.remove('hidden');
-        } else {
-          bkpWrap.classList.add('hidden');
-          bkpInp.value = bkpModSel.value;
-        }
-      };
-
-      document.getElementById('aiForm').onsubmit = (e) => {
+      document.getElementById('aiForm').onsubmit = async (e) => {
         e.preventDefault();
         state.aiConfig.provider = provSel.value;
-        state.aiConfig.model = (modSel.value === '__custom__' ? modInp.value.trim() : modSel.value) || 'gemini-2.5-flash';
-        state.aiConfig.customBaseUrl = document.getElementById('cfgBaseUrl').value.trim();
-        state.aiConfig.apiKey = document.getElementById('cfgKey').value.trim();
-        state.aiConfig.backupProvider = bkpProvSel.value;
-        state.aiConfig.backupModel = (bkpModSel.value === '__custom__' ? bkpInp.value.trim() : bkpModSel.value) || 'llama-3.3-70b-versatile';
-        state.aiConfig.backupApiKey = document.getElementById('cfgBackupKey').value.trim();
-        state.aiConfig.webhookUrl = document.getElementById('cfgWebhook').value.trim();
+        state.aiConfig.model = (modSel.value === '__custom__' ? modInp.value.trim() : modSel.value) || (AI_MODEL_PRESETS[provSel.value] || [])[0];
+        state.aiConfig.apiKey = '';
+        state.aiConfig.backupApiKey = '';
+        if (!state.schemaReady || !state.user) return toast('Login Owner dan database UJANG diperlukan.', 'error');
+        const { error } = await state.supabase.from('ujang_settings').upsert({
+          owner_id: state.user.id,
+          ai_provider: state.aiConfig.provider,
+          ai_model: state.aiConfig.model,
+          updated_at: new Date().toISOString()
+        });
+        if (error) return toast('Gagal menyimpan konfigurasi provider: ' + error.message, 'error');
         saveAiConfig();
         updateStatusPill();
-        toast('Konfigurasi AI disimpan di perangkat', 'success');
+        toast('Provider dan model tersimpan pada ujang_settings. API key tetap berada di Server Vault.', 'success');
       };
 
       document.getElementById('btnTestAiConn').onclick = async () => {
-        document.getElementById('aiForm').requestSubmit();
-        if (!state.aiConfig.apiKey && !state.aiConfig.backupApiKey) {
-          toast('Isi minimal satu API Key terlebih dahulu', 'error');
-          return;
-        }
-        toast('Menguji koneksi AI...', 'info');
+        toast('Menguji provider AI melalui backend server...', 'info');
         try {
-          const r = await callAiProvider('Balas singkat dengan 1 kata: SIAP');
-          toast(`Koneksi OK: ${r.slice(0, 40)}`, 'success');
+          const reply = await callAiProvider('Balas singkat dengan satu kata: SIAP');
+          toast(`Koneksi AI berhasil: ${reply.slice(0, 48)}`, 'success');
         } catch (err) {
-          toast(`Gagal: ${err.message}`, 'error');
+          toast(`Tes provider gagal: ${err.message}`, 'error');
         }
       };
 
@@ -3729,6 +3676,7 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
       if (!box) return;
       const bMod = document.getElementById('btnNavModern');
       const bAll = document.getElementById('btnNavAll42');
+      if (bAll && typeof V2_PAGES !== 'undefined') bAll.textContent = `Semua Menu (${V2_PAGES.length})`;
       if (bMod && !bMod._wired) {
         bMod._wired = true;
         bMod.onclick = () => { __navMode = 'modern'; renderDrawerNav(document.getElementById('ccDrawerSearch')?.value || ''); };
@@ -3772,7 +3720,7 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
             <span class="truncate">${escapeHtml(pg.title)}</span>
           </button>
         `).join('')}
-      `).join('');
+      `).join('') || '<div class="px-3 py-8 text-center text-xs text-slate-400">Tidak ada menu yang cocok dengan pencarian. Hapus kata kunci atau pilih Semua Menu.</div>';
       box.querySelectorAll('[data-dtab]').forEach(btn => {
         btn.onclick = () => {
           state.tab = btn.dataset.dtab;
