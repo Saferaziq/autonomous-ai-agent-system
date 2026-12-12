@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<meta name="ujang-release" content="foundation-recovery-20261212-r2">
+<meta name="ujang-release" content="foundation-recovery-20261212-r3">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>NexaFlow Autonomous Business Command Center — UJANG Core</title>
@@ -2452,7 +2452,7 @@
         owner_id: state.user.id,
         actor: 'UJANG',
         event_type: eventType,
-        detail,
+        detail: '[r3 '+location.hostname+'] '+String(detail).slice(0,1000),
         status
       });
     }
@@ -3044,10 +3044,19 @@
 
         try {
           setThinkingRoad('processing', 'UJANG sedang memproses permintaan dengan AI.');
-          const reply = await callAiProvider(prompt);
+          const explicit = prompt.trim().match(/^Jalankan\s+(connector_status|supabase_query|web_search)\b/i);
+          let reply;
+          if (explicit) {
+            const tool = explicit[1].toLowerCase();
+            const table = prompt.match(/\bujang_(agents|tasks|skills)\b/i)?.[0]?.toLowerCase();
+            const args = tool === 'supabase_query' ? {table:table||'',limit:3} : tool === 'web_search' ? {query:prompt.slice(explicit[0].length).trim()} : {};
+            const result = await executeAgentTool(tool,args);
+            reply = 'Tool '+tool+' | '+result.status+' | ID '+result.execution_id+' | HTTP '+(result.http_status??'N/A')+'\n'+JSON.stringify(result,null,2);
+            await logAudit('AGENT_TOOL',tool+' '+result.execution_id+' '+result.status,result.ok?'VERIFIED':'FAILED');
+          } else { reply = await callAiProvider(prompt); }
           setThinkingRoad('synthesis', 'Pemrosesan selesai. UJANG sedang menyiapkan jawaban.');
           pushChat('assistant', reply );
-          await logAudit('COMMAND', prompt.slice(0, 120), 'VERIFIED');
+          await logAudit('COMMAND', prompt.slice(0, 120), 'RESPONDED');
           finishThinkingRoad();
           renderChat(main);
         } catch (err) {
@@ -4492,7 +4501,11 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
     document.getElementById('googleLoginBtn').onclick = connectGoogleWorkspace;
 
     if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').then(reg => { try { reg.update(); } catch {} }).catch(() => {}));
+      window.addEventListener('load', async () => {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.filter(r=>r.scope===location.origin+'/').map(r=>r.unregister()));
+        if ('caches' in window) await Promise.all((await caches.keys()).filter(k=>k.startsWith('nexaflow-ujang-')).map(k=>caches.delete(k)));
+      });
     }
 
 
