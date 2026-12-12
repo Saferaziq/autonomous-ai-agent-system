@@ -1,6 +1,5 @@
 import { applyStrictCors, verifyOwnerSession, checkRuntimeStops, safeHashEqual } from '../lib/ujang/security.js';
 import crypto from 'node:crypto';
-import { normalizeProviderError } from '../lib/ujang/provider-error.js';
 
 const ALLOWED_READ_TABLES = new Set([
   'ujang_settings', 'ujang_tasks', 'ujang_memory', 'ujang_agents', 'ujang_skills',
@@ -91,7 +90,6 @@ export default async function handler(req, res) {
   if (!cors.ok) return res.status(403).json({ ok: false, status: 'CORS_FORBIDDEN', reason: 'Origin tidak diizinkan.' });
   if (req.method === 'OPTIONS') return res.status(200).end();
 
-  const sbPat = (process.env.SUPABASE_ACCESS_TOKEN || '').trim();
   const projectRef = String(process.env.SUPABASE_PROJECT_REF || '').trim();
   if (!projectRef) return res.status(503).json({ ok: false, status: 'CONFIG_MISSING', reason: 'SUPABASE_PROJECT_REF belum diset di environment.' });
   if (!isAllowedUjangSupabaseProject(projectRef)) {
@@ -109,14 +107,6 @@ export default async function handler(req, res) {
       reason: 'SUPABASE_URL tidak cocok dengan Project Reference UJANG. Tidak ada query database yang dijalankan.'
     });
   }
-  if (!sbPat) {
-    return res.status(503).json({
-      ok: false,
-      status: 'MISSING_CONFIG',
-      reason: 'SUPABASE_ACCESS_TOKEN belum diisi di Vercel Environment Variables.'
-    });
-  }
-
   const auth = await verifyOwnerSession(req);
   if (!auth.ok) return res.status(auth.status).json({ ok: false, status: auth.code, reason: auth.reason });
   const { user, bearer, sbUrl, sbAnon } = auth;
@@ -188,41 +178,21 @@ export default async function handler(req, res) {
     });
   }
 
-  const runSql = async (query) => {
-    const r = await fetch(`https://api.supabase.com/v1/projects/${encodeURIComponent(projectRef)}/database/query`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${sbPat}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query })
-    });
-    const text = await r.text();
-    let data = null;
-    try { data = JSON.parse(text); } catch { data = text; }
-    if (!r.ok) {
-      const msg = (data && data.message) ? data.message : (typeof data === 'string' ? data : `HTTP ${r.status}`);
-      const err = new Error(msg);
-      err.httpStatus = r.status >= 400 ? r.status : 502;
-      err.providerDiagnostic = normalizeProviderError('Supabase Management API', r.status, data);
-      throw err;
-    }
-    return data;
-  };
-
   try {
     if (action === 'status' || action === 'list_tables') {
-      const rows = await runSql("SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_name LIKE 'ujang_%' ORDER BY table_name;");
-      await writeAudit('SQL_ADMIN_READ', `action=${action} count=${Array.isArray(rows) ? rows.length : 0}`, 'VERIFIED');
-      return res.status(200).json({ ok: true, status: 'VERIFIED', count: Array.isArray(rows) ? rows.length : 0, tables: rows });
+      const checks = await Promise.all([...ALLOWED_READ_TABLES].map(async table => {
+        const response = await fetch(`${sbUrl}/rest/v1/${table}?select=*&limit=0`, {
+          headers: { apikey: sbAnon, Authorization: `Bearer ${bearer}` }
+        });
+        return { table_name: table, http_status: response.status, accessible: response.ok };
+      }));
+      const rows = checks.filter(row => row.accessible);
+      const ok = rows.length === checks.length;
+      await writeAudit('SQL_ADMIN_READ', `Owner Data API: ${rows.length}/${checks.length} allowlisted tables accessible`, ok ? 'VERIFIED' : 'FAILED');
+      return res.status(ok ? 200 : 503).json({ ok, status: ok ? 'VERIFIED' : 'PARTIAL_ACCESS', scope: 'UJANG_OWNER_DATA_API_ONLY', management_api_verified: false, count: rows.length, tables: rows, checks });
     }
-
     if (action === 'run_select') {
-      const check = validateReadOnlySelect(body.sql);
-      if (!check.ok) {
-        await writeAudit('SQL_SELECT_BLOCKED', check.reason, 'BLOCKED');
-        return res.status(403).json({ ok: false, status: 'BLOCKED', reason: check.reason });
-      }
-      const rows = await runSql(check.sql);
-      await writeAudit('SQL_ADMIN_SELECT', `SELECT ok (${Array.isArray(rows) ? rows.length : 0} rows)`, 'VERIFIED');
-      return res.status(200).json({ ok: true, status: 'VERIFIED', rows });
+      return res.status(403).json({ ok: false, status: 'RAW_SQL_DISABLED', reason: 'Gunakan operasi Data API terstruktur khusus UJANG; SQL administratif melalui Owner SQL Editor.' });
     }
 
     return res.status(400).json({ ok: false, status: 'BAD_REQUEST', reason: 'Action tidak dikenal: ' + action });
