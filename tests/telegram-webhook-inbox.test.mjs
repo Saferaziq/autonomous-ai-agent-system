@@ -6,7 +6,7 @@ const owner="11111111-1111-4111-8111-111111111111";
 test("Telegram webhook rejects invalid secret before database access",async()=>{
  const original=globalThis.fetch,keys=["TELEGRAM_WEBHOOK_SECRET","SUPABASE_URL","SUPABASE_PROJECT_REF"];
  const old=Object.fromEntries(keys.map(k=>[k,process.env[k]]));
- Object.assign(process.env,{TELEGRAM_WEBHOOK_SECRET:"secret-value",SUPABASE_URL:"https://lhqinxxgwsrduzdcxpox.supabase.co",SUPABASE_PROJECT_REF:"lhqinxxgwsrduzdcxpox"});
+ Object.assign(process.env,{TELEGRAM_WEBHOOK_SECRET:"secret-value",SUPABASE_URL:"https://lhqinxxgwsrduzdcxpox.supabase.co",SUPABASE_PROJECT_REF:"lhqinxxgwsrduzdcxpox",SUPABASE_SERVICE_ROLE_KEY:"service-test",UJANG_OWNER_USER_ID:owner});
  let calls=0;globalThis.fetch=async()=>{calls++;throw new Error("must not access database");};
  try{const res=response();await handler({method:"POST",headers:{"x-telegram-bot-api-secret-token":"wrong"},body:{}},res);assert.equal(res.statusCode,401);assert.equal(res.body.status,"INVALID_WEBHOOK_SECRET");assert.equal(calls,0);}
  finally{globalThis.fetch=original;for(const[k,v]of Object.entries(old)){if(v===undefined)delete process.env[k];else process.env[k]=v;}}
