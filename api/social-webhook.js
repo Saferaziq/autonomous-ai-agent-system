@@ -7,6 +7,12 @@ function timingSafeEqualText(a, b) {
   return left.length === right.length && left.length > 0 && crypto.timingSafeEqual(left, right);
 }
 
+export function verifyMetaSignature(raw, signature, appSecret) {
+  if (!Buffer.isBuffer(raw) || !raw.length || !appSecret) return false;
+  const expected='sha256='+crypto.createHmac('sha256',String(appSecret)).update(raw).digest('hex');
+  return timingSafeEqualText(signature,expected);
+}
+
 function rawBody(req) {
   if (Buffer.isBuffer(req.rawBody)) return req.rawBody;
   if (typeof req.rawBody === 'string') return Buffer.from(req.rawBody, 'utf8');
@@ -64,8 +70,7 @@ export default async function handler(req, res) {
   const raw=rawBody(req);
   if (!raw || raw.length > 1024*1024) return res.status(400).json({ok:false,status:'RAW_BODY_REQUIRED'});
   const signature=String(req.headers?.['x-hub-signature-256'] || '');
-  const expected='sha256='+crypto.createHmac('sha256',appSecret).update(raw).digest('hex');
-  if (!timingSafeEqualText(signature,expected)) return res.status(401).json({ok:false,status:'INVALID_SIGNATURE'});
+  if (!verifyMetaSignature(raw,signature,appSecret)) return res.status(401).json({ok:false,status:'INVALID_SIGNATURE'});
 
   let payload;
   try { payload=JSON.parse(raw.toString('utf8')); }
