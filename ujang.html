@@ -2665,7 +2665,7 @@ async function loadDashboardData(client, ownerId, doc = document) {
       const titles = {
         home: 'Business Command Center',
         'live-office': 'Virtual AI Office 3D (22 Agen · 4 Zona)',
-        chat: 'Command Console (Teks & Suara)',
+        chat: 'Chat UJANG',
         tasks: 'Task Manager & Verification',
         workflows: 'Workflow Center & Visual Orchestration',
         'workflow-studio': 'Workflow Studio · Node Editor',
@@ -2893,13 +2893,13 @@ async function loadDashboardData(client, ownerId, doc = document) {
             <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
               ${state.playbooks.map(pb => `<button type="button" data-quick="${escapeHtml(pb.cmd)}" class="px-2.5 py-1 rounded-full bg-emerald-400/10 border border-emerald-400/25 text-[11px] font-medium text-[#22D3EE] shrink-0">${escapeHtml(pb.title)}</button>`).join('')}
               ${['Riset prospek pelanggan', 'Buat rencana kampanye pemasaran', 'Audit progres proyek aktif'].map(q => `<button type="button" data-quick="${q}" class="px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] text-[11px] text-zinc-300 shrink-0">${q}</button>`).join('')}
-              <button type="button" id="saveSessionMemBtn" class="px-2.5 py-1 rounded-full bg-cyan-400/10 border border-cyan-400/25 text-[11px] text-cyan-300 shrink-0">+ Ringkas Sesi</button>
+              
             </div>
             <form id="chatForm" class="flex items-center gap-2 bg-[#10131c] border border-white/[0.10] rounded-2xl p-1.5 focus-within:border-emerald-400/45 transition">
               <button id="voiceBtn" type="button" class="w-9 h-9 rounded-xl bg-emerald-400/10 border border-emerald-400/25 text-[#22D3EE] flex items-center justify-center shrink-0" aria-label="Suara">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z"/></svg>
               </button>
-              <input id="chatInput" type="text" placeholder="Ketik perintah atau ngobrol dengan UJANG..." class="flex-1 bg-transparent px-2 py-1.5 text-[13px] text-white placeholder:text-zinc-500 focus:outline-none" />
+              <textarea id="chatInput" rows="2" placeholder="Ketik pesan atau perintah kepada UJANG..." class="flex-1 resize-y bg-transparent px-2 py-1.5 text-[13px] text-white placeholder:text-zinc-500 focus:outline-none"></textarea>
               <button type="submit" class="px-4 py-2 rounded-xl bg-[#22D3EE] text-slate-950 font-bold text-xs shrink-0">Kirim</button>
             </form>
           </div>
@@ -2965,6 +2965,12 @@ async function loadDashboardData(client, ownerId, doc = document) {
         toast('Mendengarkan suara...', 'info');
       };
 
+      document.getElementById('chatInput').onkeydown = (e) => {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+          e.preventDefault();
+          document.getElementById('chatForm').requestSubmit();
+        }
+      };
       document.getElementById('chatForm').onsubmit = async (e) => {
         e.preventDefault();
         if (state.previewMode || !state.user || !state.supabase || state.stopStateUnknown || state.emergencyStopped) { toast('Sesi Owner atau status keamanan belum valid; eksekusi diblokir.', 'error'); return; }
@@ -4478,7 +4484,7 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
       { section:'KNOWLEDGE', label:'Skills & SOP', tab:'knowledge' },
       { section:'GOVERNANCE', label:'Security & QA', tab:'sec' },
       { section:'GOVERNANCE', label:'Audit Trail', tab:'logs' },
-      { section:'SYSTEM', label:'UJANG Command Chat', tab:'chat' },
+      { section:'SYSTEM', label:'Chat UJANG', tab:'chat' },
       { section:'SYSTEM', label:'Settings & Providers', tab:'settings' }
     ];
     const V2_PAGES = [{"cat":"WORKSPACE","title":"Business Overview","tab":"home"},{"cat":"GROWTH","title":"Opportunity Center","tab":"biz-dash"},{"cat":"GROWTH","title":"Sales & CRM","tab":"crm"},{"cat":"GROWTH","title":"Sales Pipeline","tab":"sales"},{"cat":"MARKETING","title":"Marketing & Channel Integrations","tab":"connectors"},{"cat":"DELIVERY","title":"Project Management","tab":"pm"},{"cat":"DELIVERY","title":"Proposal Workspace","tab":"proposal"},{"cat":"FINANCE","title":"Finance & Profitability","tab":"finance"},{"cat":"AUTONOMY","title":"Agent Operations","tab":"registry"},{"cat":"AUTONOMY","title":"Agent Execution Trace","tab":"agent-traces"},{"cat":"AUTONOMY","title":"Task & Evidence","tab":"tasks"},{"cat":"AUTONOMY","title":"Workflow Orchestration","tab":"workflows"},{"cat":"AUTONOMY","title":"Workflow Studio (Node Editor)","tab":"workflow-studio"},{"cat":"INTELLIGENCE","title":"Business Intelligence","tab":"agent-perf"},{"cat":"INTELLIGENCE","title":"Research Center","tab":"research"},{"cat":"KNOWLEDGE","title":"Memory Center","tab":"memory"},{"cat":"KNOWLEDGE","title":"Knowledge Base & SOP","tab":"knowledge"},{"cat":"GOVERNANCE","title":"Security & QA","tab":"sec"},{"cat":"GOVERNANCE","title":"Audit Trail","tab":"logs"},{"cat":"SYSTEM","title":"UJANG Command Console","tab":"chat"},{"cat":"SYSTEM","title":"Settings & Providers","tab":"settings"}];
