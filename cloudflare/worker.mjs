@@ -337,7 +337,10 @@ export async function invokeNodeHandler(request, handler) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === "/api/ai" && env.UJANG_NATIVE_AI_ENABLED === "true") {
+    const nativeAI = url.pathname === "/api/ai" && env.UJANG_NATIVE_AI_ENABLED === "true";
+    const nativeRuntime = url.pathname === "/api/agent-runtime" && env.UJANG_NATIVE_RUNTIME_ENABLED === "true";
+    const nativeConnectors = url.pathname === "/api/connectors" && env.UJANG_NATIVE_CONNECTORS_ENABLED === "true";
+    if (nativeAI || nativeRuntime || nativeConnectors) {
       // Never replay a native request through the upstream after a failure.
       const ref = env.SUPABASE_PROJECT_REF;
       if (!isAllowedUjangSupabaseProject(ref) ||
@@ -347,13 +350,15 @@ export default {
           process.env.SUPABASE_ANON_KEY !== env.SUPABASE_ANON_KEY ||
           process.env.UJANG_OWNER_USER_ID !== env.UJANG_OWNER_USER_ID ||
           process.env.UJANG_OWNER_EMAIL !== env.UJANG_OWNER_EMAIL) {
-        return Response.json({ok:false,status:"SAFE_MODE",reason:"Native AI configuration not verified."},{status:503});
+        return Response.json({ok:false,status:"SAFE_MODE",reason:"Native backend configuration not verified."},{status:503});
       }
       try {
-        const {default: handler} = await import("../api/ai.js");
+        const {default: handler} = nativeAI ? await import("../api/ai.js")
+          : nativeRuntime ? await import("../api/agent-runtime.js")
+          : await import("../api/connectors.js");
         return await invokeNodeHandler(request, handler);
       } catch {
-        return Response.json({ok:false,status:"SAFE_MODE",reason:"Native AI unavailable."},{status:503});
+        return Response.json({ok:false,status:"SAFE_MODE",reason:"Native backend unavailable."},{status:503});
       }
     }
     if (url.pathname.startsWith("/api/")) {
