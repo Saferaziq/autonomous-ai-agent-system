@@ -322,7 +322,7 @@ jobs:
 
       - name: Validate Cloudflare Worker bundle without deployment
         run: |
-          npx --yes wrangler@4.54.0 deploy --dry-run --outdir /tmp/ujang-worker-build
+          npx --yes wrangler@4.173.1 deploy --dry-run --outdir /tmp/ujang-worker-build
         env:
           WRANGLER_SEND_METRICS: 'false'
 
@@ -332,14 +332,15 @@ jobs:
           WRANGLER_SEND_METRICS: 'false'
         run: |
           set -eu
-          npx --yes wrangler@4.54.0 dev --local --ip 127.0.0.1 --port 8791 --var UJANG_NATIVE_AI_ENABLED:true --var UJANG_NATIVE_RUNTIME_ENABLED:true --var UJANG_NATIVE_CONNECTORS_ENABLED:true > /tmp/ujang-worker-runtime.log 2>&1 &
+          npx --yes wrangler@4.173.1 dev --local --ip 127.0.0.1 --port 8791 --var UJANG_NATIVE_AI_ENABLED:true --var UJANG_NATIVE_RUNTIME_ENABLED:true --var UJANG_NATIVE_CONNECTORS_ENABLED:true > /tmp/ujang-worker-runtime.log 2>&1 &
           worker_pid=$!
           trap 'kill "$worker_pid" 2>/dev/null || true; tail -n 60 /tmp/ujang-worker-runtime.log' EXIT
           for i in $(seq 1 60); do
-            if curl -fsS http://127.0.0.1:8791/ujang.html -o /tmp/ujang-runtime-page.html; then break; fi
+            if curl -fsSL --max-redirs 5 --max-time 10 http://127.0.0.1:8791/ujang.html -o /tmp/ujang-runtime-page.html; then break; fi
             sleep 2
           done
           test -s /tmp/ujang-runtime-page.html
+          grep -qi 'ujang' /tmp/ujang-runtime-page.html
           for endpoint in ai agent-runtime connectors; do
             code=$(curl -sS -o /tmp/ujang-runtime-response.json -w '%{http_code}' "http://127.0.0.1:8791/api/$endpoint")
             test "$code" = 503
