@@ -1022,6 +1022,36 @@
     }
     #loginView h1 { letter-spacing:.035em!important; }
   </style>
+  <style id="ujang-readable-theme-hardening">
+    :root{color-scheme:dark;--uj-readable-bg:#0b1118;--uj-readable-surface:#121e29;--uj-readable-surface-2:#172633;--uj-readable-text:#f1f5f7;--uj-readable-body:#d0dbe0;--uj-readable-muted:#a6b6bf;--uj-readable-border:#344753;--uj-readable-placeholder:#9aabb4;--uj-readable-focus:#62c8b2}
+    body[data-nf-theme="light"]{color-scheme:light;--uj-readable-bg:#f2f5f3;--uj-readable-surface:#fff;--uj-readable-surface-2:#f3f7f5;--uj-readable-text:#172b29;--uj-readable-body:#304944;--uj-readable-muted:#526b64;--uj-readable-border:#cbd8d2;--uj-readable-placeholder:#647b73;--uj-readable-focus:#176d5d}
+    html,body{background:var(--uj-readable-bg)!important;color:var(--uj-readable-text)!important}
+    body{font-size:14px;line-height:1.55}
+    #mainContent{color:var(--uj-readable-body)!important}
+    #mainContent p,#mainContent label,#mainContent li{color:var(--uj-readable-body)}
+    #mainContent .text-white,#mainContent [class~="text-white"]{color:var(--uj-readable-text)!important}
+    #mainContent .text-slate-300,#mainContent .text-zinc-300{color:var(--uj-readable-body)!important}
+    #mainContent .text-slate-400,#mainContent .text-slate-500,#mainContent .text-zinc-400,#mainContent [class*="text-[#9CA3AF]"],#mainContent [class*="text-[#6B7280]"]{color:var(--uj-readable-muted)!important}
+    #mainContent .panel,#mainContent .panel-inset,#mainContent .card{border-color:var(--uj-readable-border)!important}
+    #mainContent input:not([type=checkbox]):not([type=radio]),#mainContent select,#mainContent textarea,#ccDrawerSearch,#loginView input{color:var(--uj-readable-text)!important;font-size:14px!important}
+    #mainContent input::placeholder,#mainContent textarea::placeholder,#ccDrawerSearch::placeholder{color:var(--uj-readable-placeholder)!important;opacity:1!important}
+    #mainContent table{font-size:12px!important}
+    #mainContent thead th{font-size:11px!important;color:var(--uj-readable-muted)!important}
+    #mainContent tbody td{font-size:12px!important}
+    #mainContent [class*="text-[8px]"],#mainContent [class*="text-[9px]"]{font-size:11px!important;line-height:1.4!important}
+    #mainContent [class*="text-[10px]"],#mainContent [class*="text-[11px]"]{font-size:12px!important;line-height:1.45!important}
+    #mainContent :focus-visible,#ccDrawer :focus-visible,#appShell header :focus-visible{outline:2px solid var(--uj-readable-focus)!important;outline-offset:2px!important}
+    body[data-nf-theme="light"] #mainContent .text-white,body[data-nf-theme="light"] #mainContent [class~="text-white"],body[data-nf-theme="light"] #mainContent [class*="text-[#F3F4F6]"],body[data-nf-theme="light"] #mainContent .text-slate-100,body[data-nf-theme="light"] #mainContent .text-slate-200,body[data-nf-theme="light"] #mainContent .text-zinc-100{color:var(--uj-readable-text)!important}
+    body[data-nf-theme="light"] #mainContent .text-slate-300,body[data-nf-theme="light"] #mainContent .text-zinc-300{color:var(--uj-readable-body)!important}
+    body[data-nf-theme="light"] #mainContent .text-slate-400,body[data-nf-theme="light"] #mainContent .text-slate-500,body[data-nf-theme="light"] #mainContent .text-zinc-400,body[data-nf-theme="light"] #mainContent [class*="text-[#9CA3AF]"],body[data-nf-theme="light"] #mainContent [class*="text-[#6B7280]"]{color:var(--uj-readable-muted)!important}
+    body[data-nf-theme="light"] #mainContent [class*="bg-[#0B0C0F]"],body[data-nf-theme="light"] #mainContent [class*="bg-[#090A0C]"],body[data-nf-theme="light"] #mainContent [class*="bg-[#111318]"],body[data-nf-theme="light"] #mainContent [class*="bg-[#161920]"],body[data-nf-theme="light"] #mainContent [class*="bg-slate-950"],body[data-nf-theme="light"] #mainContent [class*="bg-slate-900"]{background:var(--uj-readable-surface-2)!important}
+    body[data-nf-theme="light"] #mainContent .panel,body[data-nf-theme="light"] #mainContent .panel-inset,body[data-nf-theme="light"] #mainContent .card{background:var(--uj-readable-surface)!important}
+    body[data-nf-theme="light"] #mainContent input:not([type=checkbox]):not([type=radio]),body[data-nf-theme="light"] #mainContent select,body[data-nf-theme="light"] #mainContent textarea{background:#fff!important}
+    body[data-nf-theme="light"] #mainContent table thead th{background:#eaf0ed!important}
+    body[data-nf-theme="light"] #mainContent table tbody td{color:#304944!important}
+    body[data-nf-theme="light"] #ccDrawerSearch{color:#172b29!important}
+    @media(max-width:700px){#mainContent{font-size:14px!important}#mainContent input,#mainContent select,#mainContent textarea{font-size:16px!important}}
+  </style>
 </head>
 <body class="min-h-screen bg-[#0B0C0F] text-[#F3F4F6]">
   <div id="toastBox" class="fixed top-4 right-4 z-50 space-y-2 pointer-events-none"></div>
@@ -1601,6 +1631,43 @@
       // Remove any leftover stray **, ***, ### symbols
       s = s.replace(/\*{2,}|#{2,}/g, '');
       return s;
+    }
+
+    // Parse structured tool calls without ever leaking malformed payloads into chat UI.
+    function parseAgentToolResponse(raw) {
+      const source = String(raw || '').trim();
+      if (!source) return { kind: 'text', text: '' };
+      const candidates = [];
+      for (let start = 0; start < source.length; start++) {
+        if (source[start] !== '{') continue;
+        let depth = 0, quoted = false, escaped = false;
+        for (let i = start; i < source.length; i++) {
+          const ch = source[i];
+          if (quoted) {
+            if (escaped) escaped = false;
+            else if (ch === '\\') escaped = true;
+            else if (ch === '"') quoted = false;
+            continue;
+          }
+          if (ch === '"') { quoted = true; continue; }
+          if (ch === '{') depth++;
+          else if (ch === '}') {
+            depth--;
+            if (depth === 0) { candidates.push(source.slice(start, i + 1)); break; }
+          }
+        }
+      }
+      for (const candidate of candidates) {
+        try {
+          const value = JSON.parse(candidate);
+          if (!value || typeof value !== 'object' || Array.isArray(value) || !Object.prototype.hasOwnProperty.call(value, 'tool')) continue;
+          if (typeof value.tool !== 'string' || !/^[a-z][a-z0-9_]{1,63}$/i.test(value.tool)) return { kind:'invalid_tool', reason:'Nama tool tidak valid.' };
+          if (value.args !== undefined && (!value.args || typeof value.args !== 'object' || Array.isArray(value.args))) return { kind:'invalid_tool', reason:'Argumen tool harus berupa objek.' };
+          return { kind:'tool', call:{ tool:value.tool, args:value.args || {} } };
+        } catch (_) {}
+      }
+      if (/"tool"\s*:/.test(source) || /\btool_call\b/i.test(source)) return { kind:'invalid_tool', reason:'Format pemanggilan tool dari model tidak valid.' };
+      return { kind:'text', text:source };
     }
 
     function getUjangTtsVoices() {
@@ -2717,8 +2784,14 @@ Jika sudah selesai atau cukup menjawab langsung, balas langsung dengan teks bias
       try {
       for (let step = 0; step < 8; step++) {
         const raw = (await runRawAiOnce(agentSys, convoPrompt, state.chatHistory)).trim();
-        const jsonMatch = raw.match(/\{[\s\S]*"tool"\s*:\s*"[^"]+"[\s\S]*\}/);
-        if (!jsonMatch) {
+        const parsedResponse = parseAgentToolResponse(raw);
+        if (parsedResponse.kind === 'invalid_tool') {
+          await logAudit('AGENT_TOOL_PARSE', parsedResponse.reason, 'FAILED');
+          const safeMessage = 'Perintah internal gagal diproses dengan aman. Tidak ada aksi tool yang dijalankan.';
+          speakUjang(safeMessage);
+          return safeMessage;
+        }
+        if (parsedResponse.kind !== 'tool') {
           let finalOut = trace.length ? `${trace.join('\n')}\n\n${raw}` : raw;
           if (trace.length > 0 && !drivePdfCreated && state.autoPdfDrive) {
             const autoPdf = await autoExportTaskPdfToDrive(prompt, raw, trace);
@@ -2740,7 +2813,7 @@ Jika sudah selesai atau cukup menjawab langsung, balas langsung dengan teks bias
           return finalOut;
         }
         try {
-          const call = JSON.parse(jsonMatch[0]);
+          const call = parsedResponse.call;
           const agHint = mapToolToAgentHint(call.tool);
           setAgentLiveStatus(agHint, true, 'Menjalankan ' + call.tool);
           const toolRes = await executeAgentTool(call.tool, call.args || {});
@@ -2763,9 +2836,11 @@ Jika sudah selesai atau cukup menjawab langsung, balas langsung dengan teks bias
           convoPrompt = `Perintah Owner: "${prompt}"
 Hasil Tool ${call.tool}: ${JSON.stringify(toolRes)}
 Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner secara jujur.`;
-        } catch {
-          speakUjang(raw);
-          return raw;
+        } catch (toolError) {
+          const safeMessage = 'Eksekusi tool gagal. UJANG tidak menampilkan payload internal. Periksa audit log untuk detail teknis.';
+          await logAudit('AGENT_TOOL_EXECUTION', String(toolError?.message || 'Tool execution failed').slice(0, 180), 'FAILED');
+          speakUjang(safeMessage);
+          return safeMessage;
         }
       }
       let endMsg = trace.join('\n') + '\n\nBatas 8 langkah tool tercapai.';
