@@ -82,6 +82,15 @@
     function flowSpec(nodes,name,input) {
       const first=nodes[0], steps=nodes.slice(1,-1);
       const qa=steps.at(-1)?.type==='QA'?steps.pop():null;
+      const fork=steps.findIndex(n=>n.type==='IF');
+      let branch=null;
+      if(fork>=0){
+        const contains=steps[fork].config?.contains;
+        if(!fork||fork+2>=steps.length||typeof contains!=='string'||!contains.trim()||contains.length>100||redactConversationSecrets(contains)!==contains)
+          throw Error('IF perlu agen sebelumnya, kata kunci dan dua agen sesudahnya.');
+        branch={after:fork,contains:contains.trim()};
+        steps.splice(fork,1);
+      }
       if (!['TRIGGER','SCHEDULE'].includes(first?.type) || nodes.at(-1)?.type!=='OUTPUT' ||
           !steps.length || steps.length>8 || steps.some(n=>n.type!=='AGENT'))
         throw Error('Pilih Trigger atau Schedule → 1–8 Agent → QA opsional → Output. Node lain hanya untuk draf.');
@@ -95,7 +104,7 @@
         throw Error('Periksa nama dan instruksi. Maksimal 6.000 karakter, tanpa kredensial.');
       const due=first.type==='SCHEDULE'?Date.parse(first.config?.at):null;
       if(first.type==='SCHEDULE'&&!(due>Date.now()))throw Error('Pilih jadwal mendatang.');
-      return {name,text,agents,minimum,due:due?new Date(due).toISOString():null};
+      return {name,text,agents,minimum,branch,due:due?new Date(due).toISOString():null};
     }
 
     async function flowCall(owner,op,p_data={}) {
@@ -109,10 +118,20 @@
     async function refreshFlowRuns(){
       const box=document.getElementById('wfRuns'),owner=state.user?.id;
       if(!box||!owner||state.previewMode)return;
+      const update=box.updateId=(box.updateId||0)+1;
       const {data,error}=await state.supabase.from('ujang_flow_runs').select('id,name,status,agents,step,due,events,payload')
         .eq('owner_id',owner).order('created_at',{ascending:false}).limit(30);
-      if(!box.isConnected||owner!==state.user?.id)return;
+      if(update!==box.updateId||!box.isConnected||owner!==state.user?.id)return;
       if(error){box.textContent='Riwayat gagal dimuat.';return;}
+      const due=data.filter(x=>['QUEUED','RETRY','RUNNING'].includes(x.status)).map(x=>Date.parse(x.due));
+      const wakeKey=owner+'-'+Math.min(...due);
+      if(state.flowWakeKey!==wakeKey)clearTimeout(state.flowWake);
+      if(due.length&&state.flowWakeKey!==wakeKey){
+        state.flowWakeKey=wakeKey;
+        const delay=Math.max(30000,Math.min(...due)-Date.now()+1000);
+        state.flowWake=setTimeout(()=>{state.flowWakeKey=null;if(owner===state.user?.id&&!state.emergencyStopped)void startFlowWorker(owner);},Math.min(delay,2147483647));
+      }
+      if(!due.length)state.flowWakeKey=null;
       const stats=new Map();
       box.replaceChildren();
       for(const run of data){
@@ -131,8 +150,13 @@
         }
         for(const ev of run.events){
           const line=document.createElement('p');
-          line.textContent=[new Date(ev.at).toLocaleTimeString('id-ID'),ev.agent,ev.status,ev.attempt?'#'+ev.attempt:'',ev.ms!=null?ev.ms+' ms':'',ev.chars?ev.chars+' karakter':''].filter(Boolean).join(' · ');
+          line.textContent=[new Date(ev.at).toLocaleTimeString('id-ID'),ev.agent,ev.status,ev.provider,ev.model,ev.attempt?'#'+ev.attempt:'',ev.ms!=null?ev.ms+' ms':'',ev.chars?ev.chars+' karakter':''].filter(Boolean).join(' · ');
           row.append(line);
+          if(ev.result){
+            const details=document.createElement('details'),title=document.createElement('summary');
+            title.textContent='Teks yang diteruskan';
+            details.append(title,document.createTextNode(ev.result));row.append(details);
+          }
           if(ev.ms!=null){
             const key=run.agents[ev.step-1],s=stats.get(key)||{name:ev.agent,total:0,ok:0,ms:0};
             s.total++;s.ms+=ev.ms;if(ev.status==='TEXT_OK')s.ok++;stats.set(key,s);
@@ -154,44 +178,46 @@
       }
     }
 
-    function startFlowWorker(owner){
+    function stopFlowWatch(){
+      const watch=state.flowWatch;
+      state.flowWatch=null;
+      if(!watch)return;
+      clearInterval(watch.timer);
+      if(watch.channel)void watch.client.removeChannel(watch.channel);
+    }
+
+    function watchFlowRuns(owner){
+      stopFlowWatch();
+      if(!owner||state.previewMode||!state.supabase)return;
+      const client=state.supabase,watch={client};
+      state.flowWatch=watch;
+      const refresh=()=>{
+        if(state.flowWatch===watch&&state.user?.id===owner)void refreshFlowRuns();
+      };
+      if(client.channel){
+        watch.channel=client.channel('flow-'+crypto.randomUUID())
+          .on('postgres_changes',{event:'*',schema:'public',table:'ujang_flow_runs',filter:'owner_id=eq.'+owner},refresh)
+          .subscribe(status=>{watch.live=status==='SUBSCRIBED';if(watch.live)refresh();});
+      }
+      watch.timer=setInterval(()=>{if(!watch.live&&!document.hidden)refresh();},8000);
+      refresh();
+    }
+
+    async function startFlowWorker(owner){
       if(state.flowWorker)return;
       const worker={owner};
       state.flowWorker=worker;
-      const current=()=>state.flowWorker===worker && owner===state.user?.id;
-      async function tick(){
-        if(!current())return;
-        try{
-          const job=await flowCall(owner,'claim');
-          if(!current())return;
-          void refreshFlowRuns();
-          if(job){
-            const {id,lease,agent}=job;
-            let text='',op='finish';
-            try{
-              const reply=await runRawAiOnce('Buat draf teks maksimal 6000 karakter sesuai peran. Jangan panggil tool, lakukan tindakan eksternal, atau klaim eksekusi. Peran: '+redactConversationSecrets(job.role),
-                redactConversationSecrets(job.text),[],false,{id,lease,agent});
-              if(parseAgentToolResponse(reply).kind==='text')text=redactConversationSecrets(reply);
-            }catch(e){
-              if(!e.retryable&&e.name!=='TimeoutError'&&e.name!=='TypeError')throw e;
-              op='retry';
-            }
-            if(!current())return;
-            await flowCall(owner,op,{id,lease,text});
-            void refreshFlowRuns();
-          }else{
-            const {data,error}=await state.supabase.from('ujang_flow_runs').select('due').eq('owner_id',owner)
-              .in('status',['QUEUED','RETRY','RUNNING']).order('due').limit(1);
-            if(error)throw Error('Antrean tidak tersedia.');
-            if(!data.length){if(current())state.flowWorker=null;return;}
-            worker.delay=Math.min(60000,Math.max(5000,Date.parse(data[0].due)-Date.now()));
-          }
-          if(current())setTimeout(tick,job?500:worker.delay);
-        }catch(e){
-          if(current()){state.flowWorker=null;toast('Worker berhenti. '+e.message,'error');}
-        }
-      }
-      void tick();
+      try{
+        await checkCoreSession(owner,'workflow','claim');
+        const {data}=await state.supabase.auth.getSession();
+        if(state.flowWorker!==worker||data.session?.user?.id!==owner||!data.session?.access_token)throw Error('Sesi berubah.');
+        const r=await fetch('/api/ai',{method:'POST',keepalive:true,
+          headers:{Authorization:'Bearer '+data.session.access_token,'Content-Type':'application/json'},
+          body:JSON.stringify({action:'flow_worker'})});
+        if(r.status!==202||(await r.json()).status!=='ACCEPTED')throw Error('Worker belum menerima permintaan.');
+        if(state.flowWorker===worker)toast('Worker menerima permintaan. Pantau hasil di AgentOps.','success');
+      }catch(e){if(state.flowWorker===worker)toast(e.message,'error');}
+      finally{if(state.flowWorker===worker){state.flowWorker=null;void refreshFlowRuns();}}
     }
 
     function renderWorkflowStudioPage(main) {
@@ -203,6 +229,7 @@
       ];
       if (!Array.isArray(state.workflowStudioNodes)) state.workflowStudioNodes = [];
       const nodes = state.workflowStudioNodes;
+      const fork=nodes.findIndex(n=>n.type==='IF');
       const selected = nodes.find(n => n.id === state.workflowStudioSelectedNode) || nodes[nodes.length - 1] || null;
       main.innerHTML = `
         <div class="space-y-3">
@@ -214,15 +241,16 @@
             <aside class="panel rounded-2xl p-3 space-y-2"><h4 class="text-xs font-bold text-white">NODE PALETTE</h4><p class="text-[10px] text-slate-500">Klik node untuk menambahkan ke canvas.</p>${palette.map(([type,label])=>`<button type="button" data-wf-add="${type}" draggable="true" class="w-full text-left rounded-lg panel-inset p-2 text-xs text-slate-200 hover:border-cyan-400/40 border border-transparent"><span class="text-cyan-300 font-mono mr-2">${type}</span>${label}</button>`).join('')}</aside>
             <section class="panel rounded-2xl p-3 min-h-[440px] space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2"><div><input id="wfStudioName" value="${escapeHtml(state.workflowStudioName || 'New Workflow')}" class="bg-transparent text-sm font-bold text-white outline-none border-b border-slate-700 pb-1" aria-label="Workflow name"/><p class="text-[10px] text-slate-500 mt-1">Draft canvas · ${nodes.length} nodes · ${Math.max(0,nodes.length-1)} sequential connections</p></div><button id="wfStudioClear" class="text-[10px] text-rose-300 border border-rose-400/20 rounded-lg px-2 py-1">Clear Canvas</button></div>
-              <div id="wfStudioCanvas" class="min-h-[340px] rounded-xl border border-dashed border-slate-700 bg-slate-950/30 p-3 space-y-2">
-                ${nodes.length ? nodes.map((node,index)=>`<div><button type="button" data-wf-node="${escapeHtml(node.id)}" class="w-full text-left rounded-xl border p-3 ${state.workflowStudioSelectedNode===node.id?'border-cyan-400/60 bg-cyan-400/10':'border-slate-700 bg-slate-900/70'}"><div class="flex justify-between gap-2"><strong class="text-xs text-white">${index+1}. ${escapeHtml(node.label || node.type)}</strong><span class="text-[9px] text-cyan-200 font-mono">${escapeHtml(node.type)}</span></div><p class="text-[10px] text-slate-500 mt-1">${escapeHtml(node.description || 'Klik untuk konfigurasi node')}</p></button>${index<nodes.length-1?'<div class="text-center text-cyan-400 text-lg leading-6">↓</div>':''}</div>`).join('') : '<div class="h-72 flex items-center justify-center text-center text-xs text-slate-500">Canvas kosong. Tambahkan Trigger untuk memulai workflow.</div>'}
+              <div id="wfStudioCanvas" class="min-h-[340px] grid grid-cols-2 gap-2 content-start rounded-xl border border-dashed border-slate-700 bg-slate-950/30 p-3 space-y-2">
+                ${nodes.length ? nodes.map((node,index)=>`<div class="${fork>=0&&[fork+1,fork+2].includes(index)?'min-w-0':'col-span-2'}">${fork>=0&&[fork+1,fork+2].includes(index)?'<div class="text-xs font-bold text-center mb-2">'+(index===fork+1?'↙ YA':'TIDAK ↘')+'</div>':''}<button type="button" data-wf-node="${escapeHtml(node.id)}" class="w-full text-left rounded-xl border p-3 ${state.workflowStudioSelectedNode===node.id?'border-cyan-400/60 bg-cyan-400/10':'border-slate-700 bg-slate-900/70'}"><div class="flex justify-between gap-2"><strong class="text-xs text-white">${index+1}. ${escapeHtml(node.label || node.type)}</strong><span class="text-[9px] text-cyan-200 font-mono">${escapeHtml(node.type)}</span></div><p class="text-[10px] text-slate-500 mt-1">${escapeHtml(node.description || 'Klik untuk konfigurasi node')}</p></button>${index<nodes.length-1?'<div class="text-center text-cyan-400 text-lg leading-6">↓</div>':''}</div>`).join('') : '<div class="h-72 flex items-center justify-center text-center text-xs text-slate-500">Canvas kosong. Tambahkan Trigger untuk memulai workflow.</div>'}
               </div>
               <div id="wfStudioResult" class="rounded-lg panel-inset p-3 text-[10px] text-slate-400">Belum ada hasil validasi.</div>
               <section class="space-y-2 mt-3 text-xs">
                 <h4 class="font-bold">Eksekusi agen · draf teks</h4>
-                <p>Trigger atau Schedule → Agent → QA opsional → Output. Setiap agen menerima teks dari agen sebelumnya. Jadwal mengikuti waktu perangkat dan memerlukan dashboard terbuka. Setelah login ulang, lanjutkan antrean.</p>
+                <p>Trigger atau Schedule → Agent → IF opsional → QA opsional → Output. Setelah IF pilih dua agen alternatif, lalu lanjutkan alur bersama. Worker server melanjutkan pekerjaan setelah tab ditutup. Untuk jadwal lebih dari 3 menit, biarkan dashboard terbuka atau lanjutkan antrean saat kembali.</p>
                 <textarea id="wfInput" rows="3" maxlength="6000" placeholder="Instruksi untuk agen pertama" class="w-full panel-inset p-2 rounded-lg"></textarea>
                 <div class="flex gap-2 flex-wrap">
+                  <button id="wfExample" class="rounded-lg p-2 panel-inset">Contoh IF</button>
                   <button id="wfRun" class="rounded-lg p-2 bg-cyan-400 text-slate-950 font-bold">Antrekan</button>
                   <button id="wfResume" class="rounded-lg p-2 panel-inset">Lanjutkan antrean</button>
                   <button id="wfRefresh" class="rounded-lg p-2 panel-inset">Perbarui</button>
@@ -240,6 +268,20 @@
       input.value=state.flowInput||'';
       input.oninput=()=>state.flowInput=input.value;
       const owner=state.user?.id;
+      byId('wfExample').onclick=()=>{
+        if(nodes.length)return toast('Simpan draf dan kosongkan canvas terlebih dulu.','info');
+        const agents=(state.agents||[]).filter(a=>a.status==='ACTIVE'&&a.entity_type==='AGENT');
+        if(agents.length<3)return toast('Perlu tiga agen aktif.','error');
+        let i=0;
+        state.workflowStudioNodes=['TRIGGER','AGENT','IF','AGENT','AGENT','QA','OUTPUT'].map(type=>{
+          const agent=type==='AGENT'?agents[i++]:null;
+          const config=agent?{agentId:agent.id}:type==='IF'?{contains:'NEXAFLOW'}:type==='QA'?{minChars:5}:{};
+          return {type,config,id:crypto.randomUUID(),label:agent?.name||type,description:type==='IF'?'Memuat NEXAFLOW':''};
+        });
+        state.flowInput='Tulis satu kalimat pendek tentang NEXAFLOW untuk diteruskan ke agen berikutnya. Awali dengan NEXAFLOW.';
+        state.workflowStudioName='QA delegasi NexaFlow';
+        renderWorkflowStudioPage(main);
+      };
       byId('wfRun').onclick=async e=>{
         const button=e.currentTarget;
         button.disabled=true;
@@ -254,7 +296,14 @@
       };
       byId('wfResume').onclick=()=>startFlowWorker(owner);
       byId('wfRefresh').onclick=refreshFlowRuns;
-      void refreshFlowRuns();
+      watchFlowRuns(owner);
+      if(selected?.type==='IF'){
+        const keyword=document.createElement('input');keyword.className='w-full panel-inset p-2 text-xs';
+        keyword.placeholder='Jika hasil mengandung kata…';keyword.maxLength=100;keyword.id='wfContains';
+        keyword.value=selected.config?.contains||'';
+        keyword.oninput=()=>{selected.config={contains:keyword.value};byId('wfNodeConfig').value=JSON.stringify(selected.config);};
+        byId('wfNodeConfig').parentElement.before(keyword);
+      }
       if(selected && ['AGENT','SCHEDULE','QA'].includes(selected.type)){
         const label=document.createElement('label');
         label.className='block text-xs';
@@ -336,6 +385,12 @@
         if(!state.workflowStudioKey)state.workflowStudioKey=(name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'workflow')+'-'+state.user.id.slice(0,8)+'-'+Date.now().toString(36);
         const key=state.workflowStudioKey;
         const definition={nodes:state.workflowStudioNodes,edges:state.workflowStudioNodes.slice(1).map((n,i)=>({from:state.workflowStudioNodes[i].id,to:n.id,type:'SEQUENCE'})),editor:'ujang-node-studio-v1'};
+        if(fork>=0&&nodes[fork+2]){
+          definition.edges=definition.edges.filter(e=>e.from!==nodes[fork+1].id);
+          definition.edges.push({from:nodes[fork].id,to:nodes[fork+2].id,type:'FALSE'});
+          const yes=definition.edges.find(e=>e.from===nodes[fork].id);if(yes)yes.type='TRUE';
+          if(nodes[fork+3])definition.edges.push({from:nodes[fork+1].id,to:nodes[fork+3].id,type:'MERGE'});
+        }
         const payload={owner_id:state.user.id,workflow_key:key,name,version:1,status:'DRAFT',definition,updated_at:new Date().toISOString()};
         const result=state.workflowStudioRecordId
           ? await state.supabase.from('ujang_workflow_definitions').update({name,definition,updated_at:payload.updated_at}).eq('id',state.workflowStudioRecordId).eq('owner_id',state.user.id).select('id').single()
@@ -2114,6 +2169,7 @@ body[data-nf-theme="light"] #ujangThinkingRoad .text-cyan-200{color:#07545e!impo
       state.chatAttachmentEpoch=(state.chatAttachmentEpoch||0)+1;
     }
     function showLogin() {
+      stopFlowWatch();clearTimeout(state.flowWake);state.flowWakeKey=null;
       state.flowWorker=null;state.flowInput='';state.workflowStudioNodes=[];state.workflowStudioRecordId=null;
       state.workflowStudioKey=null;state.workflowStudioName=null;
       resetChatAttachments();
@@ -2521,6 +2577,7 @@ async function loadDashboardData(client, ownerId, doc = document) {
       void loadDashboardData(state.supabase,state.user.id,main.ownerDocument).catch(()=>{if(state.tab==='approved-data')main.textContent='Gagal memvalidasi sesi Owner.';});
     }
     function renderView() {
+      if(state.tab!=="workflow-studio")stopFlowWatch();
       if (window.__ujangOfficeAnimId) { cancelAnimationFrame(window.__ujangOfficeAnimId); window.__ujangOfficeAnimId = null; }
       if (window.__ujangOfficeResizeFn) { window.removeEventListener('resize', window.__ujangOfficeResizeFn); window.__ujangOfficeResizeFn = null; }
       if (window.__ujang3dDispose) { try { window.__ujang3dDispose(); } catch(_) {} window.__ujang3dDispose = null; }

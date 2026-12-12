@@ -219,6 +219,7 @@ async function callSingleMentor(c, ownerId, mentorKey, prompt, systemInstruction
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(40000),
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemInstruction }] },
         contents: [{ role: 'user', parts: [{ text: prompt }] }]
@@ -357,6 +358,16 @@ export default async function handler(req, res) {
 
   const { config: c, user } = a;
   const body = req.body || {};
+  if(body.action==='flow_worker'){
+    if(body.workflow || body.prompt || body.messages)return send(res,400,{ok:false,status:'INVALID_WORKER'});
+    const {waitUntil}=await import('@vercel/functions');
+    const {drainFlows}=await import('../lib/ujang/flow-worker.js');
+    const work=drainFlows(c,user.id,(text,system)=>callSingleMentor(c,user.id,'gemini-2.5-flash',text,system))
+      .then(count=>audit(c,user.id,'FLOW_WORKER','completed='+count,'RECORDED'))
+      .catch(()=>audit(c,user.id,'FLOW_WORKER','Periksa STOP, sesi, dan antrean','FAILED'));
+    waitUntil(work);
+    return send(res,202,{ok:true,status:'ACCEPTED'});
+  }
   if (body.workflow) {
     if(body.action || body.prompt)return send(res,400,{ok:false,status:"INVALID_WORKFLOW_ACTION"});
     const {id, lease, agent} = body.workflow;
