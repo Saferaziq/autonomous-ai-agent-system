@@ -1615,11 +1615,12 @@
     }
 
     function pushChat(role, text) {
-      state.chatHistory.push({ role, text });
+      const safeText = role === 'assistant' ? safeAssistantChatText(text) : String(text || '');
+      state.chatHistory.push({ role, text: safeText });
       if (state.chatHistory.length > 40) state.chatHistory = state.chatHistory.slice(-40);
       safeStorageSet('ujang_chat_history', JSON.stringify(state.chatHistory));
-      void persistChatMessage(role, text);
-      if (role === 'user') void maybeSaveImportantChat(role, text);
+      void persistChatMessage(role, safeText);
+      if (role === 'user') void maybeSaveImportantChat(role, safeText);
     }
 
     function formatChatText(raw) {
@@ -1637,41 +1638,73 @@
       return s;
     }
 
-    // Parse structured tool calls without ever leaking malformed payloads into chat UI.
+    // Parse a complete tool response before it can reach chat history or the DOM.
+    // /api/ai returns a completed response rather than a token stream; malformed tool-shaped
+    // output is rejected so it cannot be persisted or rendered as ordinary assistant text.
     function parseAgentToolResponse(raw) {
-      const source = String(raw || '').trim();
+      let source = String(raw || '').trim();
       if (!source) return { kind: 'text', text: '' };
-      const candidates = [];
-      for (let start = 0; start < source.length; start++) {
-        if (source[start] !== '{') continue;
-        let depth = 0, quoted = false, escaped = false;
-        for (let i = start; i < source.length; i++) {
-          const ch = source[i];
-          if (quoted) {
-            if (escaped) escaped = false;
-            else if (ch === '\\') escaped = true;
-            else if (ch === '"') quoted = false;
-            continue;
-          }
-          if (ch === '"') { quoted = true; continue; }
-          if (ch === '{') depth++;
-          else if (ch === '}') {
-            depth--;
-            if (depth === 0) { candidates.push(source.slice(start, i + 1)); break; }
-          }
+      const fenced = source.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+      if (fenced) source = fenced[1].trim();
+
+      const looksLikeTool = /["']tool["']\s*:|\btool_call\b/i.test(source);
+      if (!source.startsWith('{')) {
+        return looksLikeTool
+          ? { kind: 'invalid_tool', reason: 'Format pemanggilan tool tidak valid.' }
+          : { kind: 'text', text: String(raw || '') };
+      }
+
+      let depth = 0, quoted = false, escaped = false, end = -1;
+      for (let i = 0; i < source.length; i++) {
+        const ch = source[i];
+        if (quoted) {
+          if (escaped) escaped = false;
+          else if (ch === '\\') escaped = true;
+          else if (ch === '"') quoted = false;
+          continue;
+        }
+        if (ch === '"') { quoted = true; continue; }
+        if (ch === '{') depth++;
+        else if (ch === '}') {
+          depth--;
+          if (depth < 0) break;
+          if (depth === 0) { end = i; break; }
         }
       }
-      for (const candidate of candidates) {
-        try {
-          const value = JSON.parse(candidate);
-          if (!value || typeof value !== 'object' || Array.isArray(value) || !Object.prototype.hasOwnProperty.call(value, 'tool')) continue;
-          if (typeof value.tool !== 'string' || !/^[a-z][a-z0-9_]{1,63}$/i.test(value.tool)) return { kind:'invalid_tool', reason:'Nama tool tidak valid.' };
-          if (value.args !== undefined && (!value.args || typeof value.args !== 'object' || Array.isArray(value.args))) return { kind:'invalid_tool', reason:'Argumen tool harus berupa objek.' };
-          return { kind:'tool', call:{ tool:value.tool, args:value.args || {} } };
-        } catch (_) {}
+
+      if (end < 0) {
+        return looksLikeTool
+          ? { kind: 'invalid_tool', reason: 'Payload tool belum lengkap atau JSON rusak.' }
+          : { kind: 'text', text: String(raw || '') };
       }
-      if (/"tool"\s*:/.test(source) || /\btool_call\b/i.test(source)) return { kind:'invalid_tool', reason:'Format pemanggilan tool dari model tidak valid.' };
-      return { kind:'text', text:source };
+
+      const trailing = source.slice(end + 1).trim();
+      const candidate = source.slice(0, end + 1);
+      let value;
+      try { value = JSON.parse(candidate); }
+      catch (_) {
+        return looksLikeTool
+          ? { kind: 'invalid_tool', reason: 'Payload tool bukan JSON valid.' }
+          : { kind: 'text', text: String(raw || '') };
+      }
+
+      if (!value || typeof value !== 'object' || Array.isArray(value) ||
+          !Object.prototype.hasOwnProperty.call(value, 'tool')) {
+        return { kind: 'text', text: String(raw || '') };
+      }
+      if (trailing || typeof value.tool !== 'string' ||
+          !/^[a-z][a-z0-9_]{1,63}$/i.test(value.tool) ||
+          !value.args || typeof value.args !== 'object' || Array.isArray(value.args)) {
+        return { kind: 'invalid_tool', reason: 'Schema pemanggilan tool tidak valid.' };
+      }
+      return { kind: 'tool', call: { tool: value.tool, args: value.args } };
+    }
+
+    function safeAssistantChatText(value) {
+      const parsed = parseAgentToolResponse(value);
+      return parsed.kind === 'text'
+        ? String(value || '')
+        : 'Perintah internal UJANG disaring. Tidak ada payload tool yang ditampilkan di obrolan.';
     }
 
     function getUjangTtsVoices() {
@@ -2401,7 +2434,8 @@
           <div class="max-w-[82%] rounded-2xl rounded-tr-sm px-4 py-2.5 bg-emerald-400/15 border border-emerald-400/30 text-emerald-50 text-[13px] leading-relaxed whitespace-pre-wrap">${escapeHtml(m.text)}</div>
         </div>`;
       }
-      const lines = String(m.text || '').split('\n');
+      const displayText = safeAssistantChatText(m.text);
+      const lines = String(displayText || '').split('\n');
       const tools = lines.filter(l => l.startsWith('[Tool:'));
       const body = lines.filter(l => !l.startsWith('[Tool:')).join('\n').trim();
       const toolBadges = tools.map(t => `<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-white/[0.05] border border-white/10 font-mono text-[10px] text-[#22D3EE]">${escapeHtml(t.replace(/[\[\]]/g, ''))}</span>`).join(' ');
@@ -2409,7 +2443,7 @@
         <div class="w-7 h-7 rounded-xl bg-emerald-400/10 border border-emerald-400/35 flex items-center justify-center font-mono text-xs font-bold text-[#22D3EE] shrink-0 mt-0.5">U</div>
         <div class="max-w-[85%] space-y-1.5">
           ${toolBadges ? `<div class="flex flex-wrap gap-1">${toolBadges}</div>` : ''}
-          <div class="rounded-2xl rounded-tl-sm px-4 py-3 panel-inset text-zinc-200 text-[13px] leading-relaxed whitespace-pre-wrap">${formatChatText(body || m.text)}</div>
+          <div class="rounded-2xl rounded-tl-sm px-4 py-3 panel-inset text-zinc-200 text-[13px] leading-relaxed whitespace-pre-wrap">${formatChatText(body || displayText)}</div>
           <div class="flex items-center gap-2 pl-1">
             <button type="button" data-copy-chat="${idx}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#111318] border border-[#1F222A] hover:border-emerald-500/40 text-[10px] font-medium text-[#9CA3AF] hover:text-emerald-300 transition">
               <span>Copy</span>
