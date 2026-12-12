@@ -44,6 +44,38 @@ jobs:
             console.log('PASS isolated regression round '+(i+1));
           }
           JS
+      - name: Verify backend stop and recovery scenarios
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import vm from 'node:vm';
+          import assert from 'node:assert/strict';
+          const src=fs.readFileSync('api/ai.js','utf8');
+          const start=src.indexOf('  // Retry transient control-plane failures');
+          const end=src.indexOf('  if (body.prompt',start);
+          assert(start>=0 && end>start);
+          const run=async(seq)=>{
+            let calls=0;
+            const ctx=vm.createContext({c:{},user:{id:'fixture'},res:{},send:(_,code,data)=>({code,...data}),setTimeout:fn=>fn(),adminFetch:async(_,path)=>{
+              const idx=Math.floor(calls++/2), pair=seq[Math.min(idx,seq.length-1)];
+              assert(path.includes('owner_id=eq.fixture'));
+              if(pair===null)throw Error('offline');
+              return path.includes('runtime_controls')?[{master_stop:pair[0]}]:[{emergency_stopped:pair[1]}];
+            }});
+            const result=await vm.runInContext('(async()=>{'+src.slice(start,end)+'return {status:"CONTINUE"};})()',ctx);
+            return {status:result.status,calls};
+          };
+          for(const [seq,status,calls] of [
+            [[[true,false]],'BLOCKED',2],
+            [[[false,true]],'BLOCKED',2],
+            [[[false,false]],'CONTINUE',2],
+            [[null,[false,false]],'CONTINUE',4],
+            [[null],'SAFE_MODE',6],
+            [[[undefined,false]],'SAFE_MODE',6],
+            [[null,[true,false]],'BLOCKED',4]
+          ])assert.deepEqual(await run(seq),{status,calls});
+          console.log('PASS seven isolated backend security scenarios');
+          JS
       - name: Check inline JavaScript syntax
         run: |
           python3 - <<'PY'
