@@ -54,3 +54,10 @@ test('Workflow Studio palette supports click and drag-drop node creation', () =>
   assert.match(html, /wfCanvas\.ondrop=event=>/);
   assert.match(html, /if\(palette\.some\(item=>item\[0\]===type\)\)addNode\(type\)/);
 });
+
+test('Workflow Studio can reload the latest Owner-scoped saved draft', () => {
+  assert.match(html, /id="wfStudioLoad"/);
+  assert.match(html, /from\('ujang_workflow_definitions'\)\.select\('id,workflow_key,name,version,definition'\)/);
+  assert.match(html, /\.eq\('owner_id',state\.user\.id\)\.order\('updated_at'/);
+  assert.match(html, /state\.workflowStudioRecordId=row\.id/);
+});
