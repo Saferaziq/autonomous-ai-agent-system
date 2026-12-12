@@ -1509,7 +1509,7 @@
       if (state.previewMode || !state.user || !state.supabase) return fail('BLOCKED','Sesi Owner tidak tersedia.');
       const policy = evaluateActionPolicy(tool,args);
       if (!policy.allowed) return fail('BLOCKED',policy.reason);
-      if (!['supabase_query','connector_status'].includes(tool) || policy.requireApproval) return fail('NOT_IMPLEMENTED','Executor tool ini belum dipulihkan; tidak ada aksi dijalankan.');
+      if (!['supabase_query','connector_status','web_search'].includes(tool) || policy.requireApproval) return fail('NOT_IMPLEMENTED','Executor tool ini belum dipulihkan; tidak ada aksi dijalankan.');
       const columns = {ujang_agents:'id,name,status',ujang_tasks:'id,title,status',ujang_skills:'id,name,status'};
       const table = String(args.table || '');
       if (tool === 'supabase_query' && !Object.prototype.hasOwnProperty.call(columns,table)) return fail('BLOCKED','Tabel tidak diizinkan pada executor read-only.');
@@ -1521,6 +1521,14 @@
         const decision = await gate.json().catch(()=>null);
         if (!gate.ok || decision?.allowed !== true) return fail('BLOCKED','Backend policy gate tidak mengizinkan eksekusi.',{http_status:gate.status,error_code:String(decision?.status||'POLICY_DENIED').replace(/[^A-Z0-9_]/gi,'').slice(0,40)});
         if (tool === 'connector_status') return {ok:true,status:'VERIFIED',execution_id,http_status:gate.status,scope:'Owner session and backend policy gate only; external connectors not tested'};
+        if (tool === 'web_search') {
+          const query = String(args.query || '').trim().slice(0,500);
+          if (!query) return fail('BLOCKED','Query pencarian kosong.');
+          const response = await fetch('/api/search?q='+encodeURIComponent(query),{headers:{Authorization:'Bearer '+sessionData.session.access_token}});
+          const data = await response.json().catch(()=>null);
+          if (!response.ok || !data?.ok || !Array.isArray(data.results) || !data.results.length) return fail('FAILED','Pencarian tidak menghasilkan data terverifikasi.',{http_status:response.status,error_code:String(data?.status || 'SEARCH_FAILED').replace(/[^A-Z0-9_]/gi,'').slice(0,40)});
+          return {ok:true,status:'VERIFIED',execution_id,http_status:response.status,count:data.results.length,results:data.results.slice(0,6)};
+        }
         const result = await state.supabase.from(table).select(columns[table],{count:'exact'}).eq('owner_id',state.user.id).limit(limit);
         if (result.error) return fail('FAILED','Query Supabase ditolak atau gagal.',{http_status:result.status,error_code:String(result.error.code||'QUERY_FAILED').replace(/[^A-Z0-9_]/gi,'').slice(0,40)});
         return {ok:true,status:'VERIFIED',execution_id,table,http_status:result.status,total_rows:result.count,sample:result.data||[]};
@@ -3100,7 +3108,8 @@ Memori Owner:\n${memCtx}${state.lastGoogleContext ? '\nKonteks Google Terakhir: 
 DAFTAR TOOL AKTIF (hanya satu JSON valid):
 - {"tool":"supabase_query","args":{"table":"ujang_agents|ujang_tasks|ujang_skills","limit":3}}
 - {"tool":"connector_status","args":{}} (hanya menguji sesi Owner dan backend policy gate, bukan koneksi eksternal)
-Tool lainnya belum tersedia. Jangan mengklaim eksekusi tanpa hasil tool. Status VERIFIED hanya boleh berdasarkan hasil tool pada giliran ini. Jangan menyimpulkan CORS, rate limit atau Engine Lock tanpa kode aktual.
+- {"tool":"web_search","args":{"query":"kata kunci dan lokasi jika relevan"}}
+Untuk pencarian terdekat, gunakan lokasi yang diberikan Owner; jika tidak diketahui, tanyakan kota atau kecamatan. Jangan mengarang jarak atau lokasi. Tool lainnya belum tersedia. Jangan mengklaim eksekusi tanpa hasil tool. Status VERIFIED hanya boleh berdasarkan hasil tool pada giliran ini. Jangan menyimpulkan CORS, rate limit atau Engine Lock tanpa kode aktual.
 
 Jika sudah selesai atau cukup menjawab langsung, balas langsung dengan teks biasa (BUKAN JSON).`;
 
@@ -3169,7 +3178,8 @@ Jika sudah selesai atau cukup menjawab langsung, balas langsung dengan teks bias
         const parsedResponse = parseAgentToolResponse(raw);
         if (parsedResponse.kind === 'invalid_tool') {
           await logAudit('AGENT_TOOL_PARSE', parsedResponse.reason, 'FAILED');
-          const safeMessage = 'Perintah internal gagal diproses dengan aman. Tidak ada aksi tool yang dijalankan.';
+          if (step === 0) { convoPrompt = 'Ulangi instruksi Owner berikut dengan satu JSON tool valid sesuai daftar aktif, atau jawaban teks biasa jika tidak perlu tool. Jangan menambahkan teks pada JSON. Instruksi: '+prompt; continue; }
+          const safeMessage = 'TOOL_PARSE_FAILED: '+parsedResponse.reason+' Tidak ada aksi pada langkah ini yang dijalankan.';
           speakUjang(safeMessage);
           return safeMessage;
         }
