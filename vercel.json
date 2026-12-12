@@ -1,5 +1,32 @@
 {
   "rewrites": [
-    { "source": "/api/ujang/(.*)", "destination": "/api/ujang" }
+    {
+      "source": "/api/ujang/(.*)",
+      "destination": "/api/ujang"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/ujang.html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store, max-age=0, must-revalidate"
+        },
+        {
+          "key": "X-Ujang-Release",
+          "value": "executor-recovery-r4"
+        }
+      ]
+    },
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store, max-age=0, must-revalidate"
+        }
+      ]
+    }
   ]
 }
