@@ -219,3 +219,34 @@ jobs:
             }finally{await browser.close();}
           })().catch(e=>{console.error(e);process.exitCode=1});
           JS
+      - name: Test Office extraction in Chromium
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile('/tmp/test.docx','w',zipfile.ZIP_DEFLATED) as z:
+              z.writestr('word/document.xml','<w:document xmlns:w="urn:word"><w:p><w:r><w:t>UJANG test</w:t></w:r></w:p></w:document>')
+          with zipfile.ZipFile('/tmp/test.xlsx','w',zipfile.ZIP_DEFLATED) as z:
+              z.writestr('xl/worksheets/sheet1.xml','<worksheet><row><c r="A1"><v>42</v></c></row></worksheet>')
+          with zipfile.ZipFile('/tmp/macro.docx','w') as z:
+              z.writestr('word/vbaProject.bin','fixture')
+          PY
+          node <<'JS'
+          const {chromium}=require('/tmp/ujang-browser/node_modules/playwright');
+          const fs=require('node:fs'),assert=require('node:assert/strict');
+          (async()=>{
+            const browser=await chromium.launch();
+            try{
+              const page=await browser.newPage();
+              const html=fs.readFileSync('ujang.html','utf8');
+              const start=html.indexOf('async function extractOfficeText('),end=html.indexOf('function detectCommandIntent(',start);
+              assert(start>=0&&end>start);
+              await page.addScriptTag({content:html.slice(start,end)});
+              const run=(name,bytes)=>page.evaluate(async({name,bytes})=>extractOfficeText(new File([new Uint8Array(bytes)],name)),{name,bytes:[...bytes]});
+              assert.equal(await run('test.docx',fs.readFileSync('/tmp/test.docx')),'UJANG test');
+              assert.match(await run('test.xlsx',fs.readFileSync('/tmp/test.xlsx')),/A1: 42/);
+              await assert.rejects(run('macro.docx',fs.readFileSync('/tmp/macro.docx')),/tidak didukung/);
+              await assert.rejects(run('bad.docx',Buffer.from('bad')),/tidak valid/);
+              console.log('PASS Office ZIP/XML extraction and rejection fixtures');
+            }finally{await browser.close();}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
