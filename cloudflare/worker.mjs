@@ -337,6 +337,25 @@ export async function invokeNodeHandler(request, handler) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === "/api/ai" && env.UJANG_NATIVE_AI_ENABLED === "true") {
+      // Never replay a native request through the upstream after a failure.
+      const ref = env.SUPABASE_PROJECT_REF;
+      if (!isAllowedUjangSupabaseProject(ref) ||
+          !isMatchingSupabaseProjectUrl(env.SUPABASE_URL, ref) ||
+          !env.SUPABASE_ANON_KEY || !env.UJANG_OWNER_USER_ID || !env.UJANG_OWNER_EMAIL ||
+          process.env.SUPABASE_URL !== env.SUPABASE_URL ||
+          process.env.SUPABASE_ANON_KEY !== env.SUPABASE_ANON_KEY ||
+          process.env.UJANG_OWNER_USER_ID !== env.UJANG_OWNER_USER_ID ||
+          process.env.UJANG_OWNER_EMAIL !== env.UJANG_OWNER_EMAIL) {
+        return Response.json({ok:false,status:"SAFE_MODE",reason:"Native AI configuration not verified."},{status:503});
+      }
+      try {
+        const {default: handler} = await import("../api/ai.js");
+        return await invokeNodeHandler(request, handler);
+      } catch {
+        return Response.json({ok:false,status:"SAFE_MODE",reason:"Native AI unavailable."},{status:503});
+      }
+    }
     if (url.pathname.startsWith("/api/")) {
       const target = new URL(url.pathname + url.search, env.VERCEL_ORIGIN || VERCEL_ORIGIN);
       const requestHeaders = new Headers(request.headers);
