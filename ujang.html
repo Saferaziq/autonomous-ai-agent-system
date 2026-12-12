@@ -1498,8 +1498,29 @@
       if (state.stopStateUnknown) return { allowed: false, risk: 'CRITICAL', reason: 'STOP STATE UNKNOWN: Database tidak terjangkau, operasi berisiko diblokir.' };
       if (state.emergencyStopped) return { allowed: false, risk: 'CRITICAL', reason: 'Emergency Stop (STOP VERIFIED) sedang AKTIF.' };
       if (critical.includes(toolName)) return { allowed: true, risk: 'CRITICAL', requireApproval: true };
+      const highRisk = ['open_app','supabase_admin','github_action','webhook_call','update_task','drive_create','gmail_draft','run_js_sandbox','manage_skill','crm_action','handoff_task','create_task','save_memory','request_approval'];
       if (highRisk.includes(toolName)) return { allowed: true, risk: 'HIGH', requireApproval: true };
       return { allowed: true, risk: 'LOW', requireApproval: false };
+    }
+
+    async function executeAgentTool(tool, args = {}) {
+      const execution_id = genExecId();
+      const fail = (status, reason, extra = {}) => ({ok:false,status,reason,execution_id,...extra});
+      if (state.previewMode || !state.user || !state.supabase) return fail('BLOCKED','Sesi Owner tidak tersedia.');
+      const policy = evaluateActionPolicy(tool,args);
+      if (!policy.allowed) return fail('BLOCKED',policy.reason);
+      if (tool !== 'supabase_query' || policy.requireApproval) return fail('NOT_IMPLEMENTED','Executor tool ini belum dipulihkan; tidak ada aksi dijalankan.');
+      const columns = {ujang_agents:'id,name,status',ujang_tasks:'id,title,status',ujang_skills:'id,name,status'};
+      const table = String(args.table || '');
+      if (!Object.prototype.hasOwnProperty.call(columns,table)) return fail('BLOCKED','Tabel tidak diizinkan pada executor read-only.');
+      const limit = Math.min(50,Math.max(1,Math.trunc(Number(args.limit)||3)));
+      try {
+        const {data:sessionData,error:sessionError} = await state.supabase.auth.getSession();
+        if (sessionError || sessionData?.session?.user?.id !== state.user.id) return fail('BLOCKED','Sesi Owner tidak valid.');
+        const result = await state.supabase.from(table).select(columns[table],{count:'exact'}).eq('owner_id',state.user.id).limit(limit);
+        if (result.error) return fail('FAILED','Query Supabase ditolak atau gagal.',{http_status:result.status,error_code:String(result.error.code||'QUERY_FAILED').replace(/[^A-Z0-9_]/gi,'').slice(0,40)});
+        return {ok:true,status:'VERIFIED',execution_id,table,http_status:result.status,total_rows:result.count,sample:result.data||[]};
+      } catch (_) { return fail('FAILED','Permintaan database gagal pada tahap transport.',{error_code:'TRANSPORT_ERROR'}); }
     }
 
     function genExecId() {
@@ -3060,7 +3081,7 @@ UJANG berjalan sebagai antarmuka bisnis responsif.`;
 
       const v2Loaded = state.skills.filter(s => (s.skill_code || '').startsWith('SK-V2-')).length;
       const modsReady = MASTER_MODULES.filter(m => m.status === 'VERIFIED').length;
-      const agentSys = `Anda adalah UJANG AI CORE, autonomous engine dan otak utama milik Owner yang menjalankan NexaFlow Digital Solution. Sistem, reasoning, agents, skills, memory, workflow, dan executor tetap UJANG; NexaFlow adalah identitas serta arah bisnis perusahaan. Fokuskan kemampuan autonomous untuk membangun, mengoperasikan, dan mengembangkan bisnis perusahaan dengan tetap tunduk pada Owner Authority. Bahasa Indonesia santai, cerdas, langsung ke inti, TANPA simbol ### atau ***.
+      const agentSys = `Anda adalah UJANG AI CORE, autonomous engine dan otak utama milik Owner yang menjalankan NexaFlow Digital Solution. Sistem, reasoning, agents, skills, memory, workflow, dan executor tetap UJANG; NexaFlow adalah identitas serta arah bisnis perusahaan. Fokuskan kemampuan autonomous untuk membangun, mengoperasikan, dan mengembangkan bisnis perusahaan dengan tetap tunduk pada Owner Authority. Bahasa Indonesia profesional, jelas, langsung ke inti, TANPA simbol ### atau ***.
 Aturan WAJIB Absolute Honesty: Jangan pernah mengarang hasil eksekusi. Untuk operasi bisnis, gunakan konektor atau tool yang tersedia, patuhi persetujuan Owner, dan verifikasi hasil dengan bukti.
 Status Sistem: TotalSkills=${state.skills.length} (Aktif=${activeSkillsCount}, SkillV2=${v2Loaded}/12), Agents=${state.agents.length}, MasterModules=${MASTER_MODULES.length} (Verified=${modsReady}), SupabaseSchema=${state.schemaReady}.
 Arsitektur V2.0 Aktif di UI: 34 Master Modules (MOD-01 s.d. MOD-34), Policy & Risk Evaluator, Execution ID, Latched Emergency Stop, serta katalog 12 skill baru V2.0 (SK-V2-001..019) + 14 skill enhanced. Jika Owner bertanya data Supabase, gunakan tool Supabase yang tersedia dan periksa hasil aktual. Jangan pernah menganggap koneksi aktif tanpa bukti; jika CONFIG_MISSING atau CONFIG_TARGET_BLOCKED, jelaskan sebagai blocker dan jangan mencoba project lain atau meminta/mengungkap secret.
@@ -3071,29 +3092,9 @@ GUARDRAIL KEJUJURAN WAJIB:
 - JANGAN memakai run_js_sandbox untuk mensimulasikan atau mengklaim tes modul/API nyata. Untuk cek koneksi nyata, gunakan tool aslinya (supabase_query, web_search, gmail_list, drive_search, github_action, connector_status).
 Memori Owner:\n${memCtx}${state.lastGoogleContext ? '\nKonteks Google Terakhir: ' + state.lastGoogleContext : ''}\nRekomendasi Skill: ${match.matchedSkills.map(s => `${s.skill_code} (${s.name})`).join(', ') || 'Umum'}.
 
-DAFTAR TOOLS YANG BISA DIPANGGIL (balas HANYA 1 JSON valid jika ingin memanggil tool):
-- {"tool":"open_app","args":{"target":"whatsapp|tiktok|instagram|facebook|telegram|youtube|chrome|nama_app"}}
-- {"tool":"create_task","args":{"title":"judul tugas"}}
-- {"tool":"save_memory","args":{"content":"isi memori"}}
-- {"tool":"create_agent","args":{"name":"nama agen","role":"peran"}}
-- {"tool":"supabase_query","args":{"table":"ujang_skills|ujang_tasks|ujang_agents|ujang_memory|ujang_approvals|ujang_audit_logs","limit":20}}
-- {"tool":"supabase_admin","args":{"action":"list_tables|run_select|run_migration","sql":"SQL untuk tabel ujang_* saja"}}
-- {"tool":"manage_skill","args":{"action":"add|list_v2","skill_code":"SK-CUST-001","name":"nama skill","category":"kategori","risk_level":"LOW|MEDIUM|HIGH"}}
-- {"tool":"request_approval","args":{"action":"aksi sensitif"}}
-- {"tool":"web_search","args":{"query":"kata kunci"}}
-- {"tool":"browse_url","args":{"url":"https://..."}}
-- {"tool":"gmail_list","args":{"query":""}} (kosongkan query jika ingin email terbaru)
-- {"tool":"gmail_read","args":{"id":"message_id"}}
-- {"tool":"gmail_draft","args":{"to":"email","subject":"judul","body":"isi"}}
-- {"tool":"drive_search","args":{"query":""}} (kosongkan query jika ingin file terbaru)
-- {"tool":"drive_read","args":{"id":"file_id"}}
-- {"tool":"drive_create","args":{"name":"judul_file.pdf","content":"isi_dokumen_lengkap","format":"pdf|gdoc|txt"}} (pakai format:"pdf" untuk membuat file PDF asli dan mengirimkannya langsung ke Google Drive)
-- {"tool":"update_task","args":{"id":"opsional_task_id","title":"judul_task","status":"VERIFIED|PARTIALLY COMPLETED|BLOCKED|UNVERIFIED|FAILED","result_summary":"ringkasan hasil + URL Drive"}} (WAJIB panggil update_task ke VERIFIED jika mengerjakan task yang sudah ada di ujang_tasks!)
-- {"tool":"github_action","args":{"action":"status|list_repos|search_repos|read_file|create_repo|upsert_file","repo":"owner/repo","path":"file.txt","query":"kata","name":"nama_repo_baru","content":"isi_file","message":"commit_msg"}}
-- {"tool":"crm_action","args":{"action":"list_clients|add_client|list_projects|add_project|update_project","name":"nama_klien","company_name":"perusahaan","whatsapp":"08...","stage":"LEAD|PROSPECT|WON","title":"judul_proyek","status":"ACTIVE|COMPLETED|PAUSED","budget_idr":2500000}}
-- {"tool":"handoff_task","args":{"title":"judul tugas lanjutan","assigned_agent":"Sales & Marketing Agent|Developer Agent|Finance Manager|QA & Security Auditor|Research Agent","objective":"detail instruksi lengkap untuk agen","risk_level":"LOW"}}
-- {"tool":"webhook_call","args":{"url":"opsional_url","method":"GET|POST","payload":{}}}
-- {"tool":"run_js_sandbox","args":{"code":"return 1+1"}}
+DAFTAR TOOL AKTIF (hanya satu JSON valid):
+- {"tool":"supabase_query","args":{"table":"ujang_agents|ujang_tasks|ujang_skills","limit":3}}
+Tool lainnya belum tersedia. Jangan mengklaim eksekusi tanpa hasil tool.
 
 Jika sudah selesai atau cukup menjawab langsung, balas langsung dengan teks biasa (BUKAN JSON).`;
 
@@ -3169,7 +3170,7 @@ Jika sudah selesai atau cukup menjawab langsung, balas langsung dengan teks bias
         if (parsedResponse.kind !== 'tool') {
           setThinkingRoad('synthesis', 'Memeriksa hasil dan menyusun jawaban akhir.');
           let finalOut = trace.length ? `${trace.join('\n')}\n\n${raw}` : raw;
-          if (trace.length > 0 && !drivePdfCreated && state.autoPdfDrive) {
+          if (false && trace.length > 0 && !drivePdfCreated && state.autoPdfDrive) {
             const autoPdf = await autoExportTaskPdfToDrive(prompt, raw, trace);
             if (autoPdf.ok) {
               drivePdfCreated = true;
@@ -3179,7 +3180,7 @@ Jika sudah selesai atau cukup menjawab langsung, balas langsung dengan teks bias
               finalOut += `\n\n[Auto-PDF Drive ${autoPdf.status}: ${autoPdf.reason}]`;
             }
           }
-          if (trace.length > 0 && !taskUpdated) {
+          if (false && trace.length > 0 && !taskUpdated) {
             const synced = await autoSyncMatchingTask(raw);
             if (synced && synced.ok && synced.task) {
               finalOut += `\n[Task Sync: ${synced.task.title} -> VERIFIED]`;
@@ -3208,10 +3209,10 @@ Jika sudah selesai atau cukup menjawab langsung, balas langsung dengan teks bias
           if (call.tool === 'update_task' && toolRes.ok) {
             taskUpdated = true;
           }
-          logAudit('AGENT_TOOL', `${call.tool}(${JSON.stringify(call.args || {})})`, toolRes.ok ? 'VERIFIED' : 'FAILED');
-          updateSkillScore(match.matchedSkills, !!toolRes.ok);
+          void logAudit('AGENT_TOOL', `${call.tool}: ${toolRes.status}`, toolRes.ok ? 'VERIFIED' : 'FAILED').catch(() => {});
+          void updateSkillScore(match.matchedSkills, !!toolRes.ok).catch(() => {});
           if (!toolRes.ok && toolRes.reason) {
-            await saveUniqueMemory('Error', `Tool ${call.tool} gagal: ${toolRes.reason}`);
+            void saveUniqueMemory('Error', `Tool ${call.tool} gagal: ${toolRes.reason}`).catch(() => {});
           }
           convoPrompt = `Perintah Owner: "${prompt}"
 Hasil Tool ${call.tool}: ${JSON.stringify(toolRes)}
@@ -3224,7 +3225,7 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
         }
       }
       let endMsg = trace.join('\n') + '\n\nBatas 8 langkah tool tercapai.';
-      if (trace.length > 0 && !drivePdfCreated && state.autoPdfDrive) {
+      if (false && trace.length > 0 && !drivePdfCreated && state.autoPdfDrive) {
         const autoPdf = await autoExportTaskPdfToDrive(prompt, endMsg, trace);
         if (autoPdf.ok) {
           endMsg += `\n\n[Auto-PDF -> Google Drive: ${autoPdf.name}]\n${autoPdf.url || ''}`;
@@ -6205,5 +6206,27 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
     @media(max-width:767px){body[data-nf-theme] #mainContent{padding:18px 14px 100px!important}}
   </style>
 
+<style>
+@media(max-width:1023px){
+#ccDrawer{display:none!important;z-index:1001!important}
+#ccDrawer[data-open="true"]{display:flex!important}
+#ccDrawerBackdrop{z-index:1000!important}
+#ccDrawerBackdrop[data-open="true"]{display:block!important}
+#btnCloseDrawer{display:block!important;pointer-events:auto!important;position:relative;z-index:1002!important}
+#appShell,#mainContent{min-width:0!important;max-width:100vw!important}
+}
+</style>
+<script>
+(function(){
+ const drawer=document.getElementById('ccDrawer'), backdrop=document.getElementById('ccDrawerBackdrop');
+ function setDrawer(open){drawer.dataset.open=String(open);backdrop.dataset.open=String(open);}
+ window.closeDrawer=()=>setDrawer(false);
+ document.getElementById('btnToggleDrawer')?.addEventListener('click',()=>setDrawer(drawer.dataset.open!=='true'));
+ document.getElementById('btnCloseDrawer')?.addEventListener('click',()=>setDrawer(false));
+ backdrop?.addEventListener('click',()=>setDrawer(false));
+ drawer?.addEventListener('click',e=>{if(e.target.closest('[data-dtab]'))setDrawer(false);});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')setDrawer(false);});
+})();
+</script>
 </body>
 </html>
