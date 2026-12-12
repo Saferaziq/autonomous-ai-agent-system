@@ -28,3 +28,9 @@ test('webhook secret is resolved from owner-scoped encrypted vault', () => {
   assert.match(source, /owner_id=eq\.\$\{encodeURIComponent\(ownerId\)\}/);
   assert.match(source, /decryptSecret\(rows\[0\]\)/);
 });
+
+test('WhatsApp delivery callbacks update message state and append deduplicated status events', () => {
+  assert.match(source, /WHATSAPP_DELIVERY_STATUS/);
+  assert.match(source, /status:\\$\{externalMessageId\}:\\$\{state\}:\\$\{eventStamp\}/);
+  assert.match(source, /delivery_status:mapped/);
+});
