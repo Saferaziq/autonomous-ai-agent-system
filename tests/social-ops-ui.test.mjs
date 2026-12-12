@@ -47,3 +47,10 @@ test('chat runtime persists truthful task and tool execution events without tool
   assert.match(html, /safe_metadata: \{ tool:/);
   assert.doesNotMatch(html, /safe_metadata:\s*\{[^}]*args:\s*call\.args/);
 });
+
+test('Workflow Studio palette supports click and drag-drop node creation', () => {
+  assert.match(html, /draggable="true" class="w-full/);
+  assert.match(html, /ondragstart=event=>event\.dataTransfer\?\.setData/);
+  assert.match(html, /wfCanvas\.ondrop=event=>/);
+  assert.match(html, /if\(palette\.some\(item=>item\[0\]===type\)\)addNode\(type\)/);
+});
