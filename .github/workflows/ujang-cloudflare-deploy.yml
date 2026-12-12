@@ -1,0 +1,39 @@
+name: UJANG Cloudflare deployment
+on:
+  push:
+    branches: [fix/ujang-runtime-readonly-recovery]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ujang-cloudflare-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/fix/ujang-runtime-readonly-recovery'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate worker and stage only UJANG dashboard
+        run: |
+          node --check cloudflare/worker.mjs
+          mkdir -p .ujang-deploy-assets
+          cp ujang.html .ujang-deploy-assets/
+          python - <<'PY'
+          from pathlib import Path
+          p = Path('wrangler.toml')
+          s = p.read_text()
+          assert 'CLOUDFLARE_CRON_ENABLED = "false"' in s
+          assert 'directory = "./"' in s
+          p.write_text(s.replace('directory = "./"', 'directory = "./.ujang-deploy-assets"'))
+          PY
+      - name: Deploy Cloudflare Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          npx --yes wrangler@4.50.0 deploy
