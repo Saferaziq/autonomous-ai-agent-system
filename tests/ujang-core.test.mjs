@@ -59,3 +59,13 @@ test('declarative skill lifecycle in isolated context',async()=>{
  skill.dependencies.recipe='eval';
  assert.equal(ctx.evaluateTextSkill(skill),null);
 });
+test('preview allows only its own Vercel origin on the approved branch',async()=>{
+ const {applyStrictCors}=await import('../lib/ujang/security.js');
+ const host='autonomous-ai-agent-system-fixture.vercel.app';
+ Object.assign(process.env,{VERCEL_ENV:'preview',VERCEL_URL:host,VERCEL_GIT_COMMIT_REF:'feat/ujang-approved-dashboard-integration'});
+ const allowed=origin=>applyStrictCors({headers:{origin}},{setHeader(){}}).ok;
+ assert(allowed('https://'+host));
+ assert(!allowed('https://other.vercel.app'));
+ process.env.VERCEL_ENV='production';
+ assert(!allowed('https://'+host));
+});
