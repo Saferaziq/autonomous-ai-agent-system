@@ -161,6 +161,11 @@ export default async function handler(req, res) {
         if (!account.ok) throw new Error(rows.message || 'Provider lulus tes tetapi gagal menyimpan status akun UJANG.');
         return res.status(200).json({ ok: true, status: 'CONNECTED', provider, account: { external_account_id: externalId, account_name: accountName }, tested_at: testedAt });
       } catch (error) {
+        await fetch(`${sbUrl}/rest/v1/ujang_social_accounts?owner_id=eq.${encodeURIComponent(user.id)}&provider=eq.${encodeURIComponent(provider)}`, {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({ connection_status: 'ERROR', last_tested_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+        }).catch(() => {});
         return res.status(200).json({ ok: false, status: 'ERROR', provider, reason: String(error.message || 'Provider test failed').slice(0, 240) });
       }
     }
