@@ -110,3 +110,16 @@ test('chat cache is cleared when a different authenticated user signs in', () =>
   assert.match(rootHtml, /if \(previousUserId !== user\.id\)/);
   assert.match(rootHtml, /safeStorageSet\('ujang_chat_history', '\[\]'\)/);
 });
+
+
+test('chat history cache is scoped to the authenticated owner', () => {
+  assert.match(rootHtml, /function chatHistoryStorageKey\(\)/);
+  assert.match(rootHtml, /ujang_chat_history_\$\{state\.user\.id\}/);
+  assert.doesNotMatch(rootHtml, /safeStorageGet\('ujang_chat_history'\)/);
+});
+
+test('chat persistence retries thrown network errors and flushes when online', () => {
+  assert.match(rootHtml, /catch \(networkError\)/);
+  assert.match(rootHtml, /window\.addEventListener\('online', \(\) => \{ void flushChatOutbox\(\); \}\)/);
+  assert.match(rootHtml, /attempt \* 700/);
+});
