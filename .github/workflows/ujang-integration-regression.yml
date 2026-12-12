@@ -236,6 +236,27 @@ jobs:
           console.log('PASS Cloudflare bridge fixtures');
           JS
 
+      - name: Verify native AI routing and fail-closed configuration
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import worker from './cloudflare/worker.mjs';
+          const url='https://fixture.example/api/ai';
+          const req=()=>new Request(url,{method:'POST',headers:{'content-type':'application/json'},body:'{}'});
+          let upstream=0;
+          globalThis.fetch=async(target)=>{upstream++;assert.equal(new URL(target).hostname,'autonomous-ai-agent-system.vercel.app');return new Response('{}',{status:200});};
+          assert.equal((await worker.fetch(req(),{})).status,200);
+          assert.equal(upstream,1);
+          const config={UJANG_NATIVE_AI_ENABLED:'true',SUPABASE_PROJECT_REF:'lhqinxxgwsrduzdcxpox',SUPABASE_URL:'https://lhqinxxgwsrduzdcxpox.supabase.co',SUPABASE_ANON_KEY:'fixture',UJANG_OWNER_USER_ID:'fixture-owner',UJANG_OWNER_EMAIL:'fixture@example.com'};
+          for(const env of [{UJANG_NATIVE_AI_ENABLED:'true'},{...config,SUPABASE_PROJECT_REF:'wrong'},{...config,SUPABASE_URL:'https://wrong.supabase.co'},config]){
+            const response=await worker.fetch(req(),env);
+            assert.equal(response.status,503);
+            assert.equal((await response.json()).status,'SAFE_MODE');
+          }
+          assert.equal(upstream,1);
+          console.log('PASS native routing disabled by default and configuration fail-closed');
+          JS
+
   browser:
     runs-on: ubuntu-24.04
     steps:
