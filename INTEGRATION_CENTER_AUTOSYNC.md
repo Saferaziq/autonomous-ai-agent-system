@@ -126,3 +126,25 @@ Release gate:
 - Preview tests pass without touching HRD/APK Kas/restaurant assets.
 - Production secrets and provider permissions are verified without exposing values.
 - No production deployment, DNS/domain change, or production schema write occurs without a separate Owner-approved release step.
+
+
+## 10. Implementation status update — 2026-12-12
+
+The following code has now been added on the UJANG social-operations development branch (not production):
+
+- Integration Center UI catalog for Facebook Pages, Instagram Professional, WhatsApp Business, TikTok, LinkedIn, YouTube, Telegram, X, Google Business Profile and Pinterest. Each card opens its own credential form and saves values to the encrypted UJANG Vault using platform-specific secret names.
+- Server-side connection tests are implemented for Telegram, Facebook Pages, Instagram Professional and WhatsApp Business. Other providers remain NOT_IMPLEMENTED until their OAuth/API contracts are added and verified.
+- Telegram supports server-side `getMe` testing and an Owner-triggered `setWebhook` setup action using the stored bot token and webhook secret.
+- WhatsApp webhook verifies Meta's `X-Hub-Signature-256`, reads the Meta App Secret and Verify Token from the encrypted Vault (or optional environment overrides), enforces the fixed UJANG Supabase project target, and persists inbound messages plus delivery status updates into UJANG Social Inbox tables.
+- Telegram webhook verifies `X-Telegram-Bot-Api-Secret-Token`, enforces the fixed UJANG Supabase project target, and persists inbound messages into UJANG Social Inbox tables.
+- Social Inbox reads persisted conversations/messages and exposes an approval-gated reply flow for WhatsApp and Telegram. WhatsApp free-form replies are blocked outside the 24-hour customer-service window; approved templates are not yet implemented.
+- Agent Trace UI reads persisted UJANG agent events. The Cloudflare worker now emits real task lifecycle events (received, started, draft blocked, retry and failed); other execution paths still need instrumentation.
+- Workflow Builder can create and save validated visual drafts with node palette and edges. A real workflow executor, isolated test-run engine, activation/pause, retry and node-level runtime execution are not yet implemented.
+
+Production gates still outstanding:
+- OAuth callback/refresh/revoke and provider permission lifecycle for Meta/TikTok/LinkedIn/YouTube/X/Google Business Profile/Pinterest.
+- Meta app webhook subscription and account/page selection in the provider dashboard; the webhook URL and Verify Token must be configured there.
+- Provider sandbox tests and authenticated Owner browser QA.
+- Full visual node editor polish, persisted workflow version restore and a real node executor with STOP/approval/idempotency controls.
+- Apply the UJANG-only migration only after reviewed production schema verification and explicit release authorization.
+- Vercel Preview deployment is currently blocked by the Free-plan daily deployment limit; do not spam additional deploy attempts. GitHub CI remains the current code validation channel.
