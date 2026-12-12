@@ -2,10 +2,10 @@ name: UJANG Platform Adapter, Worker, and PostgreSQL integration checks
 
 on:
   pull_request:
-    paths: ["api/**", "cloudflare/**", "database/**", "tests/**", "wrangler.toml", "ujang.html", "public/ujang.html", ".github/workflows/cloudflare-worker-check.yml"]
+    paths: ["api/**", "cloudflare/**", "database/**", "supabase/**", "tests/**", "wrangler.toml", "ujang.html", "public/ujang.html", ".github/workflows/cloudflare-worker-check.yml"]
   push:
     branches: [main, feat/ujang-platform-execution-layer, ujang/phase1-core-engine-hardening, ujang/integration-center-provider-diagnostics, "ujang/**"]
-    paths: ["api/**", "cloudflare/**", "database/**", "tests/**", "wrangler.toml", "ujang.html", "public/ujang.html", ".github/workflows/cloudflare-worker-check.yml"]
+    paths: ["api/**", "cloudflare/**", "database/**", "supabase/**", "tests/**", "wrangler.toml", "ujang.html", "public/ujang.html", ".github/workflows/cloudflare-worker-check.yml"]
 
 jobs:
   syntax-and-worker-validation:
@@ -22,6 +22,8 @@ jobs:
             echo "Checking $file"
             node --input-type=module --check < "$file"
           done
+          echo "Checking public/social-ops-ui.js"
+          node --check public/social-ops-ui.js
       - name: Run runtime, worker, and RPC contract tests
         run: node --test tests/*.test.mjs
       - name: Validate Worker and Wrangler configuration
@@ -64,3 +66,5 @@ jobs:
         run: bash tests/access-isolation-integration.sh
       - name: Run PostgreSQL integration checks
         run: bash tests/postgres-integration.sh
+      - name: Verify UJANG social operations schema and RLS
+        run: bash tests/ujang-social-ops-migration.sh

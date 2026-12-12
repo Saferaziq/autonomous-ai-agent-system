@@ -27,7 +27,8 @@ const ALLOWED_TABLES = new Set([
   "ujang_tasks",
   "ujang_agents",
   "ujang_audit_logs",
-  "ujang_worker_heartbeats"
+  "ujang_worker_heartbeats",
+  "ujang_agent_events"
 ]);
 
 function table(env, name) {
@@ -55,6 +56,31 @@ async function db(env, name, query, options = {}) {
   try { data = raw ? JSON.parse(raw) : null; } catch { data = raw; }
   if (!response.ok) throw new Error(`SUPABASE_${response.status}: ${typeof data === "string" ? data : JSON.stringify(data)}`);
   return data;
+}
+
+async function writeAgentEvent(env, task, executionId, eventKey, eventType, summary, metadata = {}) {
+  try {
+    await db(env, "ujang_agent_events", "", {
+      method: "POST",
+      headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
+      body: {
+        owner_id: env.UJANG_OWNER_USER_ID,
+        task_id: task?.id || null,
+        agent_id: null,
+        correlation_id: executionId,
+        event_key: eventKey,
+        event_type: eventType,
+        actor_type: "WORKER",
+        actor_id: "CLOUDFLARE_AUTONOMOUS_EXECUTOR",
+        summary: String(summary || "").slice(0, 500),
+        metadata: { source: "cloudflare-worker", ...metadata },
+        occurred_at: new Date().toISOString()
+      }
+    });
+  } catch (error) {
+    // Trace failure is visible in Worker logs; never invent a persisted event.
+    console.error("AGENT_TRACE_WRITE_FAILED", eventKey, error.message);
+  }
 }
 
 async function writeHeartbeat(env, status) {
@@ -172,6 +198,9 @@ async function executeOneTask(env) {
     return;
   }
 
+  await writeAgentEvent(env, task, executionId, "task-received", "TASK_RECEIVED", "Task diterima oleh Cloudflare executor.");
+  await writeAgentEvent(env, task, executionId, "agent-started", "AGENT_STARTED", "Worker mulai memproses task; output tetap berstatus UNVERIFIED sampai QA terpisah.");
+
   try {
     const prompt = [
       "Anda adalah asisten eksekusi UJANG. Berikan hasil kerja teknis yang jujur dan dapat diperiksa.",
@@ -213,6 +242,7 @@ async function executeOneTask(env) {
       await writeHeartbeat(env, "IDLE");
       return;
     }
+    await writeAgentEvent(env, task, executionId, "draft-saved", "TASK_BLOCKED", "Draft AI tersimpan; menunggu eksekusi tindakan dan QA independen.", { provider: result.provider, model: result.model });
     await writeHeartbeat(env, "IDLE");
     console.log("TASK_AI_DRAFT_SAVED_UNVERIFIED", task.id, executionId, result.provider);
   } catch (error) {
@@ -241,6 +271,7 @@ async function executeOneTask(env) {
         await writeHeartbeat(env, "IDLE");
         return;
       }
+      await writeAgentEvent(env, task, executionId, retryScheduled ? "retry-scheduled" : "task-failed", retryScheduled ? "RETRY_SCHEDULED" : "TASK_FAILED", retryScheduled ? "Kegagalan sementara; retry dijadwalkan." : "Task gagal setelah batas retry tercapai.", { attempt: nextRetryCount, error: String(error.message || "Unknown").slice(0, 240) });
       console.log(retryScheduled ? "TASK_RETRY_SCHEDULED" : "TASK_RETRY_EXHAUSTED", task.id, nextRetryCount);
       await writeHeartbeat(env, retryScheduled ? "RETRY_WAIT" : "ERROR");
       return;
