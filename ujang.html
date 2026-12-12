@@ -2626,14 +2626,18 @@ async function loadDashboardData(client, ownerId, doc = document) {
 
         try {
           setThinkingRoad('processing', 'UJANG sedang memproses permintaan dengan AI.');
-          const explicit = prompt.trim().match(/^Jalankan\s+(connector_status|supabase_query|web_search)\b/i);
+          const explicit = prompt.trim().match(/^Jalankan\s+(connector_status|supabase_query|web_search|supabase_admin)\b/i);
           let reply;
           if (explicit && state.opMode !== 'friend') {
             const tool = explicit[1].toLowerCase();
             const table = prompt.match(/\bujang_(agents|tasks|skills|projects)\b/i)?.[0]?.toLowerCase();
-            const args = tool === 'supabase_query' ? {table:table||'',limit:3} : tool === 'web_search' ? {query:prompt.slice(explicit[0].length).trim()} : {};
+            const args = tool === 'supabase_query' ? {table:table||'',limit:3} : tool === 'web_search' ? {query:prompt.slice(explicit[0].length).trim()} : tool === 'supabase_admin' ? {action:prompt.slice(explicit[0].length).trim() || 'status'} : {};
             const result = await executeAgentTool(tool,args);
             reply = 'Tool '+tool+' | '+result.status+' | ID '+result.execution_id+' | HTTP '+(result.http_status??'N/A')+'\n'+(result.ok ? (Array.isArray(result.sample) ? 'Total data: '+result.total_rows+'\n'+result.sample.map(row=>[row.title||row.name||row.id,row.status,row.progress==null?'':String(row.progress)+'%'].filter(Boolean).join(' — ')).join('\n') : 'Permintaan berhasil diverifikasi sesuai cakupan tool.') : String(result.reason||'Eksekusi gagal.'));
+            if (tool === 'supabase_admin' && result.scope === 'UJANG_OWNER_DATA_API_ONLY') {
+              reply += '\nScope: '+result.scope+'\nTabel dapat diakses: '+result.count+'\nManagement API: NOT VERIFIED';
+              if(Array.isArray(result.checks)) reply += '\n'+result.checks.map(row=>row.table_name+' | HTTP '+row.http_status).join('\n');
+            }
             await logAudit('AGENT_TOOL',tool+' '+result.execution_id+' '+result.status,result.ok?'VERIFIED':'FAILED');
           } else if (photoPayload) {
             const {data:sessionData}=await state.supabase.auth.getSession();
