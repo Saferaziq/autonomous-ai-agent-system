@@ -83,17 +83,16 @@ export default async function handler(req,res) {
       return send(res,201,{ok:true,status:'WAITING_APPROVAL',provider,...approval});
     }
     if(action!=='send_approved') return send(res,400,{ok:false,status:'UNKNOWN_ACTION'});
-    const approvalId=safe(body.approval_id,120);
-    const payloadHash=hashPayload({provider,conversation_id:conversationId,content});
-    const consumed=await consumeApproval({sbUrl,sbAnon,bearer,ownerId:user.id,approvalId,payloadHash});
-    if(!consumed) return send(res,403,{ok:false,status:'APPROVAL_REQUIRED',reason:'Approval Owner tidak ada, kedaluwarsa, payload berbeda, atau sudah dipakai.'});
-
     if(provider==='WHATSAPP'){
       const latest=await rows(`${sbUrl}/rest/v1/ujang_social_messages?select=direction,provider_timestamp,created_at&owner_id=eq.${encodeURIComponent(user.id)}&conversation_id=eq.${encodeURIComponent(conversationId)}&order=created_at.desc&limit=50`,sbAnon,bearer);
       const inbound=latest.find(m=>m.direction==='INBOUND');
       const inboundAt=Date.parse(inbound?.provider_timestamp || inbound?.created_at || '');
       if(!inboundAt || Date.now()-inboundAt>24*60*60*1000) return send(res,403,{ok:false,status:'WHATSAPP_TEMPLATE_REQUIRED',reason:'Jendela layanan 24 jam telah berakhir. Balasan bebas diblokir; template resmi belum diaktifkan.'});
     }
+    const approvalId=safe(body.approval_id,120);
+    const payloadHash=hashPayload({provider,conversation_id:conversationId,content});
+    const consumed=await consumeApproval({sbUrl,sbAnon,bearer,ownerId:user.id,approvalId,payloadHash});
+    if(!consumed) return send(res,403,{ok:false,status:'APPROVAL_REQUIRED',reason:'Approval Owner tidak ada, kedaluwarsa, payload berbeda, atau sudah dipakai.'});
 
     const idempotencyKey='social-send:'+provider+':'+approvalId;
     const queued=await fetch(`${sbUrl}/rest/v1/ujang_social_messages?on_conflict=owner_id,idempotency_key`,{
@@ -130,10 +129,11 @@ export default async function handler(req,res) {
         if(!response.ok||data.ok!==true||!data.result?.message_id) throw new Error(data.description||'Telegram provider rejected message.');
         providerMessageId=String(data.result.message_id);
       }
-      await fetch(`${sbUrl}/rest/v1/ujang_social_messages?owner_id=eq.${encodeURIComponent(user.id)}&idempotency_key=eq.${encodeURIComponent(idempotencyKey)}`,{
+      const recorded = await fetch(`${sbUrl}/rest/v1/ujang_social_messages?owner_id=eq.${encodeURIComponent(user.id)}&idempotency_key=eq.${encodeURIComponent(idempotencyKey)}`,{
         method:'PATCH',headers:headers(sbAnon,bearer,{Prefer:'return=minimal'}),
         body:JSON.stringify({external_message_id:providerMessageId,delivery_status:'SENT',updated_at:new Date().toISOString()})
       });
+      if (!recorded.ok) return send(res,502,{ok:false,status:'SENT_BUT_NOT_RECORDED',provider,provider_message_id:providerMessageId,reason:'Provider mengirim pesan, tetapi status database belum tersinkron. Jangan kirim ulang; lakukan rekonsiliasi.'});
       await fetch(`${sbUrl}/rest/v1/ujang_social_conversations?id=eq.${encodeURIComponent(conversationId)}&owner_id=eq.${encodeURIComponent(user.id)}`,{
         method:'PATCH',headers:headers(sbAnon,bearer,{Prefer:'return=minimal'}),
         body:JSON.stringify({last_message_at:new Date().toISOString(),updated_at:new Date().toISOString()})
