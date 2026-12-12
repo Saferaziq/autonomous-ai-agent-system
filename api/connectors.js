@@ -8,6 +8,13 @@ function getVaultCipherKey() {
   return crypto.createHash('sha256').update(raw, 'utf8').digest();
 }
 
+function getLegacyVaultCipherKey() {
+  // Backward-compatible decryption only for records encrypted before the dedicated
+  // vault key was introduced. Never use the service-role credential for new writes.
+  const raw = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  return raw ? crypto.createHash('sha256').update(raw, 'utf8').digest() : null;
+}
+
 export function encryptSecret(plainText) {
   const key = getVaultCipherKey();
   if (!key) throw new Error('UJANG_VAULT_KEY khusus belum diset di Vercel. Service-role key tidak boleh dipakai sebagai kunci vault.');
@@ -25,13 +32,28 @@ export function encryptSecret(plainText) {
   };
 }
 
-export function decryptSecret(row) {
-  const key = getVaultCipherKey();
+function decryptSecretWithKey(row, key) {
   if (!key) return '';
   const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(row.iv_hex, 'hex'));
   decipher.setAuthTag(Buffer.from(row.auth_tag_hex, 'hex'));
   const dec = Buffer.concat([decipher.update(Buffer.from(row.encrypted_value, 'base64')), decipher.final()]);
   return dec.toString('utf8');
+}
+
+export function decryptSecret(row) {
+  const dedicated = getVaultCipherKey();
+  try {
+    if (dedicated) return decryptSecretWithKey(row, dedicated);
+  } catch {
+    // Fall through only to legacy ciphertext compatibility.
+  }
+  const legacy = getLegacyVaultCipherKey();
+  try {
+    if (legacy) return decryptSecretWithKey(row, legacy);
+  } catch {
+    // Never return ciphertext or raw crypto diagnostics to the caller.
+  }
+  return '';
 }
 
 function isSafeExternalUrl(urlStr) {
