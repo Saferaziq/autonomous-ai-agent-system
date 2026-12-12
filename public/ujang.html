@@ -2532,11 +2532,13 @@
         'live-office': 'Virtual AI Office 3D (22 Agen · 4 Zona)',
         chat: 'Command Console (Teks & Suara)',
         tasks: 'Task Manager & Verification',
-        workflows: 'Workflow Center & Visual Orchestration',\n        'workflow-studio': 'Workflow Studio · Node Editor',
+        workflows: 'Workflow Center & Visual Orchestration',
+        'workflow-studio': 'Workflow Studio · Node Editor',
         registry: '6. Agent Management & Master Registry',
         'agent-factory': '7. Agent Factory (Buat & Klasifikasi Entitas)',
         'skill-evo': '10. Skill Evolution & Performance',
-        'agent-perf': '11. Agent Performance & QA Telemetry',\n        'agent-traces': 'Agent Execution Trace',
+        'agent-perf': '11. Agent Performance & QA Telemetry',
+        'agent-traces': 'Agent Execution Trace',
         knowledge: '13. Knowledge Base & SOP Owner',
         memory: '14. Memory Center & Worker Outputs',
         connectors: 'Integrations, API Key Vault & Custom Connectors',
@@ -2557,8 +2559,10 @@
       else if (state.tab === 'live-office') renderLiveOffice(main);
       else if (state.tab === 'chat') renderChat(main);
       else if (state.tab === 'tasks') renderTasks(main);
-      else if (state.tab === 'workflows') renderWorkflowCenterPage(main);\n      else if (state.tab === 'workflow-studio') renderWorkflowStudioPage(main);
-      else if (state.tab === 'registry') renderRegistry(main);\n      else if (state.tab === 'agent-traces') renderAgentTracePage(main);
+      else if (state.tab === 'workflows') renderWorkflowCenterPage(main);
+      else if (state.tab === 'workflow-studio') renderWorkflowStudioPage(main);
+      else if (state.tab === 'registry') renderRegistry(main);
+      else if (state.tab === 'agent-traces') renderAgentTracePage(main);
       else if (state.tab === 'connectors') renderConnectorsPage(main);
       else if (state.tab === 'settings') renderSettings(main);
       else if (state.tab === 'mod-reg') renderV2ModulesPage(main);
@@ -4422,9 +4426,11 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
       { section:'DELIVERY', label:'Project Management', tab:'pm' },
       { section:'DELIVERY', label:'Proposals & Client Handover', tab:'proposal' },
       { section:'DELIVERY', label:'Finance & Profitability', tab:'finance' },
-      { section:'AUTONOMOUS OPERATIONS', label:'Agent Operations', tab:'registry' },\n      { section:'AUTONOMOUS OPERATIONS', label:'Agent Execution Trace', tab:'agent-traces' },
+      { section:'AUTONOMOUS OPERATIONS', label:'Agent Operations', tab:'registry' },
+      { section:'AUTONOMOUS OPERATIONS', label:'Agent Execution Trace', tab:'agent-traces' },
       { section:'AUTONOMOUS OPERATIONS', label:'Task & Evidence', tab:'tasks' },
-      { section:'AUTONOMOUS OPERATIONS', label:'Workflow Orchestration', tab:'workflows' },\n      { section:'AUTONOMOUS OPERATIONS', label:'Workflow Studio (Node Editor)', tab:'workflow-studio' },
+      { section:'AUTONOMOUS OPERATIONS', label:'Workflow Orchestration', tab:'workflows' },
+      { section:'AUTONOMOUS OPERATIONS', label:'Workflow Studio (Node Editor)', tab:'workflow-studio' },
       { section:'INTELLIGENCE', label:'Business Intelligence', tab:'agent-perf' },
       { section:'INTELLIGENCE', label:'Research Center', tab:'research' },
       { section:'KNOWLEDGE', label:'Memory & Company Knowledge', tab:'memory' },
