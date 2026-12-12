@@ -4668,7 +4668,6 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
 
     initSupabase().catch(() => { showLogin(); toast('Inisialisasi login gagal. Periksa koneksi dan coba kembali.', 'error'); });
   
-    let __navMode = 'modern';
     const MODERN_MENU_ITEMS = [
       { section:'DASHBOARD', label:'Dashboard Final — Data Preview', tab:'approved-data' },
       { section:'DASHBOARD', label:'Business Overview', tab:'home' },
@@ -4693,58 +4692,18 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
       { section:'SYSTEM', label:'Chat UJANG', tab:'chat' },
       { section:'SYSTEM', label:'Settings & Providers', tab:'settings' }
     ];
-    const V2_PAGES = [{"cat":"WORKSPACE","title":"Business Overview","tab":"home"},{"cat":"GROWTH","title":"Opportunity Center","tab":"biz-dash"},{"cat":"GROWTH","title":"Sales & CRM","tab":"crm"},{"cat":"GROWTH","title":"Sales Pipeline","tab":"sales"},{"cat":"MARKETING","title":"Marketing & Channel Integrations","tab":"connectors"},{"cat":"DELIVERY","title":"Project Management","tab":"pm"},{"cat":"DELIVERY","title":"Proposal Workspace","tab":"proposal"},{"cat":"FINANCE","title":"Finance & Profitability","tab":"finance"},{"cat":"AUTONOMY","title":"Agent Operations","tab":"registry"},{"cat":"AUTONOMY","title":"Agent Execution Trace","tab":"agent-traces"},{"cat":"AUTONOMY","title":"Task & Evidence","tab":"tasks"},{"cat":"AUTONOMY","title":"Workflow Orchestration","tab":"workflows"},{"cat":"AUTONOMY","title":"Workflow Studio (Node Editor)","tab":"workflow-studio"},{"cat":"INTELLIGENCE","title":"Business Intelligence","tab":"agent-perf"},{"cat":"INTELLIGENCE","title":"Research Center","tab":"research"},{"cat":"KNOWLEDGE","title":"Memory Center","tab":"memory"},{"cat":"KNOWLEDGE","title":"Knowledge Base & SOP","tab":"knowledge"},{"cat":"GOVERNANCE","title":"Security & QA","tab":"sec"},{"cat":"GOVERNANCE","title":"Audit Trail","tab":"logs"},{"cat":"SYSTEM","title":"UJANG Command Console","tab":"chat"},{"cat":"SYSTEM","title":"Settings & Providers","tab":"settings"}];
-
+    const V2_PAGES = MODERN_MENU_ITEMS.map(({section,label,tab})=>({cat:section,title:label,tab}));
     function renderDrawerNav(filter = '') {
       const box = document.getElementById('ccDrawerNav');
       if (!box) return;
-      const bMod = document.getElementById('btnNavModern');
-      const bAll = document.getElementById('btnNavAll42');
-      if (bAll && typeof V2_PAGES !== 'undefined') bAll.textContent = `Semua Menu (${V2_PAGES.length})`;
-      if (bMod && !bMod._wired) {
-        bMod._wired = true;
-        bMod.onclick = () => { __navMode = 'modern'; renderDrawerNav(document.getElementById('ccDrawerSearch')?.value || ''); };
-      }
-      if (bAll && !bAll._wired) {
-        bAll._wired = true;
-        bAll.onclick = () => { __navMode = 'all42'; renderDrawerNav(document.getElementById('ccDrawerSearch')?.value || ''); };
-      }
-      if (bMod && bAll) {
-        bMod.className = __navMode === 'modern' ? 'py-1 rounded-md bg-[#1A1D24] text-white font-semibold' : 'py-1 rounded-md bg-[#111318] text-slate-400 font-semibold';
-        bAll.className = __navMode === 'all42' ? 'py-1 rounded-md bg-[#1A1D24] text-white font-semibold' : 'py-1 rounded-md bg-[#111318] text-slate-400 font-semibold';
-      }
       const q = String(filter || '').trim().toLowerCase();
-      if (__navMode === 'modern' && !q) {
-        let lastSection = '';
-        box.innerHTML = MODERN_MENU_ITEMS.map(it => {
-          const active = state.tab === it.tab;
-          const heading = it.section !== lastSection ? (lastSection = it.section, `<div class="nf-nav-section">${it.section}</div>`) : '';
-          return heading + `<button type="button" data-dtab="${it.tab}" class="nf-nav-item ${active?'is-active':''}"><span class="nf-nav-item-label">${it.label}</span>${active?'<span class="nf-nav-active-dot"></span>':''}</button>`;
-        }).join('') + `<div class="nf-nav-console"><button type="button" data-dtab="chat">＋ New command <span>↗</span></button></div>`;
-        box.querySelectorAll('[data-dtab]').forEach(btn => {
-          btn.onclick = () => {
-            state.tab = btn.dataset.dtab;
-            renderNav();
-            renderView();
-            if (window.innerWidth < 1024 && typeof closeDrawer === 'function') closeDrawer();
-          };
-        });
-        return;
-      }
-      const groups = {};
-      (typeof V2_PAGES !== 'undefined' ? V2_PAGES : []).forEach(pg => {
-        if (q && !pg.title.toLowerCase().includes(q) && !pg.cat.toLowerCase().includes(q)) return;
-        if (!groups[pg.cat]) groups[pg.cat] = [];
-        groups[pg.cat].push(pg);
-      });
-      box.innerHTML = Object.entries(groups).map(([cat, list]) => `
-        <div class="pt-2 pb-1 px-2 text-[10px] font-bold tracking-wider text-slate-500 uppercase">${escapeHtml(cat)}</div>
-        ${list.map(pg => `
-          <button type="button" data-dtab="${pg.tab}" class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs text-left ${state.tab === pg.tab ? 'bg-[#1A1D24] text-white font-semibold' : 'text-slate-400 hover:text-white'}">
-            <span class="truncate">${escapeHtml(pg.title)}</span>
-          </button>
-        `).join('')}
-      `).join('') || '<div class="px-3 py-8 text-center text-xs text-slate-400">Tidak ada menu yang cocok dengan pencarian. Hapus kata kunci atau pilih Semua Menu.</div>';
+      let lastSection = '';
+      const items = MODERN_MENU_ITEMS.filter(it => !q || (it.label+' '+it.section).toLowerCase().includes(q));
+      box.innerHTML = items.map(it => {
+        const active = state.tab === it.tab;
+        const heading = it.section !== lastSection ? (lastSection = it.section, '<div class="nf-nav-section">'+escapeHtml(it.section)+'</div>') : '';
+        return heading+'<button type="button" data-dtab="'+escapeHtml(it.tab)+'" class="nf-nav-item '+(active?'is-active':'')+'"'+(active?' aria-current="page"':'')+'><span class="nf-nav-item-label">'+escapeHtml(it.label)+'</span>'+(active?'<span class="nf-nav-active-dot"></span>':'')+'</button>';
+      }).join('') || '<div class="px-3 py-8 text-center text-xs text-slate-400">Tidak ada menu yang cocok.</div>';
       box.querySelectorAll('[data-dtab]').forEach(btn => {
         btn.onclick = () => {
           state.tab = btn.dataset.dtab;
