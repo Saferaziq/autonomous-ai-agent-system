@@ -55,6 +55,77 @@
       await load();
     }
 
+    function renderWorkflowStudioPage(main) {
+      const palette = [
+        ['TRIGGER','Manual Trigger'],['WEBHOOK','Webhook'],['SCHEDULE','Schedule'],
+        ['AGENT','UJANG Agent'],['SOCIAL_ACTION','Social Action'],['HTTP','HTTP Request'],
+        ['IF','IF Condition'],['WAIT','Wait'],['OWNER_APPROVAL','Owner Approval'],
+        ['QA','Quality Gate'],['OUTPUT','Output']
+      ];
+      if (!Array.isArray(state.workflowStudioNodes)) state.workflowStudioNodes = [];
+      const nodes = state.workflowStudioNodes;
+      const selected = nodes.find(n => n.id === state.workflowStudioSelectedNode) || nodes[nodes.length - 1] || null;
+      main.innerHTML = `
+        <div class="space-y-3">
+          <section class="panel rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <div><h3 class="text-sm font-bold text-white">Workflow Studio · Node Editor</h3><p class="text-xs text-slate-400">Susun trigger, agent, kondisi, approval, QA dan output. Mode test hanya validasi struktur; tidak mengirim pesan atau menjalankan provider.</p></div>
+            <div class="flex flex-wrap gap-2"><button id="wfStudioValidate" class="px-3 py-2 rounded-lg bg-cyan-500/10 border border-cyan-400/30 text-cyan-200 text-xs font-bold">Validate / Test</button><button id="wfStudioSave" class="px-3 py-2 rounded-lg bg-emerald-500 text-slate-950 text-xs font-bold">Save Draft</button></div>
+          </section>
+          <div class="grid grid-cols-1 xl:grid-cols-[220px_minmax(0,1fr)_280px] gap-3">
+            <aside class="panel rounded-2xl p-3 space-y-2"><h4 class="text-xs font-bold text-white">NODE PALETTE</h4><p class="text-[10px] text-slate-500">Klik node untuk menambahkan ke canvas.</p>${palette.map(([type,label])=>`<button type="button" data-wf-add="${type}" class="w-full text-left rounded-lg panel-inset p-2 text-xs text-slate-200 hover:border-cyan-400/40 border border-transparent"><span class="text-cyan-300 font-mono mr-2">${type}</span>${label}</button>`).join('')}</aside>
+            <section class="panel rounded-2xl p-3 min-h-[440px] space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2"><div><input id="wfStudioName" value="${escapeHtml(state.workflowStudioName || 'New Workflow')}" class="bg-transparent text-sm font-bold text-white outline-none border-b border-slate-700 pb-1" aria-label="Workflow name"/><p class="text-[10px] text-slate-500 mt-1">Draft canvas · ${nodes.length} nodes · ${Math.max(0,nodes.length-1)} sequential connections</p></div><button id="wfStudioClear" class="text-[10px] text-rose-300 border border-rose-400/20 rounded-lg px-2 py-1">Clear Canvas</button></div>
+              <div id="wfStudioCanvas" class="min-h-[340px] rounded-xl border border-dashed border-slate-700 bg-slate-950/30 p-3 space-y-2">
+                ${nodes.length ? nodes.map((node,index)=>`<div><button type="button" data-wf-node="${node.id}" class="w-full text-left rounded-xl border p-3 ${state.workflowStudioSelectedNode===node.id?'border-cyan-400/60 bg-cyan-400/10':'border-slate-700 bg-slate-900/70'}"><div class="flex justify-between gap-2"><strong class="text-xs text-white">${index+1}. ${escapeHtml(node.label || node.type)}</strong><span class="text-[9px] text-cyan-200 font-mono">${escapeHtml(node.type)}</span></div><p class="text-[10px] text-slate-500 mt-1">${escapeHtml(node.description || 'Klik untuk konfigurasi node')}</p></button>${index<nodes.length-1?'<div class="text-center text-cyan-400 text-lg leading-6">↓</div>':''}</div>`).join('') : '<div class="h-72 flex items-center justify-center text-center text-xs text-slate-500">Canvas kosong. Tambahkan Trigger untuk memulai workflow.</div>'}
+              </div>
+              <div id="wfStudioResult" class="rounded-lg panel-inset p-3 text-[10px] text-slate-400">Belum ada hasil validasi.</div>
+            </section>
+            <aside class="panel rounded-2xl p-3 space-y-3"><h4 class="text-xs font-bold text-white">NODE CONFIGURATION</h4>${selected? `<div class="text-[10px] text-cyan-200 font-mono">${escapeHtml(selected.type)}</div><label class="block text-[10px] text-slate-300">Node label<input id="wfNodeLabel" value="${escapeHtml(selected.label || '')}" class="mt-1 w-full rounded-lg panel-inset p-2 text-xs text-white"/></label><label class="block text-[10px] text-slate-300">Configuration JSON<textarea id="wfNodeConfig" rows="7" class="mt-1 w-full rounded-lg panel-inset p-2 text-[10px] font-mono text-white">${escapeHtml(JSON.stringify(selected.config || {},null,2))}</textarea></label><div class="flex gap-2"><button id="wfNodeApply" class="flex-1 rounded-lg bg-cyan-500/15 text-cyan-200 py-2 text-[10px] font-bold">Apply</button><button id="wfNodeDelete" class="rounded-lg bg-rose-500/10 text-rose-300 px-3 py-2 text-[10px] font-bold">Delete</button></div>`:'<p class="text-[10px] text-slate-500">Pilih node di canvas untuk mengatur detailnya.</p>'}</aside>
+          </div>
+        </div>`;
+      const addNode = (type) => {
+        const id = 'node-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,6);
+        const label = palette.find(p=>p[0]===type)?.[1] || type;
+        state.workflowStudioNodes.push({id,type,label,description:'',config:{}});
+        state.workflowStudioSelectedNode=id;
+        renderWorkflowStudioPage(main);
+      };
+      document.querySelectorAll('[data-wf-add]').forEach(button=>button.onclick=()=>addNode(button.dataset.wfAdd));
+      document.querySelectorAll('[data-wf-node]').forEach(button=>button.onclick=()=>{state.workflowStudioSelectedNode=button.dataset.wfNode;renderWorkflowStudioPage(main);});
+      document.getElementById('wfStudioName').onchange=e=>{state.workflowStudioName=e.target.value.trim()||'New Workflow';};
+      document.getElementById('wfStudioClear').onclick=()=>{state.workflowStudioNodes=[];state.workflowStudioSelectedNode=null;state.workflowStudioRecordId=null;renderWorkflowStudioPage(main);};
+      document.getElementById('wfNodeApply')?.addEventListener('click',()=>{
+        const node=state.workflowStudioNodes.find(n=>n.id===state.workflowStudioSelectedNode);if(!node)return;
+        try{node.config=JSON.parse(document.getElementById('wfNodeConfig').value||'{}');node.label=document.getElementById('wfNodeLabel').value.trim()||node.type;renderWorkflowStudioPage(main);}
+        catch(error){toast('JSON konfigurasi tidak valid: '+error.message,'error');}
+      });
+      document.getElementById('wfNodeDelete')?.addEventListener('click',()=>{
+        state.workflowStudioNodes=state.workflowStudioNodes.filter(n=>n.id!==state.workflowStudioSelectedNode);state.workflowStudioSelectedNode=state.workflowStudioNodes.at(-1)?.id||null;renderWorkflowStudioPage(main);
+      });
+      document.getElementById('wfStudioValidate').onclick=()=>{
+        const list=state.workflowStudioNodes;const errors=[];
+        if(!list.length)errors.push('Tambahkan minimal satu node.');
+        if(list.length&& !['TRIGGER','WEBHOOK','SCHEDULE'].includes(list[0].type))errors.push('Node pertama harus Trigger, Webhook, atau Schedule.');
+        if(list.some(n=>n.type==='SOCIAL_ACTION')&&!list.some(n=>n.type==='OWNER_APPROVAL'))errors.push('Social Action wajib memiliki node Owner Approval.');
+        if(list.length&&list.at(-1).type!=='OUTPUT')errors.push('Tambahkan Output sebagai node terakhir.');
+        const box=document.getElementById('wfStudioResult');
+        box.innerHTML=errors.length?'<strong class="text-rose-300">VALIDATION FAILED</strong><ul class="list-disc pl-4 mt-2">'+errors.map(e=>'<li>'+escapeHtml(e)+'</li>').join('')+'</ul>':'<strong class="text-emerald-300">STRUCTURE VALID · LOCAL TEST ONLY</strong><p class="mt-1">Node dan urutan valid. Tidak ada API provider, webhook, pesan, atau publikasi yang dieksekusi.</p>';
+      };
+      document.getElementById('wfStudioSave').onclick=async()=>{
+        if(!state.user||!state.supabase)return toast('Login Owner diperlukan.','error');
+        const name=(document.getElementById('wfStudioName').value||'New Workflow').trim();
+        const key=(name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'workflow')+'-'+state.user.id.slice(0,8);
+        const definition={nodes:state.workflowStudioNodes,edges:state.workflowStudioNodes.slice(1).map((n,i)=>({from:state.workflowStudioNodes[i].id,to:n.id,type:'SEQUENCE'})),editor:'ujang-node-studio-v1'};
+        const payload={owner_id:state.user.id,workflow_key:key,name,version:1,status:'DRAFT',definition,updated_at:new Date().toISOString()};
+        const result=state.workflowStudioRecordId
+          ? await state.supabase.from('ujang_workflow_definitions').update({name,definition,updated_at:payload.updated_at}).eq('id',state.workflowStudioRecordId).eq('owner_id',state.user.id).select('id').single()
+          : await state.supabase.from('ujang_workflow_definitions').insert(payload).select('id').single();
+        if(result.error)return toast('Gagal menyimpan draft: '+result.error.message,'error');
+        state.workflowStudioRecordId=result.data?.id||state.workflowStudioRecordId;
+        toast('Workflow draft tersimpan. Belum aktif dan belum menjalankan node.','success');
+      };
+    }
+
     function renderWorkflowCenterPage(main) {
       const wfs = state.workflows || [];
       const filter = state.wfFilter || 'ALL';
@@ -2461,7 +2532,7 @@
         'live-office': 'Virtual AI Office 3D (22 Agen · 4 Zona)',
         chat: 'Command Console (Teks & Suara)',
         tasks: 'Task Manager & Verification',
-        workflows: 'Workflow Center & Visual Orchestration',
+        workflows: 'Workflow Center & Visual Orchestration',\n        'workflow-studio': 'Workflow Studio · Node Editor',
         registry: '6. Agent Management & Master Registry',
         'agent-factory': '7. Agent Factory (Buat & Klasifikasi Entitas)',
         'skill-evo': '10. Skill Evolution & Performance',
@@ -2486,7 +2557,7 @@
       else if (state.tab === 'live-office') renderLiveOffice(main);
       else if (state.tab === 'chat') renderChat(main);
       else if (state.tab === 'tasks') renderTasks(main);
-      else if (state.tab === 'workflows') renderWorkflowCenterPage(main);
+      else if (state.tab === 'workflows') renderWorkflowCenterPage(main);\n      else if (state.tab === 'workflow-studio') renderWorkflowStudioPage(main);
       else if (state.tab === 'registry') renderRegistry(main);\n      else if (state.tab === 'agent-traces') renderAgentTracePage(main);
       else if (state.tab === 'connectors') renderConnectorsPage(main);
       else if (state.tab === 'settings') renderSettings(main);
@@ -4353,7 +4424,7 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
       { section:'DELIVERY', label:'Finance & Profitability', tab:'finance' },
       { section:'AUTONOMOUS OPERATIONS', label:'Agent Operations', tab:'registry' },\n      { section:'AUTONOMOUS OPERATIONS', label:'Agent Execution Trace', tab:'agent-traces' },
       { section:'AUTONOMOUS OPERATIONS', label:'Task & Evidence', tab:'tasks' },
-      { section:'AUTONOMOUS OPERATIONS', label:'Workflow Orchestration', tab:'workflows' },
+      { section:'AUTONOMOUS OPERATIONS', label:'Workflow Orchestration', tab:'workflows' },\n      { section:'AUTONOMOUS OPERATIONS', label:'Workflow Studio (Node Editor)', tab:'workflow-studio' },
       { section:'INTELLIGENCE', label:'Business Intelligence', tab:'agent-perf' },
       { section:'INTELLIGENCE', label:'Research Center', tab:'research' },
       { section:'KNOWLEDGE', label:'Memory & Company Knowledge', tab:'memory' },
@@ -4363,7 +4434,7 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
       { section:'SYSTEM', label:'UJANG Command Chat', tab:'chat' },
       { section:'SYSTEM', label:'Settings & Providers', tab:'settings' }
     ];
-    const V2_PAGES = [{"cat":"WORKSPACE","title":"Business Overview","tab":"home"},{"cat":"GROWTH","title":"Opportunity Center","tab":"biz-dash"},{"cat":"GROWTH","title":"Sales & CRM","tab":"crm"},{"cat":"GROWTH","title":"Sales Pipeline","tab":"sales"},{"cat":"MARKETING","title":"Marketing & Channel Integrations","tab":"connectors"},{"cat":"DELIVERY","title":"Project Management","tab":"pm"},{"cat":"DELIVERY","title":"Proposal Workspace","tab":"proposal"},{"cat":"FINANCE","title":"Finance & Profitability","tab":"finance"},{"cat":"AUTONOMY","title":"Agent Operations","tab":"registry"},{"cat":"AUTONOMY","title":"Agent Execution Trace","tab":"agent-traces"},{"cat":"AUTONOMY","title":"Task & Evidence","tab":"tasks"},{"cat":"AUTONOMY","title":"Workflow Orchestration","tab":"workflows"},{"cat":"INTELLIGENCE","title":"Business Intelligence","tab":"agent-perf"},{"cat":"INTELLIGENCE","title":"Research Center","tab":"research"},{"cat":"KNOWLEDGE","title":"Memory Center","tab":"memory"},{"cat":"KNOWLEDGE","title":"Knowledge Base & SOP","tab":"knowledge"},{"cat":"GOVERNANCE","title":"Security & QA","tab":"sec"},{"cat":"GOVERNANCE","title":"Audit Trail","tab":"logs"},{"cat":"SYSTEM","title":"UJANG Command Console","tab":"chat"},{"cat":"SYSTEM","title":"Settings & Providers","tab":"settings"}];
+    const V2_PAGES = [{"cat":"WORKSPACE","title":"Business Overview","tab":"home"},{"cat":"GROWTH","title":"Opportunity Center","tab":"biz-dash"},{"cat":"GROWTH","title":"Sales & CRM","tab":"crm"},{"cat":"GROWTH","title":"Sales Pipeline","tab":"sales"},{"cat":"MARKETING","title":"Marketing & Channel Integrations","tab":"connectors"},{"cat":"DELIVERY","title":"Project Management","tab":"pm"},{"cat":"DELIVERY","title":"Proposal Workspace","tab":"proposal"},{"cat":"FINANCE","title":"Finance & Profitability","tab":"finance"},{"cat":"AUTONOMY","title":"Agent Operations","tab":"registry"},{"cat":"AUTONOMY","title":"Agent Execution Trace","tab":"agent-traces"},{"cat":"AUTONOMY","title":"Task & Evidence","tab":"tasks"},{"cat":"AUTONOMY","title":"Workflow Orchestration","tab":"workflows"},{"cat":"AUTONOMY","title":"Workflow Studio (Node Editor)","tab":"workflow-studio"},{"cat":"INTELLIGENCE","title":"Business Intelligence","tab":"agent-perf"},{"cat":"INTELLIGENCE","title":"Research Center","tab":"research"},{"cat":"KNOWLEDGE","title":"Memory Center","tab":"memory"},{"cat":"KNOWLEDGE","title":"Knowledge Base & SOP","tab":"knowledge"},{"cat":"GOVERNANCE","title":"Security & QA","tab":"sec"},{"cat":"GOVERNANCE","title":"Audit Trail","tab":"logs"},{"cat":"SYSTEM","title":"UJANG Command Console","tab":"chat"},{"cat":"SYSTEM","title":"Settings & Providers","tab":"settings"}];
 
     function renderDrawerNav(filter = '') {
       const box = document.getElementById('ccDrawerNav');
