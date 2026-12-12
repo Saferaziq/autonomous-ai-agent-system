@@ -8,7 +8,7 @@ jobs:
   regression:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Execute actual frontend functions with isolated fixtures
@@ -207,7 +207,7 @@ jobs:
   browser:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Install browser test dependency
