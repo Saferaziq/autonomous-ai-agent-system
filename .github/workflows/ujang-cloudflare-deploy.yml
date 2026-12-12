@@ -19,6 +19,37 @@ jobs:
       - name: Validate worker and stage only UJANG dashboard
         run: |
           node --check cloudflare/worker.mjs
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import subprocess, tempfile
+          class Scripts(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.active = False
+                  self.parts = []
+                  self.scripts = []
+              def handle_starttag(self, tag, attrs):
+                  a = dict(attrs)
+                  if tag == 'script':
+                      self.active = 'src' not in a and a.get('type','') in ('','text/javascript','application/javascript','module')
+                      self.parts = []
+              def handle_data(self, data):
+                  if self.active: self.parts.append(data)
+              def handle_endtag(self, tag):
+                  if tag == 'script' and self.active:
+                      self.scripts.append(''.join(self.parts))
+                      self.active = False
+          p = Scripts()
+          p.feed(Path('ujang.html').read_text())
+          assert any('async function executeAgentTool(' in x for x in p.scripts)
+          with tempfile.TemporaryDirectory() as d:
+              for i, script in enumerate(p.scripts):
+                  f = Path(d) / f'script-{i}.js'
+                  f.write_text(script)
+                  subprocess.run(['node','--check',str(f)],check=True)
+          print('PASS: inline JavaScript syntax and executor declaration')
+          PY
           mkdir -p .ujang-deploy-assets
           cp ujang.html .ujang-deploy-assets/
           python - <<'PY'
@@ -37,3 +68,16 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN"
           test -n "$CLOUDFLARE_ACCOUNT_ID"
           npx --yes wrangler@4.50.0 deploy
+      - name: Verify live dashboard matches deployed artifact
+        run: |
+          set -eu
+          url="https://autonomous-ai-agent-system.dinamis-id-shop.workers.dev/ujang.html"
+          for attempt in 1 2 3 4 5; do
+            if curl --fail --silent --show-error --max-time 30 -H 'Cache-Control: no-cache' "$url?qa=$GITHUB_SHA-$attempt" -o /tmp/ujang-live.html && cmp -s ujang.html /tmp/ujang-live.html; then
+              echo "PASS: live dashboard matches commit $GITHUB_SHA"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "FAIL: live dashboard differs from deployed artifact or is unreachable"
+          exit 1
