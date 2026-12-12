@@ -1840,9 +1840,20 @@
       document.getElementById('loginView').classList.add('hidden');
       document.getElementById('appShell').classList.remove('hidden');
       document.getElementById('ownerBadge').textContent = `Owner: ${user.email}`;
-      await refreshAllData();
+      state.stopStateUnknown = true;
+      state.schemaReady = false;
       renderNav(); renderDrawerNav();
-      renderView();
+      const main = document.getElementById('mainContent');
+      main.setAttribute('aria-busy','true');
+      main.innerHTML = '<div class="panel rounded-xl p-4" role="status">Memuat data Owner...</div>';
+      const initialTab = state.tab;
+      try {
+        await refreshAllData();
+      } finally {
+        main.removeAttribute('aria-busy');
+        if (state.user?.id === user.id && state.tab === initialTab && state.tab !== 'chat') renderView();
+        else if (state.user?.id === user.id && main.querySelector('[role="status"]')?.textContent === 'Memuat data Owner...') renderView();
+      }
     }
 
     async function loadLatestUjangConversation() {
