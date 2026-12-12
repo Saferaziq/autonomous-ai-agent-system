@@ -1511,7 +1511,7 @@
       const policy = evaluateActionPolicy(tool,args);
       if (!policy.allowed) return fail('BLOCKED',policy.reason);
       if (!['supabase_query','connector_status','web_search','gmail_list','gmail_read','drive_search','drive_read'].includes(tool) || policy.requireApproval) return fail('NOT_IMPLEMENTED','Executor tool ini belum dipulihkan; tidak ada aksi dijalankan.');
-      const columns = {ujang_agents:'id,name,status',ujang_tasks:'id,title,status',ujang_skills:'id,name,status'};
+      const columns = {ujang_agents:'id,name,status',ujang_tasks:'id,title,status',ujang_skills:'id,name,status',ujang_projects:'id,title,status,progress'};
       const table = String(args.table || '');
       if (tool === 'supabase_query' && !Object.prototype.hasOwnProperty.call(columns,table)) return fail('BLOCKED','Tabel tidak diizinkan pada executor read-only.');
       const limit = Math.min(50,Math.max(1,Math.trunc(Number(args.limit)||3)));
@@ -3048,10 +3048,10 @@
           let reply;
           if (explicit) {
             const tool = explicit[1].toLowerCase();
-            const table = prompt.match(/\bujang_(agents|tasks|skills)\b/i)?.[0]?.toLowerCase();
+            const table = prompt.match(/\bujang_(agents|tasks|skills|projects)\b/i)?.[0]?.toLowerCase();
             const args = tool === 'supabase_query' ? {table:table||'',limit:3} : tool === 'web_search' ? {query:prompt.slice(explicit[0].length).trim()} : {};
             const result = await executeAgentTool(tool,args);
-            reply = 'Tool '+tool+' | '+result.status+' | ID '+result.execution_id+' | HTTP '+(result.http_status??'N/A')+'\n'+JSON.stringify(result,null,2);
+            reply = 'Tool '+tool+' | '+result.status+' | ID '+result.execution_id+' | HTTP '+(result.http_status??'N/A')+'\n'+(result.ok ? (Array.isArray(result.sample) ? 'Total data: '+result.total_rows+'\n'+result.sample.map(row=>[row.title||row.name||row.id,row.status,row.progress==null?'':String(row.progress)+'%'].filter(Boolean).join(' — ')).join('\n') : 'Permintaan berhasil diverifikasi sesuai cakupan tool.') : String(result.reason||'Eksekusi gagal.'));
             await logAudit('AGENT_TOOL',tool+' '+result.execution_id+' '+result.status,result.ok?'VERIFIED':'FAILED');
           } else { reply = await callAiProvider(prompt); }
           setThinkingRoad('synthesis', 'Pemrosesan selesai. UJANG sedang menyiapkan jawaban.');
@@ -3133,7 +3133,7 @@ GUARDRAIL KEJUJURAN WAJIB:
 Memori Owner:\n${memCtx}${state.lastGoogleContext ? '\nKonteks Google Terakhir: ' + state.lastGoogleContext : ''}\nRekomendasi Skill: ${match.matchedSkills.map(s => `${s.skill_code} (${s.name})`).join(', ') || 'Umum'}.
 
 DAFTAR TOOL AKTIF (hanya satu JSON valid):
-- {"tool":"supabase_query","args":{"table":"ujang_agents|ujang_tasks|ujang_skills","limit":3}}
+- {"tool":"supabase_query","args":{"table":"ujang_agents|ujang_tasks|ujang_skills|ujang_projects","limit":3}}
 - {"tool":"connector_status","args":{}} (hanya menguji sesi Owner dan backend policy gate, bukan koneksi eksternal)
 - {"tool":"web_search","args":{"query":"kata kunci dan lokasi jika relevan"}}
 Untuk pencarian terdekat, gunakan lokasi yang diberikan Owner; jika tidak diketahui, tanyakan kota atau kecamatan. Jangan mengarang jarak atau lokasi. Tool lainnya belum tersedia. Jangan mengklaim eksekusi tanpa hasil tool. Status VERIFIED hanya boleh berdasarkan hasil tool pada giliran ini. Jangan menyimpulkan CORS, rate limit atau Engine Lock tanpa kode aktual.
