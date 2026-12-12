@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cancelTask, deleteRecord } from "../api/agent-runtime-actions.js";
+import { cancelTask, deleteRecord } from "../lib/ujang/agent-runtime-actions.js";
 
 const ownerId = "owner-123";
 const base = { sbUrl: "https://supabase.test", sbAnon: "anon-test", bearer: "owner-jwt" };

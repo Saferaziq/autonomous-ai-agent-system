@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { applyStrictCors, verifyOwnerSession, checkRuntimeStops } from './_security.js';
+import { applyStrictCors, verifyOwnerSession, checkRuntimeStops } from '../lib/ujang/security.js';
 
 function getVaultCipherKey() {
   const raw = String(process.env.UJANG_VAULT_KEY || '').trim();
