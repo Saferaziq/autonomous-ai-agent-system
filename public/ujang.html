@@ -3,7 +3,7 @@
 <head>
 <meta name="ujang-release" content="executor-recovery-r4">
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NexaFlow Autonomous Business Command Center — UJANG Core</title>
   <meta name="theme-color" content="#0f172a" />
   <link rel="manifest" href="./manifest-ujang.json" />
@@ -423,9 +423,6 @@
       --header-h: 56px;
     }
     body {
-      font-family: var(--font-sans);
-      background: var(--bg-void) !important;
-      color: var(--text) !important;
       overflow-x: hidden;
     }
     .font-mono { font-family: var(--font-mono); }
@@ -465,38 +462,33 @@
     .nf-stage { min-width: 104px; flex: 1 1 104px; border: 1px solid rgba(148,163,184,.14); background: rgba(17,24,39,.68); border-radius: 12px; padding: 10px 12px; }
     .nf-stage small { display:block; color:#64748B; font-size:9px; letter-spacing:.1em; font-weight:700; }
     .nf-stage strong { display:block; color:#E5E7EB; font-size:11px; margin-top:4px; }
-    #mainContent { max-width: 1440px; }
     @media (max-width: 640px) { #mainContent { padding-left: 12px; padding-right: 12px; } .nf-kpi { min-height: 100px; } }
   
 
-    :root{
-      --os-bg:#0A1128;--os-sidebar:#121E3A;--os-panel:#121E3A;--os-panel-2:#182747;
-      --os-line:rgba(169,190,203,.13);--os-ink:#edf3f5;--os-muted:#9aabb4;--os-faint:#70838e;
-      --os-teal:#D4AF37;--os-teal-soft:rgba(212,175,55,.12);--os-gold:#D4AF37;
+    :root{--os-sidebar:#121E3A;--os-faint:#70838e;--os-teal-soft:rgba(212,175,55,.12);--os-gold:#D4AF37;
       --os-red:#e87979;--os-shadow:0 16px 42px rgba(0,0,0,.17);
       --os-sidebar-w:250px;
     }
-    html,body{min-height:100%;background:var(--os-bg)!important}
-    body{color:var(--os-ink)!important;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif!important;letter-spacing:0}
+    html, body{min-height:100%}
+    body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif!important;letter-spacing:0}
     #appShell{padding-left:var(--os-sidebar-w)!important;min-height:100vh;background:var(--os-bg)!important}
     #ccDrawer{width:var(--os-sidebar-w)!important;background:var(--os-sidebar)!important;border-right:1px solid var(--os-line)!important;box-shadow:10px 0 36px rgba(0,0,0,.12)!important;padding:0!important}
     #ccDrawer>div:first-child{min-height:92px;padding:22px 21px 18px!important;border-color:var(--os-line)!important}
-    .nf-brand-mark,.nf-header-mark{display:grid;place-items:center;background:linear-gradient(145deg,#D4AF37,#B8860B);color:#09201d;font-weight:900;letter-spacing:-.07em}
+    .nf-brand-mark, .nf-header-mark{display:grid;place-items:center;background:linear-gradient(145deg,#D4AF37,#B8860B);color:#09201d;font-weight:900;letter-spacing:-.07em}
     .nf-brand-mark{width:42px;height:42px;border-radius:13px;font-size:13px;box-shadow:0 8px 20px rgba(65,171,151,.15)}
     .nf-brand-name{font-size:15px;font-weight:800;letter-spacing:-.035em;color:#f0f5f4}
-    .nf-brand-subtitle{font-size:8px;letter-spacing:.2em;font-weight:800;color:#81959b;margin-top:3px}
+    .nf-brand-subtitle{letter-spacing:.2em;font-weight:800;color:#81959b;margin-top:3px}
     #ccDrawer>div:nth-child(2){padding:17px 15px 12px!important;border-color:var(--os-line)!important;display:flex;flex-direction:column;gap:12px}
     .nf-nav-search-wrap{height:42px;display:flex;align-items:center;gap:8px;padding:0 10px;border:1px solid var(--os-line);border-radius:10px;background:#111e28;color:var(--os-muted)}
     .nf-nav-search-wrap .nf-search-icon{font-size:19px;line-height:1;color:#8fa7aa}
-    #ccDrawerSearch{height:38px!important;min-height:38px!important;padding:0!important;border:0!important;outline:0!important;background:transparent!important;color:var(--os-ink)!important;font-size:11px!important;box-shadow:none!important}
-    #ccDrawerSearch::placeholder{color:#748790}
+    #ccDrawerSearch{height:38px!important;min-height:38px!important;padding:0!important;border:0!important;outline:0!important;background:transparent!important;box-shadow:none!important}
     .nf-nav-search-wrap kbd{font:9px ui-monospace,monospace;color:#7d929b;border:1px solid var(--os-line);border-radius:5px;padding:3px 5px;white-space:nowrap}
-    .nf-nav-caption{font-size:8px;letter-spacing:.18em;font-weight:800;color:#71868d;padding:3px 3px 0}
-    #btnNavModern,#btnNavAll42{display:none!important}
+    .nf-nav-caption{letter-spacing:.18em;font-weight:800;color:#71868d;padding:3px 3px 0}
+    #btnNavModern, #btnNavAll42{display:none!important}
     #ccDrawerNav{padding:11px 13px 16px!important;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#2c4149 transparent}
-    .nf-nav-section{padding:19px 10px 7px!important;color:#6f858b!important;font-size:8px!important;letter-spacing:.18em!important;font-weight:850!important}
+    .nf-nav-section{padding:19px 10px 7px!important;color:#6f858b!important;letter-spacing:.18em!important;font-weight:850!important}
     .nf-nav-section:first-child{padding-top:7px!important}
-    .nf-nav-item{width:100%;min-height:42px;display:flex;align-items:center;justify-content:space-between;text-align:left;padding:10px 12px!important;margin:2px 0!important;border:1px solid transparent!important;border-radius:9px!important;color:#a5b4b8!important;font-size:11px!important;font-weight:580!important;letter-spacing:.005em;transition:background .16s,border-color .16s,color .16s!important}
+    .nf-nav-item{width:100%;min-height:42px;display:flex;align-items:center;justify-content:space-between;text-align:left;padding:10px 12px!important;margin:2px 0!important;border:1px solid transparent!important;border-radius:9px!important;color:#a5b4b8!important;font-weight:580!important;letter-spacing:.005em;transition:background .16s,border-color .16s,color .16s!important}
     .nf-nav-item:hover{background:#172731!important;border-color:rgba(143,181,177,.08)!important;color:#eff7f4!important;transform:none!important}
     .nf-nav-item.is-active{background:linear-gradient(90deg,rgba(75,163,147,.18),rgba(75,163,147,.055))!important;border-color:rgba(98,200,178,.15)!important;color:#bcebe0!important;box-shadow:inset 2px 0 var(--os-teal)!important}
     .nf-nav-active-dot{width:6px;height:6px;border-radius:50%;background:var(--os-teal);box-shadow:0 0 10px rgba(98,200,178,.5)}
@@ -505,41 +497,40 @@
     #ccDrawer>div:last-child{padding:14px 15px 17px!important;border-color:var(--os-line)!important;background:rgba(5,12,17,.14)}
     .nf-owner-control{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid rgba(217,183,121,.18);border-radius:10px;background:rgba(217,183,121,.055)}
     .nf-owner-control-mark{width:28px;height:28px;display:grid;place-items:center;border-radius:8px;background:rgba(217,183,121,.12);color:var(--os-gold);font-size:14px}
-    .nf-owner-control b,.nf-owner-control small{display:block}
-    .nf-owner-control b{font-size:8px;letter-spacing:.15em;color:#e2c895}
-    .nf-owner-control small{font-size:9px;color:#91a0a5;margin-top:3px}
-    .nf-sidebar-foot{display:flex;justify-content:space-between;align-items:center;padding:12px 2px 0;color:#667b82;font-size:7px;letter-spacing:.14em;font-weight:800}
+    .nf-owner-control b, .nf-owner-control small{display:block}
+    .nf-owner-control b{letter-spacing:.15em;color:#e2c895}
+    .nf-owner-control small{color:#91a0a5;margin-top:3px}
+    .nf-sidebar-foot{display:flex;justify-content:space-between;align-items:center;padding:12px 2px 0;color:#667b82;letter-spacing:.14em;font-weight:800}
     .nf-sidebar-foot b{color:#8fa5a7;font:9px ui-monospace,monospace}
     #appShell>header{height:76px;min-height:76px;padding:0 34px!important;display:flex;align-items:center;gap:18px;background:rgba(11,17,24,.92)!important;border-bottom:1px solid var(--os-line)!important;box-shadow:none!important;backdrop-filter:blur(18px)}
     .nf-header-mark{width:38px;height:38px;border-radius:11px;font-size:11px}
-    .nf-header-context{font-size:8px;font-weight:850;letter-spacing:.16em;color:#7e9298;margin-bottom:4px}
+    .nf-header-context{font-weight:850;letter-spacing:.16em;color:#7e9298;margin-bottom:4px}
     .nf-header-context span{color:#49635f;padding:0 5px}
     #pageTitle{font-size:14px!important;font-weight:760!important;letter-spacing:-.025em!important;color:var(--os-ink)!important}
-    #ownerBadge{font-family:Inter,system-ui,sans-serif!important;font-size:9px!important;color:#87999f!important;margin-top:2px}
+    #ownerBadge{font-family:Inter,system-ui,sans-serif!important;color:#87999f!important;margin-top:2px}
     .nf-command-shortcut{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;border:1px solid rgba(98,200,178,.28);border-radius:8px;background:var(--os-teal-soft);color:#b9e8dd;font-size:10px;font-weight:750}
     #btnThemeToggle{height:34px;padding:0 10px!important;border-radius:8px!important;border:1px solid var(--os-line)!important;background:#14212a!important;color:#c2d0d1!important;font-size:10px!important}
-    #systemStatusPill{font-size:8px!important;letter-spacing:.12em!important;border-radius:7px!important;padding:7px 10px!important}
+    #systemStatusPill{letter-spacing:.12em!important;border-radius:7px!important;padding:7px 10px!important}
     #emergencyStopMobile{height:34px;padding:0 12px!important;border-radius:8px!important;background:#8f343b!important;box-shadow:none!important;font-size:9px!important;letter-spacing:.08em}
     #btnToggleDrawer{height:34px;border-radius:8px!important;background:#172630!important;border:1px solid var(--os-line)!important;color:#d5e0df!important;font-size:9px!important}
     #mainContent{width:100%;max-width:1680px!important;padding:30px 36px 56px!important;margin:0 auto!important;display:flex;flex-direction:column;gap:22px}
     #previewBanner{margin:14px 36px 0!important;border-radius:9px!important}
     #emergencyBanner{font-size:11px}
-    #mainContent h1,#mainContent h2,#mainContent h3,#mainContent h4{font-family:Inter,system-ui,sans-serif!important;letter-spacing:-.03em}
-    #mainContent .panel,#mainContent .panel-inset{background:var(--os-panel)!important;border:1px solid var(--os-line)!important;border-radius:12px!important;box-shadow:none!important;color:var(--os-ink)!important}
-    #mainContent input:not([type=checkbox]):not([type=radio]),#mainContent select,#mainContent textarea{min-height:39px;padding:9px 11px!important;border:1px solid var(--os-line)!important;border-radius:8px!important;background:#172530!important;color:#edf3f2!important;font-size:11px!important;box-shadow:none!important}
-    #mainContent input::placeholder,#mainContent textarea::placeholder{color:#819198!important}
+    #mainContent h1, #mainContent h2, #mainContent h3, #mainContent h4{font-family:Inter,system-ui,sans-serif!important;letter-spacing:-.03em}
+    #mainContent .panel, #mainContent .panel-inset{background:var(--os-panel)!important;border:1px solid var(--os-line)!important;border-radius:12px!important;box-shadow:none!important;color:var(--os-ink)!important}
+    #mainContent input:not([type=checkbox]):not([type=radio]), #mainContent select, #mainContent textarea{min-height:39px;padding:9px 11px!important;border:1px solid var(--os-line)!important;border-radius:8px!important;background:#172530!important;box-shadow:none!important}
     #mainContent button{border-radius:8px}
-    #mainContent table{width:100%;border-collapse:separate;border-spacing:0;font-size:10px}
-    #mainContent thead th{padding:12px 13px!important;background:#172530!important;color:#9eb0b2!important;border-bottom:1px solid var(--os-line)!important;font-size:8px!important;letter-spacing:.12em!important;font-weight:800!important}
+    #mainContent table{width:100%;border-collapse:separate;border-spacing:0}
+    #mainContent thead th{padding:12px 13px!important;background:#172530!important;border-bottom:1px solid var(--os-line)!important;letter-spacing:.12em!important;font-weight:800!important}
     #mainContent tbody td{padding:11px 13px!important;border-bottom:1px solid var(--os-line)!important;color:#b5c2c3}
     #mainContent tbody tr:hover{background:rgba(98,200,178,.035)!important}
     #mainContent .nf-welcome{padding:30px 32px!important;border:1px solid var(--os-line)!important;border-radius:13px!important;background:linear-gradient(112deg,#14272d 0%,#15232b 55%,#18232b 100%)!important;box-shadow:none!important}
     #mainContent .nf-welcome h1{font-size:29px!important;font-weight:780!important;color:#f1f7f5!important}
-    #mainContent .nf-eyebrow,#mainContent .nf-section-kicker,#mainContent .nf-panel-label{color:#84aaa4!important;letter-spacing:.16em!important}
-    #mainContent .nf-business-card,#mainContent .nf-panel,#mainContent .nf-module-card{background:var(--os-panel)!important;border:1px solid var(--os-line)!important;border-radius:11px!important;box-shadow:none!important}
+    #mainContent .nf-eyebrow, #mainContent .nf-section-kicker, #mainContent .nf-panel-label{color:#84aaa4!important;letter-spacing:.16em!important}
+    #mainContent .nf-business-card, #mainContent .nf-panel, #mainContent .nf-module-card{background:var(--os-panel)!important;border:1px solid var(--os-line)!important;border-radius:11px!important;box-shadow:none!important}
     #mainContent .nf-business-card{min-height:138px;padding:17px!important}
     #mainContent .nf-business-card>strong{font-size:20px!important}
-    #mainContent .nf-business-card>p,#mainContent .nf-data-note{color:var(--os-muted)!important}
+    #mainContent .nf-business-card>p, #mainContent .nf-data-note{color:var(--os-muted)!important}
     #mainContent .nf-card-top{color:#a0b1b4!important}
     #mainContent .nf-card-top i{color:var(--os-teal)!important}
     #mainContent .nf-card-foot{color:#708b8a!important}
@@ -555,27 +546,20 @@
     #mainContent .nf-primary-action{background:var(--os-teal)!important;color:#09211d!important;box-shadow:none!important}
     #mainContent .nf-secondary-action{border:1px solid var(--os-line)!important;background:#1a2a33!important;color:#d7e2df!important}
     #mainContent .nf-text-link{color:#8ed6c6!important}
-    #mainContent .text-white{color:var(--os-ink)!important}
-    #mainContent .text-slate-400,#mainContent .text-zinc-400,#mainContent .text-slate-500{color:var(--os-muted)!important}
-    #mainContent .text-slate-300,#mainContent .text-zinc-300{color:#c0cdce!important}
-    #mainContent .bg-\[\#0A1128\],#mainContent .bg-\[\#0A1128\]{background:var(--os-bg)!important}
-    #mainContent .bg-\[\#121E3A\],#mainContent .bg-\[\#182747\]{background:var(--os-panel)!important}
+    #mainContent .bg-\[\#0A1128\]{background:var(--os-bg)!important}
+    #mainContent .bg-\[\#121E3A\], #mainContent .bg-\[\#182747\]{background:var(--os-panel)!important}
     #mainContent .border-\[\#2D4270\]{border-color:var(--os-line)!important}
     #mobileNav{background:rgba(14,23,32,.96)!important;border:1px solid var(--os-line)!important;border-radius:13px!important;box-shadow:0 10px 30px rgba(0,0,0,.28)!important}
-    #mobileNav button{border-radius:9px!important;font-size:8px!important}
-    body[data-nf-theme="light"]{
-      --os-bg:#F8FAFC;--os-sidebar:#fbfcfa;--os-panel:#fff;--os-panel-2:#f3f7f5;
-      --os-line:rgba(43,68,65,.14);--os-ink:#1b302d;--os-muted:#607570;--os-faint:#82938f;
-      --os-shadow:0 12px 32px rgba(32,60,53,.06);
-      background:var(--os-bg)!important;color:var(--os-ink)!important
+    #mobileNav button{border-radius:9px!important;font-size:11px!important;color:var(--os-muted)!important;min-height:44px}
+    #mobileNav button[aria-current]{background:var(--os-panel-2)!important;color:var(--os-ink)!important}
+    body[data-nf-theme="light"]{--os-sidebar:#fbfcfa;
+      --os-shadow:0 12px 32px rgba(32,60,53,.06)
     }
     body[data-nf-theme="light"] #appShell{background:var(--os-bg)!important}
-    body[data-nf-theme="light"] #ccDrawer{background:var(--os-sidebar)!important}
-    body[data-nf-theme="light"] #ccDrawer>div:first-child,body[data-nf-theme="light"] #ccDrawer>div:nth-child(2),body[data-nf-theme="light"] #ccDrawer>div:last-child{border-color:var(--os-line)!important}
+    body[data-nf-theme="light"] #ccDrawer>div:first-child, body[data-nf-theme="light"] #ccDrawer>div:nth-child(2), body[data-nf-theme="light"] #ccDrawer>div:last-child{border-color:var(--os-line)!important}
     body[data-nf-theme="light"] .nf-brand-name{color:#1b302d}
-    body[data-nf-theme="light"] .nf-brand-subtitle,body[data-nf-theme="light"] .nf-nav-caption{color:#748783}
+    body[data-nf-theme="light"] .nf-brand-subtitle, body[data-nf-theme="light"] .nf-nav-caption{color:#748783}
     body[data-nf-theme="light"] .nf-nav-search-wrap{background:#f3f7f5;border-color:var(--os-line)}
-    body[data-nf-theme="light"] #ccDrawerSearch{color:#203b36!important}
     body[data-nf-theme="light"] #ccDrawerSearch::placeholder{color:#82938e}
     body[data-nf-theme="light"] .nf-nav-section{color:#758984!important}
     body[data-nf-theme="light"] .nf-nav-item{color:#50645f!important}
@@ -585,39 +569,34 @@
     body[data-nf-theme="light"] .nf-owner-control b{color:#856a36}
     body[data-nf-theme="light"] .nf-owner-control small{color:#687b74}
     body[data-nf-theme="light"] .nf-sidebar-foot{color:#82938e}
-    body[data-nf-theme="light"] #appShell>header{background:rgba(251,252,250,.94)!important;border-color:var(--os-line)!important}
+    body[data-nf-theme="light"] #appShell>header{border-color:var(--os-line)!important}
     body[data-nf-theme="light"] .nf-header-context{color:#738780}
     body[data-nf-theme="light"] #pageTitle{color:#1b302d!important}
     body[data-nf-theme="light"] #ownerBadge{color:#667a74!important}
     body[data-nf-theme="light"] .nf-command-shortcut{background:#e6f5ef;color:#B8860B;border-color:#cbe9dc}
-    body[data-nf-theme="light"] #btnThemeToggle,body[data-nf-theme="light"] #btnToggleDrawer{background:#f1f5f3!important;color:#36514a!important;border-color:var(--os-line)!important}
-    body[data-nf-theme="light"] #mainContent .panel,body[data-nf-theme="light"] #mainContent .panel-inset{background:#fff!important;color:#1b302d!important;border-color:var(--os-line)!important}
-    body[data-nf-theme="light"] #mainContent input:not([type=checkbox]):not([type=radio]),body[data-nf-theme="light"] #mainContent select,body[data-nf-theme="light"] #mainContent textarea{background:#f7faf8!important;color:#203b36!important;border-color:var(--os-line)!important}
-    body[data-nf-theme="light"] #mainContent input::placeholder,body[data-nf-theme="light"] #mainContent textarea::placeholder{color:#84958f!important}
+    body[data-nf-theme="light"] #btnThemeToggle, body[data-nf-theme="light"] #btnToggleDrawer{background:#f1f5f3!important;color:#36514a!important;border-color:var(--os-line)!important}
+    body[data-nf-theme="light"] #mainContent .panel, body[data-nf-theme="light"] #mainContent .panel-inset{color:#1b302d!important;border-color:var(--os-line)!important}
+    body[data-nf-theme="light"] #mainContent input:not([type=checkbox]):not([type=radio]), body[data-nf-theme="light"] #mainContent select, body[data-nf-theme="light"] #mainContent textarea{color:#203b36!important;border-color:var(--os-line)!important}
+    body[data-nf-theme="light"] #mainContent input::placeholder, body[data-nf-theme="light"] #mainContent textarea::placeholder{color:#84958f!important}
     body[data-nf-theme="light"] #mainContent thead th{background:#f0f5f2!important;color:#60756e!important}
     body[data-nf-theme="light"] #mainContent tbody td{color:#50645f!important}
     body[data-nf-theme="light"] #mainContent .nf-welcome{background:linear-gradient(112deg,#e2f1ec,#f1f7f3 58%,#edf2ed)!important}
     body[data-nf-theme="light"] #mainContent .nf-welcome h1{color:#1a3831!important}
-    body[data-nf-theme="light"] #mainContent .nf-welcome-copy>p,body[data-nf-theme="light"] #mainContent .nf-owner-line small{color:#60756e!important}
+    body[data-nf-theme="light"] #mainContent .nf-welcome-copy>p, body[data-nf-theme="light"] #mainContent .nf-owner-line small{color:#60756e!important}
     body[data-nf-theme="light"] #mainContent .nf-owner-line b{color:#29463e!important}
-    body[data-nf-theme="light"] #mainContent .nf-business-card,body[data-nf-theme="light"] #mainContent .nf-panel,body[data-nf-theme="light"] #mainContent .nf-module-card{background:#fff!important}
+    body[data-nf-theme="light"] #mainContent .nf-module-card{background:#fff!important}
     body[data-nf-theme="light"] #mainContent .nf-task-stats>div{background:#f3f7f5!important}
     body[data-nf-theme="light"] #mainContent .nf-module-copy b{color:#1b302d!important}
-    body[data-nf-theme="light"] #mainContent .nf-module-copy small,body[data-nf-theme="light"] #mainContent .nf-data-note{color:#60756e!important}
-    body[data-nf-theme="light"] #mainContent .text-white{color:#1b302d!important}
-    body[data-nf-theme="light"] #mainContent .text-slate-400,body[data-nf-theme="light"] #mainContent .text-zinc-400,body[data-nf-theme="light"] #mainContent .text-slate-500{color:#60756e!important}
-    body[data-nf-theme="light"] #mainContent .text-slate-300,body[data-nf-theme="light"] #mainContent .text-zinc-300{color:#405851!important}
-    body[data-nf-theme="light"] #mainContent .bg-\[\#0A1128\],body[data-nf-theme="light"] #mainContent .bg-\[\#0A1128\]{background:#F8FAFC!important}
-    body[data-nf-theme="light"] #mainContent .bg-\[\#121E3A\],body[data-nf-theme="light"] #mainContent .bg-\[\#182747\]{background:#fff!important}
+    body[data-nf-theme="light"] #mainContent .nf-module-copy small, body[data-nf-theme="light"] #mainContent .nf-data-note{color:#60756e!important}
+    body[data-nf-theme="light"] #mainContent .bg-\[\#0A1128\]{background:#F8FAFC!important}
+    body[data-nf-theme="light"] #mainContent .bg-\[\#121E3A\], body[data-nf-theme="light"] #mainContent .bg-\[\#182747\]{background:#fff!important}
     body[data-nf-theme="light"] #mainContent .border-\[\#2D4270\]{border-color:var(--os-line)!important}
     body[data-nf-theme="light"] #mobileNav{background:rgba(251,252,250,.97)!important;border-color:var(--os-line)!important}
-    @media(max-width:1100px){
-      #appShell{padding-left:0!important}
+    @media(max-width:1023px){
       #ccDrawer{width:min(310px,88vw)!important}
       #mainContent{padding:24px 22px 48px!important}
     }
     @media(max-width:700px){
-      #appShell>header{height:66px;min-height:66px;padding:0 13px!important}
       .nf-header-context{display:none}
       .nf-header-mark{width:34px;height:34px}
       .nf-command-shortcut{width:34px;padding:0;justify-content:center}
@@ -626,61 +605,53 @@
       #mainContent .nf-welcome{padding:22px 18px!important;align-items:flex-start;flex-direction:column}
       #mainContent .nf-welcome h1{font-size:24px!important}
       #mainContent .nf-business-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-      #mainContent .nf-ops-grid,#mainContent .nf-bottom-grid{grid-template-columns:1fr}
+      #mainContent .nf-ops-grid, #mainContent .nf-bottom-grid{grid-template-columns:1fr}
       #mainContent .nf-module-grid{grid-template-columns:1fr}
       #mainContent .nf-section-heading{align-items:flex-start;flex-direction:column}
       #mainContent .nf-business-card{min-height:125px;padding:13px!important}
       #mainContent .nf-business-card>strong{font-size:16px!important}
       #previewBanner{margin:10px 13px 0!important}
     }
-    @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+    @media(prefers-reduced-motion:reduce){*, *::before, *::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
   
 
-    @media(min-width:1024px){body[data-sidebar-collapsed="true"] #ccDrawer{display:none!important}body[data-sidebar-collapsed="true"] #appShell{padding-left:0!important}#btnToggleDrawer,#btnCloseDrawer{display:inline-flex!important}#ccDrawerBackdrop{display:none!important}}
+    @media(min-width:1024px){body[data-sidebar-collapsed="true"] #ccDrawer{display:none!important}body[data-sidebar-collapsed="true"] #appShell{padding-left:0!important}#btnToggleDrawer, #btnCloseDrawer{display:inline-flex!important}#ccDrawerBackdrop{display:none!important}}
 
-    @media (min-width:1024px) and (max-width:1100px) {
-      #appShell { padding-left:var(--os-sidebar-w)!important; }
-      #ccDrawer { display:flex!important; width:var(--os-sidebar-w)!important; }
-    }
-    @media (max-width:1023px) {
-      #appShell { padding-left:0!important; }
-      #ccDrawer { width:min(310px,88vw)!important; }
-    }
     #loginView h1 { letter-spacing:.035em!important; }
   
 
     :root{color-scheme:dark;--os-bg:#0A1128;--os-panel:#121E3A;--os-panel-2:#182747;--os-ink:#f1f5f7;--os-body:#d0dbe0;--os-muted:#a6b6bf;--os-line:#2D4270;--os-placeholder:#9aabb4;--os-teal:#D4AF37}
-    body[data-nf-theme="light"]{color-scheme:light;--os-bg:#F8FAFC;--os-panel:#fff;--os-panel-2:#f3f7f5;--os-ink:#172b29;--os-body:#304944;--os-muted:#526b64;--os-line:#cbd8d2;--os-placeholder:#647b73;--os-teal:#B8860B}
-    html,body{background:var(--os-bg)!important;color:var(--os-ink)!important}
+    body[data-nf-theme="light"]{--os-body:#304944;--os-placeholder:#647b73;--os-teal:#B8860B}
+    html, body{background:var(--os-bg)!important;color:var(--os-ink)!important}
     body{font-size:14px;line-height:1.55}
     #mainContent{color:var(--os-body)!important}
-    #mainContent p,#mainContent label,#mainContent li{color:var(--os-body)}
-    #mainContent .text-white,#mainContent [class~="text-white"]{color:var(--os-ink)!important}
-    #mainContent .text-slate-300,#mainContent .text-zinc-300{color:var(--os-body)!important}
-    #mainContent .text-slate-400,#mainContent .text-slate-500,#mainContent .text-zinc-400,#mainContent [class*="text-[#9CA3AF]"],#mainContent [class*="text-[#6B7280]"]{color:var(--os-muted)!important}
-    #mainContent .panel,#mainContent .panel-inset,#mainContent .card{border-color:var(--os-line)!important}
-    #mainContent input:not([type=checkbox]):not([type=radio]),#mainContent select,#mainContent textarea,#ccDrawerSearch,#loginView input{color:var(--os-ink)!important;font-size:14px!important}
-    #mainContent input::placeholder,#mainContent textarea::placeholder,#ccDrawerSearch::placeholder{color:var(--os-placeholder)!important;opacity:1!important}
+    #mainContent p, #mainContent label, #mainContent li{color:var(--os-body)}
+    #mainContent .text-white, #mainContent [class~="text-white"]{color:var(--os-ink)!important}
+    #mainContent .text-slate-300, #mainContent .text-zinc-300{color:var(--os-body)!important}
+    #mainContent .text-slate-400, #mainContent .text-slate-500, #mainContent .text-zinc-400, #mainContent [class*="text-[#9CA3AF]"], #mainContent [class*="text-[#6B7280]"]{color:var(--os-muted)!important}
+    #mainContent .panel, #mainContent .panel-inset, #mainContent .card{border-color:var(--os-line)!important}
+    #mainContent input:not([type=checkbox]):not([type=radio]), #mainContent select, #mainContent textarea, #ccDrawerSearch, #loginView input{color:var(--os-ink)!important;font-size:14px!important}
+    #mainContent input::placeholder, #mainContent textarea::placeholder, #ccDrawerSearch::placeholder{color:var(--os-placeholder)!important;opacity:1!important}
     #mainContent table{font-size:12px!important}
     #mainContent thead th{font-size:11px!important;color:var(--os-muted)!important}
     #mainContent tbody td{font-size:12px!important}
-    #mainContent [class*="text-[8px]"],#mainContent [class*="text-[9px]"]{font-size:11px!important;line-height:1.4!important}
-    #mainContent [class*="text-[10px]"],#mainContent [class*="text-[11px]"]{font-size:12px!important;line-height:1.45!important}
-    .nf-brand-subtitle,.nf-nav-caption,.nf-nav-section{font-size:10px!important;line-height:1.4!important}
+    #mainContent [class*="text-[8px]"], #mainContent [class*="text-[9px]"]{font-size:11px!important;line-height:1.4!important}
+    #mainContent [class*="text-[10px]"], #mainContent [class*="text-[11px]"]{font-size:12px!important;line-height:1.45!important}
+    .nf-brand-subtitle, .nf-nav-caption, .nf-nav-section{font-size:10px!important;line-height:1.4!important}
     .nf-nav-item{font-size:13px!important;line-height:1.4!important}
     .nf-owner-control b{font-size:10px!important}.nf-owner-control small{font-size:11px!important}.nf-sidebar-foot{font-size:9px!important}
     .nf-header-context{font-size:10px!important}#ownerBadge{font-size:11px!important}#systemStatusPill{font-size:10px!important}
-    #mainContent :focus-visible,#ccDrawer :focus-visible,#appShell header :focus-visible{outline:2px solid var(--os-teal)!important;outline-offset:2px!important}
-    body[data-nf-theme="light"] #mainContent .text-white,body[data-nf-theme="light"] #mainContent [class~="text-white"],body[data-nf-theme="light"] #mainContent [class*="text-[#F3F4F6]"],body[data-nf-theme="light"] #mainContent .text-slate-100,body[data-nf-theme="light"] #mainContent .text-slate-200,body[data-nf-theme="light"] #mainContent .text-zinc-100{color:var(--os-ink)!important}
-    body[data-nf-theme="light"] #mainContent .text-slate-300,body[data-nf-theme="light"] #mainContent .text-zinc-300{color:var(--os-body)!important}
-    body[data-nf-theme="light"] #mainContent .text-slate-400,body[data-nf-theme="light"] #mainContent .text-slate-500,body[data-nf-theme="light"] #mainContent .text-zinc-400,body[data-nf-theme="light"] #mainContent [class*="text-[#9CA3AF]"],body[data-nf-theme="light"] #mainContent [class*="text-[#6B7280]"]{color:var(--os-muted)!important}
-    body[data-nf-theme="light"] #mainContent [class*="bg-[#0A1128]"],body[data-nf-theme="light"] #mainContent [class*="bg-[#0A1128]"],body[data-nf-theme="light"] #mainContent [class*="bg-[#121E3A]"],body[data-nf-theme="light"] #mainContent [class*="bg-[#182747]"],body[data-nf-theme="light"] #mainContent [class*="bg-slate-950"],body[data-nf-theme="light"] #mainContent [class*="bg-slate-900"]{background:var(--os-panel-2)!important}
-    body[data-nf-theme="light"] #mainContent .panel,body[data-nf-theme="light"] #mainContent .panel-inset,body[data-nf-theme="light"] #mainContent .card{background:var(--os-panel)!important}
-    body[data-nf-theme="light"] #mainContent input:not([type=checkbox]):not([type=radio]),body[data-nf-theme="light"] #mainContent select,body[data-nf-theme="light"] #mainContent textarea{background:#fff!important}
+    #mainContent :focus-visible, #ccDrawer :focus-visible, #appShell header :focus-visible{outline:2px solid var(--os-teal)!important;outline-offset:2px!important}
+    body[data-nf-theme="light"] #mainContent .text-white, body[data-nf-theme="light"] #mainContent [class~="text-white"], body[data-nf-theme="light"] #mainContent .text-slate-100, body[data-nf-theme="light"] #mainContent .text-slate-200, body[data-nf-theme="light"] #mainContent .text-zinc-100{color:var(--os-ink)!important}
+    body[data-nf-theme="light"] #mainContent .text-slate-300, body[data-nf-theme="light"] #mainContent .text-zinc-300{color:var(--os-body)!important}
+    body[data-nf-theme="light"] #mainContent .text-slate-400, body[data-nf-theme="light"] #mainContent .text-slate-500, body[data-nf-theme="light"] #mainContent .text-zinc-400{color:var(--os-muted)!important}
+    body[data-nf-theme="light"] #mainContent [class*="bg-[#0A1128]"], body[data-nf-theme="light"] #mainContent [class*="bg-[#121E3A]"], body[data-nf-theme="light"] #mainContent [class*="bg-[#182747]"], body[data-nf-theme="light"] #mainContent [class*="bg-slate-950"], body[data-nf-theme="light"] #mainContent [class*="bg-slate-900"]{background:var(--os-panel-2)!important}
+    body[data-nf-theme="light"] #mainContent .card{background:var(--os-panel)!important}
+    body[data-nf-theme="light"] #mainContent input:not([type=checkbox]):not([type=radio]){background:#fff!important}
     body[data-nf-theme="light"] #mainContent table thead th{background:#eaf0ed!important}
     body[data-nf-theme="light"] #mainContent table tbody td{color:#304944!important}
     body[data-nf-theme="light"] #ccDrawerSearch{color:#172b29!important}
-    @media(max-width:700px){#mainContent{font-size:14px!important}#mainContent input,#mainContent select,#mainContent textarea{font-size:16px!important}}
+    @media(max-width:700px){#mainContent{font-size:14px!important}#mainContent input, #mainContent select, #mainContent textarea{font-size:16px!important}}
   
 
     body[data-nf-theme="dark"]{
@@ -693,67 +664,43 @@
       --os-ink:#17243a;--os-muted:#52647d;--os-faint:#667891;
       color:var(--os-ink)!important;background:var(--os-bg)!important;color-scheme:light;
     }
-    body[data-nf-theme] #appShell,body[data-nf-theme] #mainContent{color:var(--os-ink)!important}
-    body[data-nf-theme] #appShell>header,body[data-nf-theme] #ccDrawer{
+    body[data-nf-theme] #appShell, body[data-nf-theme] #mainContent{color:var(--os-ink)!important}
+    body[data-nf-theme] #appShell>header, body[data-nf-theme] #ccDrawer{
       color:var(--os-ink)!important;border-color:var(--os-line)!important
     }
-    body[data-nf-theme="dark"] #appShell>header,body[data-nf-theme="dark"] #ccDrawer{background:#121E3A!important}
-    body[data-nf-theme="light"] #appShell>header,body[data-nf-theme="light"] #ccDrawer{background:#fff!important}
-    body[data-nf-theme] #mainContent .panel,body[data-nf-theme] #mainContent .panel-inset,
-    body[data-nf-theme] #mainContent .nf-panel,body[data-nf-theme] #mainContent .nf-business-card,
-    body[data-nf-theme] #mainContent .nf-kpi,body[data-nf-theme] #mainContent .nf-stage{
+    body[data-nf-theme="dark"] #appShell>header, body[data-nf-theme="dark"] #ccDrawer{background:#121E3A!important}
+    body[data-nf-theme="light"] #appShell>header, body[data-nf-theme="light"] #ccDrawer{background:#fff!important}
+    body[data-nf-theme] #mainContent .panel, body[data-nf-theme] #mainContent .panel-inset, body[data-nf-theme] #mainContent .nf-panel, body[data-nf-theme] #mainContent .nf-business-card, body[data-nf-theme] #mainContent .nf-kpi, body[data-nf-theme] #mainContent .nf-stage{
       color:var(--os-ink)!important;border-color:var(--os-line)!important
     }
-    body[data-nf-theme="dark"] #mainContent .panel,body[data-nf-theme="dark"] #mainContent .panel-inset,
-    body[data-nf-theme="dark"] #mainContent .nf-panel,body[data-nf-theme="dark"] #mainContent .nf-business-card{
+    body[data-nf-theme="dark"] #mainContent .panel, body[data-nf-theme="dark"] #mainContent .panel-inset, body[data-nf-theme="dark"] #mainContent .nf-panel, body[data-nf-theme="dark"] #mainContent .nf-business-card{
       background:var(--os-panel)!important
     }
-    body[data-nf-theme="light"] #mainContent .panel,body[data-nf-theme="light"] #mainContent .panel-inset,
-    body[data-nf-theme="light"] #mainContent .nf-panel,body[data-nf-theme="light"] #mainContent .nf-business-card,
-    body[data-nf-theme="light"] #mainContent .nf-kpi,body[data-nf-theme="light"] #mainContent .nf-stage{
+    body[data-nf-theme="light"] #mainContent .panel, body[data-nf-theme="light"] #mainContent .panel-inset, body[data-nf-theme="light"] #mainContent .nf-panel, body[data-nf-theme="light"] #mainContent .nf-business-card, body[data-nf-theme="light"] #mainContent .nf-kpi, body[data-nf-theme="light"] #mainContent .nf-stage{
       background:var(--os-panel)!important;box-shadow:0 8px 24px rgba(31,51,82,.06)!important
     }
-    body[data-nf-theme="light"] #mainContent [class*="text-white"],
-    body[data-nf-theme="light"] #mainContent [class*="text-[#F3F4F6]"],
-    body[data-nf-theme="light"] #mainContent [class*="text-slate-100"],
-    body[data-nf-theme="light"] #mainContent [class*="text-slate-200"],
-    body[data-nf-theme="light"] #mainContent [class*="text-zinc-100"]{color:#17243a!important}
-    body[data-nf-theme="light"] #mainContent [class*="text-[#9CA3AF]"],
-    body[data-nf-theme="light"] #mainContent [class*="text-[#6B7280]"],
-    body[data-nf-theme="light"] #mainContent [class*="text-slate-400"],
-    body[data-nf-theme="light"] #mainContent [class*="text-slate-500"],
-    body[data-nf-theme="light"] #mainContent [class*="text-zinc-400"]{color:#52647d!important}
-    body[data-nf-theme="dark"] #mainContent [class*="text-[#6B7280]"],
-    body[data-nf-theme="dark"] #mainContent [class*="text-slate-500"]{color:#91a4be!important}
-    body[data-nf-theme="light"] #ccDrawer [class*="text-white"],
-    body[data-nf-theme="light"] #ccDrawer [class*="text-slate-400"],
-    body[data-nf-theme="light"] #ccDrawer [class*="text-slate-500"]{color:#52647d!important}
-    body[data-nf-theme] #ccDrawerNav .nf-nav-item,body[data-nf-theme] #ccDrawerNav [data-dtab]{
+    body[data-nf-theme="light"] #mainContent [class*="text-white"], body[data-nf-theme="light"] #mainContent [class*="text-[#F3F4F6]"], body[data-nf-theme="light"] #mainContent [class*="text-slate-100"], body[data-nf-theme="light"] #mainContent [class*="text-slate-200"], body[data-nf-theme="light"] #mainContent [class*="text-zinc-100"]{color:#17243a!important}
+    body[data-nf-theme="light"] #mainContent [class*="text-[#9CA3AF]"], body[data-nf-theme="light"] #mainContent [class*="text-[#6B7280]"], body[data-nf-theme="light"] #mainContent [class*="text-slate-400"], body[data-nf-theme="light"] #mainContent [class*="text-slate-500"], body[data-nf-theme="light"] #mainContent [class*="text-zinc-400"]{color:#52647d!important}
+    body[data-nf-theme="dark"] #mainContent [class*="text-[#6B7280]"], body[data-nf-theme="dark"] #mainContent [class*="text-slate-500"]{color:#91a4be!important}
+    body[data-nf-theme="light"] #ccDrawer [class*="text-white"], body[data-nf-theme="light"] #ccDrawer [class*="text-slate-400"], body[data-nf-theme="light"] #ccDrawer [class*="text-slate-500"]{color:#52647d!important}
+    body[data-nf-theme] #ccDrawerNav .nf-nav-item, body[data-nf-theme] #ccDrawerNav [data-dtab]{
       color:var(--os-muted)!important;font-size:12px!important;line-height:1.45!important
     }
-    body[data-nf-theme="light"] #ccDrawerNav .nf-nav-item.is-active,
-    body[data-nf-theme="light"] #ccDrawerNav .nf-nav-item.active,
-    body[data-nf-theme="light"] #ccDrawerNav [data-dtab][class*="bg-"]{
+    body[data-nf-theme="light"] #ccDrawerNav .nf-nav-item.is-active, body[data-nf-theme="light"] #ccDrawerNav .nf-nav-item.active, body[data-nf-theme="light"] #ccDrawerNav [data-dtab][class*="bg-"]{
       color:#075e61!important;background:#dff3f0!important;border-color:#b7e2dc!important
     }
-    body[data-nf-theme] #mainContent input,body[data-nf-theme] #mainContent select,
-    body[data-nf-theme] #mainContent textarea,body[data-nf-theme] #ccDrawerSearch{
+    body[data-nf-theme] #mainContent input, body[data-nf-theme] #mainContent select, body[data-nf-theme] #mainContent textarea, body[data-nf-theme] #ccDrawerSearch{
       color:var(--os-ink)!important;border:1px solid var(--os-line)!important
     }
-    body[data-nf-theme="dark"] #mainContent input,body[data-nf-theme="dark"] #mainContent select,
-    body[data-nf-theme="dark"] #mainContent textarea,body[data-nf-theme="dark"] #ccDrawerSearch{background:#0d192b!important}
-    body[data-nf-theme="light"] #mainContent input,body[data-nf-theme="light"] #mainContent select,
-    body[data-nf-theme="light"] #mainContent textarea,body[data-nf-theme="light"] #ccDrawerSearch{background:#fff!important}
-    body[data-nf-theme] input::placeholder,body[data-nf-theme] textarea::placeholder{color:var(--os-faint)!important;opacity:1}
+    body[data-nf-theme="dark"] #mainContent input, body[data-nf-theme="dark"] #mainContent select, body[data-nf-theme="dark"] #mainContent textarea, body[data-nf-theme="dark"] #ccDrawerSearch{background:#0d192b!important}
+    body[data-nf-theme="light"] #mainContent input, body[data-nf-theme="light"] #mainContent select, body[data-nf-theme="light"] #mainContent textarea, body[data-nf-theme="light"] #ccDrawerSearch{background:#fff!important}
+    body[data-nf-theme] input::placeholder, body[data-nf-theme] textarea::placeholder{color:var(--os-faint)!important;opacity:1}
     body[data-nf-theme] #mainContent table{color:var(--os-ink)!important}
     body[data-nf-theme] #mainContent th{color:var(--os-faint)!important}
     body[data-nf-theme] #mainContent td{border-color:var(--os-line)!important}
-    body[data-nf-theme="light"] #mainContent .nf-welcome{color:#fff!important}
-    body[data-nf-theme="light"] #mainContent .nf-welcome p,
-    body[data-nf-theme="light"] #mainContent .nf-welcome small{color:#e4edf8!important}
-    body[data-nf-theme] button:focus-visible,body[data-nf-theme] a:focus-visible,
-    body[data-nf-theme] input:focus-visible,body[data-nf-theme] select:focus-visible,
-    body[data-nf-theme] textarea:focus-visible{outline:2px solid #65cdbd!important;outline-offset:2px}
+
+
+    body[data-nf-theme] button:focus-visible, body[data-nf-theme] a:focus-visible, body[data-nf-theme] input:focus-visible, body[data-nf-theme] select:focus-visible, body[data-nf-theme] textarea:focus-visible{outline:2px solid #65cdbd!important;outline-offset:2px}
     @media(max-width:767px){body[data-nf-theme] #mainContent{padding:18px 14px 100px!important}}
   
 
@@ -763,10 +710,57 @@
 #ccDrawerBackdrop{z-index:1000!important}
 #ccDrawerBackdrop[data-open="true"]{display:block!important}
 #btnCloseDrawer{display:block!important;pointer-events:auto!important;position:relative;z-index:1002!important}
-#appShell,#mainContent{min-width:0!important;max-width:100vw!important}
+#appShell, #mainContent{min-width:0!important;max-width:100vw!important}
 #appShell{padding-left:0!important}
 }
 
+#ccDrawerNav{overscroll-behavior:contain;min-height:0}
+#ccDrawer{overflow-y:auto}
+#btnToggleDrawer{font-size:18px;align-items:center;justify-content:center}
+#mainContent{overflow-wrap:anywhere;min-width:0}
+#mainContent :where(.flex,.grid)>*{min-width:0}
+#mainContent pre{overflow:auto;max-width:100%}
+body[data-nf-theme="light"] #mainContent :is(.text-cyan-300,.text-cyan-400,.text-emerald-300,.text-emerald-400,.text-teal-300){color:#07655c!important}
+body[data-nf-theme="light"] #mainContent :is(.text-amber-300,.text-amber-400){color:#844700!important}
+body[data-nf-theme="light"] #mainContent :is(.text-rose-300,.text-rose-400){color:#a52643!important}
+@media(max-height:540px){#ccDrawer>div:last-child, .nf-nav-caption{display:none}#ccDrawer>div:first-child{min-height:56px;padding:6px 14px!important}}
+.nf-dashboard{display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
+.nf-dashboard :is(.nf-welcome,.nf-section-heading,.nf-card-top,.nf-panel-heading,.nf-health-meta,.nf-progress-caption,.nf-dashboard-foot,.nf-agent-bars>div){display:flex;align-items:center;justify-content:space-between;gap:10px}
+.nf-welcome, .nf-section-heading, .nf-welcome-actions, .nf-owner-line, .nf-dashboard-foot{flex-wrap:wrap}
+.nf-welcome-copy{flex:1 1 315px;min-width:0}
+.nf-welcome h1{margin:8px 0}
+.nf-owner-line, .nf-welcome-actions, .nf-module-card, .nf-agent-total{display:flex;gap:10px;align-items:center}
+.nf-owner-line{margin-top:18px;font-size:12px}
+.nf-avatar, .nf-module-icon{display:grid;place-items:center;min-width:34px;height:34px;border-radius:9px;background:#193647;color:white;font-weight:700}
+.nf-dashboard small, .nf-task-stats strong{display:block}
+.nf-welcome-actions button, .nf-wide-link{padding:11px 14px;font-size:13px;font-weight:650}
+.nf-section-heading{margin-bottom:14px}
+.nf-section-heading h2{font-size:19px;font-weight:700}
+.nf-panel-heading h3{font-size:16px;font-weight:650}
+.nf-section-kicker, .nf-eyebrow, .nf-panel-label, .nf-card-top, .nf-card-foot{font-size:11px;font-weight:650}
+.nf-dashboard :is(.nf-data-note,.nf-card-foot,.nf-health-meta,.nf-progress-caption,.nf-agent-bars,.nf-dashboard-foot,.nf-task-stats,.nf-text-link,.nf-business-card p){font-size:12px}
+.nf-business-grid, .nf-module-grid, .nf-ops-grid, .nf-bottom-grid{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.nf-task-stats{display:grid}
+.nf-business-card, .nf-panel{display:flex;flex-direction:column;gap:12px;min-width:0}
+.nf-card-foot{margin-top:auto}
+.nf-task-stats{gap:6px;grid-template-columns:repeat(auto-fit,minmax(74px,1fr))}
+.nf-task-stats>div{padding:8px;text-align:center;border-radius:8px}
+.nf-task-stats strong{font-size:20px}
+.nf-agent-total strong, .nf-approval-number, .nf-health-value{font-size:22px;font-weight:700}
+.nf-progress-track{height:6px;border-radius:6px;background:var(--os-line);overflow:hidden}
+.nf-progress-track span{display:block;height:100%;background:var(--os-teal)}
+.nf-module-card{text-align:left}
+.nf-module-copy{flex:1}
+.nf-table-wrap{overflow:auto}
+.nf-table{min-width:530px}
+body[data-nf-theme="light"] #mainContent .nf-dashboard :is(.nf-card-top,.nf-card-foot,.nf-section-kicker,.nf-panel-label,.nf-eyebrow,.nf-health-value,.nf-text-link,.nf-module-icon){color:#235f59!important}
+body[data-nf-theme="light"] :is(#previewBanner,#systemStatusPill,#ownerBadge,.nf-nav-section,.nf-nav-caption,.nf-header-context){color:#394d60!important}
+body[data-nf-theme="light"] #systemStatusPill{background:#edf3f9!important}
+body[data-nf-theme="light"] #emergencyStopMobile{color:white!important}
+#ccDrawerSearch{min-width:0}
+@media(min-width:1250px){.nf-business-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.nf-module-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){#appShell>header{height:auto;min-height:86px;flex-wrap:wrap;gap:6px;padding:8px 12px!important}#appShell>header>div{width:100%}#appShell>header>div:last-child{justify-content:space-between;gap:3px}#systemStatusPill{letter-spacing:0!important;font-size:10px!important;padding:6px!important;white-space:normal;max-width:30%;text-align:center}#btnThemeToggle, #emergencyStopMobile{padding:0 7px!important}.nf-welcome-copy{flex:auto}.nf-dashboard{gap:20px}.nf-business-grid{gap:9px}.nf-dashboard .nf-section-heading{gap:4px}.nf-nav-section{letter-spacing:.08em}}
+@media(max-width:375px){#mainContent .nf-business-grid{grid-template-columns:1fr}}
 </style>
 
   
@@ -813,9 +807,9 @@
   <section id="loginView" class="min-h-screen flex items-center justify-center p-4">
     <div class="w-full max-w-md bg-[#101A27] border border-[#1F222A] rounded-3xl p-6 shadow-2xl space-y-6">
       <div class="flex items-center gap-3">
-        <div class="w-12 h-12 rounded-2xl bg-[#161920] border border-[#39536E] flex items-center justify-center text-[#22D3EE] font-extrabold text-xl">U</div>
+        <div class="nf-brand-mark"><img src="data:image/webp;base64,UklGRoYDAABXRUJQVlA4IHoDAACQEQCdASpgAGAAPqlOoUsmJKMhqBcbQMAVCUAaWa9P9cB7bb+YDzb2bIDFrhg3RZh4EPgry9ewT3bjrXAgliSdB0SaT+xfWhJf/lbpb2Em8YVQUBZ9k7SstU8voVo93elPYT0ZlMZo1ggcpsO1hKR1uJQcPjtz4KrdJ8DW4DhstvS1/JED/E76pEVratOTssnI3kW+AAD++MV8eIIreUm07gwKutid9SBZW1piav+O9nSFM9paMS30FR4mIF8v+mFrvNu9l3M7I3ZpegePkDUk0QhPh64cHfROY9+/7vK2ECRtACUsuwz5RH+f7z2FmHkfTG4Or741fzyhVcltysF7ielAn9+5GIcGGqE1acRNa+rjd1YOacvhW4ShFtMzMXk7WX2mVFYB4IJLxbG5rznkxrGFnL73ByP9aaFHpZpUjaN6izzeqAoWl4fZ5TdNlpde5yAe828r12cOro9FjL/Xwc2CY4LOAmLaUu3b3uzqeut0Fd9Jdkr3acuSTTN3KP5NRKujwN+yQtgTlmrax367+pN2Id8nbklXC6wWaP2gAh6crdx+t+uCZmQP1MLsuDqAkoGXOWpZBtV87DcC2qaWzd1dwx7VSGAGYoggkUjQQdpCy1EnCix5H3YxzUcurmNye5Fc/iHDsGfACxxP/7xp99LAT4ItiCYaTVT6HRD+K9flaEbq8gTMOP8s+mYtP/QQwhErPxQT8RFzE0OjGSniSTGDDhnERTvpv8G2boQ4lzCPQEk/Usswv/8iCK32BBgEf0E0Ltwun1nQjmYNKngYCY0TAuBv9bFaKG7n1q9jsVOhle5tY4RasvOx43xj0ZSWZQBEP0TEy0ZSiau2RgluEDxiBpi6wFDzFUsPWfnNiLMB7YSsZf6d9TQwEpqjnAqAJyhWiUwEMaJuY/J8EAbzdv7rTTlBzuc0Ajwuh8DkjJrmw3PoiRv4y8akJmobp0Z5Ibzmb10mQ2MWNUlwTcBDL/UE/mKVJWlLfZU0S5zlNRdUsa00w88tj8Rc4hc2lBOjWTcNG/EW024lp3x3KsdK0xjgnHufhanSS8L9UTqXc2fAGT8Soo7Nnk20C2vtKwOQtlF8N4lP8wiwDBj0r+WAIf78wVRxOUI2Bt7Sex2X7c14dWAYBKcUCGbXRr8lMfnKyO8HUz6tZAms8AcUjNWCDMhXgAAKRYAAAA==" alt="NexaFlow" width="96" height="96" style="width:100%;height:100%;object-fit:contain;border-radius:inherit"></div>
         <div>
-          <h1 class="text-lg font-extrabold tracking-tight text-white">NEXAFLOW DIGITAL SOLUSI</h1>
+          <h1 class="text-lg font-extrabold tracking-tight text-white">NEXAFLOW DIGITAL SOLUTION</h1>
           <p class="text-xs text-slate-400">Owner-Controlled Autonomous Business Operating System</p>
         </div>
       </div>
@@ -862,10 +856,10 @@
         </div>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
-        <button id="headerNewCommand" type="button" class="nf-command-shortcut">＋ <span>Perintah baru</span></button>
+        <button id="headerNewCommand" aria-label="Perintah baru" type="button" class="nf-command-shortcut">＋ <span>Perintah baru</span></button>
         <button id="btnThemeToggle" type="button" class="px-2.5 py-1.5 rounded-xl border border-white/10 bg-white/5 text-[11px] font-semibold text-slate-200 hover:bg-white/10" aria-label="Ganti tema tampilan" title="Ganti tema">☼ Tema</button>
         <span id="systemStatusPill" class="px-2.5 py-1 rounded-full font-mono text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">CHECKING</span>
-        <button id="btnToggleDrawer" type="button" aria-controls="ccDrawer" aria-expanded="true" class="px-2.5 py-1.5 rounded-xl bg-[#161920] border border-[#1F222A] text-[#F3F4F6] text-[11px] font-semibold">NAVIGASI</button>
+        <button id="btnToggleDrawer" type="button" aria-controls="ccDrawer" aria-expanded="true" class="px-2.5 py-1.5 rounded-xl bg-[#161920] border border-[#1F222A] text-[#F3F4F6] text-[11px] font-semibold" aria-label="Navigasi" title="Navigasi">☰</button>
         <button id="emergencyStopMobile" type="button" class="px-2.5 py-1.5 rounded-xl bg-rose-600 text-white text-[11px] font-semibold">STOP</button>
       </div>
     </header>
@@ -896,7 +890,7 @@
       <div class="p-2.5 border-b border-[#1F222A] space-y-2">
         <label class="nf-nav-search-wrap">
           <span class="nf-search-icon">⌕</span>
-          <input id="ccDrawerSearch" type="search" placeholder="Cari modul perusahaan..." class="w-full px-3 py-1.5 rounded-lg bg-[#111318] border border-[#1F222A] text-xs text-white outline-none focus:border-emerald-500/60" />
+          <input id="ccDrawerSearch" aria-label="Cari modul" type="search" placeholder="Cari modul perusahaan..." class="w-full px-3 py-1.5 rounded-lg bg-[#111318] border border-[#1F222A] text-xs text-white outline-none focus:border-emerald-500/60" />
           <kbd>⌘ K</kbd>
         </label>
         <div class="nf-nav-caption">RUANG KERJA PERUSAHAAN</div>
@@ -1859,7 +1853,6 @@
         document.getElementById('previewBanner').classList.remove('hidden');
         updateStatusPill();
         renderNav();
-        renderDrawerNav();
         renderView();
         return;
       }
@@ -1934,7 +1927,7 @@
       document.getElementById('ownerBadge').textContent = `Owner: ${user.email}`;
       state.stopStateUnknown = true;
       state.schemaReady = false;
-      renderNav(); renderDrawerNav();
+      renderNav();
       const main = document.getElementById('mainContent');
       main.setAttribute('aria-busy','true');
       main.innerHTML = '<div class="panel rounded-xl p-4" role="status">Memuat data Owner...</div>';
@@ -2040,23 +2033,28 @@
       initRealtimeOffice();
     }
 
+    // Batch realtime bursts without delaying explicit refreshes or owner safety checks.
+    let officeTimer;
+    function scheduleOfficeRefresh() {
+      const owner = state.user?.id;
+      clearTimeout(officeTimer);
+      officeTimer = setTimeout(async () => {
+        if (!owner || owner !== state.user?.id) return;
+        await refreshAllData();
+        if (owner === state.user?.id && state.tab === 'live-office') {
+          renderLiveOffice(document.getElementById('mainContent'));
+        }
+      }, 120);
+    }
+
     function initRealtimeOffice() {
       if (!state.supabase || !state.schemaReady || window.__ujangRealtimeChannel) return;
       try {
         window.__ujangRealtimeChannel = state.supabase
           .channel('ujang-live-office')
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'ujang_agents' }, async () => {
-            await refreshAllData();
-            if (state.tab === 'live-office') renderLiveOffice(document.getElementById('mainContent'));
-          })
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'ujang_projects' }, async () => {
-            await refreshAllData();
-            if (state.tab === 'live-office') renderLiveOffice(document.getElementById('mainContent'));
-          })
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'ujang_tasks' }, async () => {
-            await refreshAllData();
-            if (state.tab === 'live-office') renderLiveOffice(document.getElementById('mainContent'));
-          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'ujang_agents' }, scheduleOfficeRefresh)
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'ujang_projects' }, scheduleOfficeRefresh)
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'ujang_tasks' }, scheduleOfficeRefresh)
           .subscribe((status) => {
             state.realtimeStatus = status;
             const b = document.getElementById('voRtBadge');
@@ -2144,7 +2142,7 @@
       const mNav = document.getElementById('mobileNav');
       mNav.innerHTML = NAV_ITEMS.map(it => {
         const active = state.tab === it.id;
-        return `<button data-tab="${it.id}" type="button" class="py-2 rounded-xl flex flex-col items-center gap-1 transition ${active ? 'bg-white/[0.08] text-[#22D3EE]' : 'text-zinc-500 hover:text-zinc-300'}">
+        return `<button data-tab="${it.id}" ${active ? 'aria-current="page"' : ''} type="button" class="py-2 rounded-xl flex flex-col items-center gap-1 transition ${active ? 'bg-white/[0.08] text-[#22D3EE]' : 'text-zinc-500 hover:text-zinc-300'}">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">${it.icon}</svg>
           <span>${it.label}</span>
         </button>`;
@@ -2311,6 +2309,10 @@ async function loadDashboardData(client, ownerId, doc = document) {
       if (window.__ujangOfficeResizeFn) { window.removeEventListener('resize', window.__ujangOfficeResizeFn); window.__ujangOfficeResizeFn = null; }
       if (window.__ujang3dDispose) { try { window.__ujang3dDispose(); } catch(_) {} window.__ujang3dDispose = null; }
       const main = document.getElementById('mainContent');
+      if (main.dataset.page !== state.tab) {
+        main.dataset.page = state.tab;
+        window.scrollTo(0, 0);
+      }
       const titles = {
         home: 'Business Command Center',
         'live-office': 'Agent Operations',
@@ -2333,7 +2335,7 @@ async function loadDashboardData(client, ownerId, doc = document) {
         'v31-router': 'AI Router Swarm · Provider Configuration',
         'v31-terminal': 'UJANG Terminal · Read-only Operations'
       };
-      document.getElementById('pageTitle').textContent = titles[state.tab] || 'NEXAFLOW DIGITAL SOLUSI';
+      document.getElementById('pageTitle').textContent = MODERN_MENU_ITEMS.find(item => item.tab === state.tab)?.label || titles[state.tab] || state.tab;
 
       if (state.tab === 'approved-data') renderApprovedDataWorkspace(main);
       else if (state.tab === 'v31-topology') renderV31Topology(main);
@@ -2413,7 +2415,7 @@ async function loadDashboardData(client, ownerId, doc = document) {
         <div class="nf-dashboard">
           <section class="nf-welcome">
             <div class="nf-welcome-copy">
-              <div class="nf-eyebrow"><span class="nf-eyebrow-dot"></span> NEXAFLOW DIGITAL SOLUSI <span class="nf-eyebrow-sep">/</span> BUSINESS OPERATIONS</div>
+              <div class="nf-eyebrow"><span class="nf-eyebrow-dot"></span> NEXAFLOW DIGITAL SOLUTION <span class="nf-eyebrow-sep">/</span> BUSINESS OPERATIONS</div>
               <h1>Business Overview</h1>
               <p>Panel kendali bisnis yang dijalankan oleh UJANG Autonomous Core.</p>
               <div class="nf-owner-line"><span class="nf-avatar">NF</span><span><b>Owner Workspace</b><small>${owner}</small></span><span class="nf-connection">${state.previewMode?'LOCAL PREVIEW':health}</span></div>
@@ -2486,7 +2488,7 @@ async function loadDashboardData(client, ownerId, doc = document) {
           </section>
           <div class="nf-dashboard-foot">NexaFlow Business Workspace <span>UJANG Core remains the autonomous engine · Owner authority enforced</span></div>
         </div>`;
-      main.querySelectorAll('[data-qnav]').forEach(b=>b.addEventListener('click',()=>{state.tab=b.dataset.qnav;renderNav();renderDrawerNav();renderView();}));
+      main.querySelectorAll('[data-qnav]').forEach(b=>b.addEventListener('click',()=>{state.tab=b.dataset.qnav;renderNav();renderView();}));
     }
 
     async function downloadChatAttachment(item) {
@@ -2533,12 +2535,12 @@ async function loadDashboardData(client, ownerId, doc = document) {
     function renderChat(main) {
       main.innerHTML = `
         <div class="panel rounded-2xl flex flex-col h-[calc(100vh-11.5rem)] min-h-[460px] overflow-hidden">
-          <div class="px-4 py-2.5 border-b border-white/[0.07] flex items-center justify-between gap-2 bg-white/[0.015]">
+          <div class="px-4 py-2.5 border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-2 bg-white/[0.015]">
             <div class="flex items-center gap-2 min-w-0">
               <span class="w-2 h-2 rounded-full bg-[#22D3EE]"></span>
               <span class="font-mono text-[11px] text-zinc-300 truncate">${state.aiConfig.provider}/${state.aiConfig.model}</span>
             </div>
-            <div class="flex items-center gap-1 p-0.5 rounded-xl bg-black/40 border border-white/[0.07] shrink-0">
+            <div class="flex flex-wrap max-w-full items-center gap-1 p-0.5 rounded-xl bg-black/40 border border-white/[0.07]">
               <button id="clearChatBtn" type="button" class="px-2 py-1 rounded-lg font-mono text-[10px] text-zinc-400 hover:text-white">Reset</button>
               <select id="toggleOpModeBtn" aria-label="Mode Chat UJANG" class="bg-transparent text-xs text-white"><option value="agent" ${state.opMode !== 'friend' ? 'selected' : ''}>AUTO</option><option value="friend" ${state.opMode === 'friend' ? 'selected' : ''}>ASK</option><option value="exec" disabled>EXEC — belum tersedia</option></select>
               <button id="toggleVoiceReplyBtn" type="button" class="px-2 py-1 rounded-lg font-mono text-[10px] ${state.voiceReply ? 'text-cyan-300' : 'text-zinc-500'}">${state.voiceReply ? 'TTS' : 'MUTE'}</button>
@@ -3967,6 +3969,7 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
             <button type="button" id="btnPlatformRunChecks" class="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold">Jalankan Tes Read-only</button>
           </div>
           <div id="platformAdapterStatus" class="text-xs text-amber-300">Belum diuji — login Owner diperlukan.</div>
+          <button id="btnLogoutSystem" type="button" class="px-4 py-2 border rounded-xl text-sm" ${state.previewMode ? 'disabled' : ''}>Keluar dari sesi Owner</button>
           <pre id="platformAdapterOutput" class="hidden p-3 rounded-xl panel-inset font-mono text-[11px] text-slate-300 whitespace-pre-wrap"></pre>
         </div>
 
@@ -4310,6 +4313,18 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
       const box = document.getElementById('ccDrawerNav');
       if (!box) return;
       const q = String(filter || '').trim().toLowerCase();
+      if (box.dataset.filter === q) {
+        for (const button of box.querySelectorAll('[data-dtab]')) {
+          const active = button.dataset.dtab === state.tab;
+          button.classList.toggle('is-active', active);
+          if (active) button.setAttribute('aria-current', 'page');
+          else button.removeAttribute('aria-current');
+          button.querySelector('.nf-nav-active-dot')?.remove();
+          if (active) button.insertAdjacentHTML('beforeend','<span class="nf-nav-active-dot"></span>');
+        }
+        return;
+      }
+      box.dataset.filter = q;
       let lastSection = '';
       const items = MODERN_MENU_ITEMS.filter(it => !q || (it.label+' '+it.section).toLowerCase().includes(q));
       box.innerHTML = items.map(it => {
@@ -4319,6 +4334,7 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
       }).join('') || '<div class="px-3 py-8 text-center text-xs text-slate-400">Tidak ada menu yang cocok.</div>';
       box.querySelectorAll('[data-dtab]').forEach(btn => {
         btn.onclick = () => {
+          document.getElementById('ccDrawerSearch').value = '';
           state.tab = btn.dataset.dtab;
           renderNav();
           renderView();
@@ -4461,12 +4477,14 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
         main.innerHTML = `<div class="panel rounded-2xl p-4 text-xs text-[#F87171]">Login Owner &amp; pastikan Supabase aktif.</div>`;
         return;
       }
+      const activePage = state.tab, activeOwner = state.user.id;
       const [cRes, pRes, iRes, eRes] = await Promise.all([
         state.supabase.from('ujang_clients').select('*').order('created_at', { ascending: false }).limit(25),
         state.supabase.from('ujang_projects').select('*').order('created_at', { ascending: false }).limit(25),
         state.supabase.from('ujang_invoices').select('*').order('created_at', { ascending: false }).limit(25),
         state.supabase.from('ujang_expenses').select('*').order('created_at', { ascending: false }).limit(25)
       ]);
+      if (state.tab !== activePage || state.user?.id !== activeOwner) return;
       const clients = cRes.data || [];
       const projects = pRes.data || [];
       const invoices = iRes.data || [];
@@ -4596,7 +4614,9 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
     async function renderV2AgentRentalPage(main) {
       document.getElementById('pageTitle').textContent = 'Agent Rental Platform (MOD-22 · ujang_agent_tenants)';
       if (!state.schemaReady || !state.user) { main.innerHTML = `<div class="panel rounded-2xl p-4 text-xs text-[#F87171]">Login Owner diperlukan.</div>`; return; }
+      const tenantOwner = state.user.id;
       const { data: tenants } = await state.supabase.from('ujang_agent_tenants').select('*').order('created_at', { ascending: false }).limit(25);
+      if (state.tab !== 'agent-market' || state.user?.id !== tenantOwner) return;
       const list = tenants || [];
       main.innerHTML = `
         <div class="panel rounded-2xl p-4 space-y-3">
@@ -5012,15 +5032,48 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
 
 <script>
 (function(){
- const drawer=document.getElementById('ccDrawer'), backdrop=document.getElementById('ccDrawerBackdrop');
- function setDrawer(open){if(drawer)drawer.dataset.open=String(open);if(backdrop)backdrop.dataset.open=String(open);if(window.innerWidth>=1024)document.body.dataset.sidebarCollapsed=String(!open);document.getElementById('btnToggleDrawer')?.setAttribute('aria-expanded',String(open));}
- if(window.innerWidth>=1024)setDrawer(true);
- window.closeDrawer=()=>setDrawer(false);
- document.getElementById('btnToggleDrawer')?.addEventListener('click',()=>setDrawer(window.innerWidth>=1024?document.body.dataset.sidebarCollapsed==='true':drawer?.dataset.open!=='true'));
- document.getElementById('btnCloseDrawer')?.addEventListener('click',()=>setDrawer(false));
- backdrop?.addEventListener('click',()=>setDrawer(false));
- drawer?.addEventListener('click',e=>{if(window.innerWidth<1024&&e.target.closest('[data-dtab]'))setDrawer(false);});
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&window.innerWidth<1024)setDrawer(false);});
+  const drawer = document.getElementById('ccDrawer');
+  const backdrop = document.getElementById('ccDrawerBackdrop');
+  const toggle = document.getElementById('btnToggleDrawer');
+  const search = document.getElementById('ccDrawerSearch');
+  const desktop = matchMedia('(min-width:1024px)');
+  let expanded = safeStorageGet('ujang.sidebar') !== 'closed';
+  function setDrawer(open) {
+    drawer.dataset.open = String(open);
+    backdrop.dataset.open = String(open && !desktop.matches);
+    document.body.dataset.sidebarCollapsed = String(desktop.matches && !open);
+    toggle.setAttribute('aria-expanded', String(open));
+    if (!open && drawer.contains(document.activeElement)) toggle.focus();
+    if (open && !desktop.matches) document.getElementById('btnCloseDrawer').focus();
+  }
+  function change(open) {
+    if (desktop.matches) {
+      expanded = open;
+      try { localStorage.setItem('ujang.sidebar', open ? 'open' : 'closed'); } catch {}
+    }
+    setDrawer(open);
+  }
+  function sync() { setDrawer(desktop.matches && expanded); }
+  desktop.addEventListener('change', sync);
+  sync();
+  window.closeDrawer = () => change(false);
+  toggle.onclick = () => change(drawer.dataset.open !== 'true');
+  document.getElementById('btnCloseDrawer').onclick = backdrop.onclick = window.closeDrawer;
+  search.oninput = () => renderDrawerNav(search.value);
+  document.addEventListener('keydown', e => {
+    if (document.getElementById('appShell').classList.contains('hidden')) return;
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      change(true);
+      search.select();
+    } else if (e.key === 'Enter' && e.target === search) {
+      e.preventDefault();
+      drawer.querySelector('[data-dtab]')?.click();
+    } else if (e.key === 'Escape' && drawer.dataset.open === 'true') {
+      if (search.value) { search.value = ''; renderDrawerNav(); }
+      else if (!desktop.matches || drawer.contains(e.target)) change(false);
+    }
+  });
 })();
 </script>
 </body>
