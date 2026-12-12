@@ -42,6 +42,9 @@ Set these in Vercel Project Settings -> Environment Variables (Production and Pr
 - `VERCEL_TEAM_ID` (if the project is team-scoped)
 - `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (for read-only Worker inventory)
 - `SUPABASE_ACCESS_TOKEN` and `SUPABASE_PROJECT_REF` (for existing Supabase Management API operations)
+- `META_APP_SECRET` (optional if `SOCIAL_WHATSAPP_APP_SECRET` is saved in the encrypted Owner Vault); `WA_VERIFY_TOKEN` for Meta webhook GET verification.
+- `TELEGRAM_WEBHOOK_SECRET` (optional if `SOCIAL_TELEGRAM_WEBHOOK_SECRET` is saved in the encrypted Owner Vault); `TELEGRAM_BOT_ID` is optional when a tested Telegram account already exists in `ujang_social_accounts`.
+- `META_GRAPH_API_VERSION` (optional; defaults to `v21.0`).
 
 Use least-privilege provider tokens. Do not send secret values to UJANG as ordinary task text. Vercel Preview deploys need a token with deployment permissions and access to the linked Git repository. Cloudflare inventory needs account-level Worker read permission.
 
