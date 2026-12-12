@@ -99,7 +99,7 @@ test("Telegram webhook setup uses Vault credentials and configures the fixed cal
     if(url.pathname.endsWith("/ujang_connector_runtime_controls"))return new Response(JSON.stringify([{master_stop:false}]),{status:200});
     if(url.pathname.endsWith("/ujang_secrets_vault")){
       const key=url.searchParams.get("secret_key");
-      return new Response(JSON.stringify([key==="SOCIAL_TELEGRAM_BOT_TOKEN"?encryptedToken:encryptedWebhook]),{status:200});
+      return new Response(JSON.stringify([key==="eq.SOCIAL_TELEGRAM_BOT_TOKEN"?encryptedToken:encryptedWebhook]),{status:200});
     }
     if(url.hostname==="api.telegram.org"&&url.pathname.endsWith("/getMe"))return new Response(JSON.stringify({ok:true,result:{id:987654,username:"ujang_test_bot"}}),{status:200});
     if(url.hostname==="api.telegram.org"&&url.pathname.endsWith("/setWebhook"))return new Response(JSON.stringify({ok:true,result:true}),{status:200});
