@@ -1,0 +1,89 @@
+import { applyStrictCors, verifyOwnerSession } from './_security.js';
+
+const ACTIONS = Object.freeze({
+  accounts: {
+    table: 'ujang_social_accounts',
+    select: 'id,provider,external_account_id,display_name,status,granted_scopes,capabilities,token_expires_at,last_tested_at,last_webhook_at,metadata,created_at,updated_at',
+    order: 'updated_at.desc'
+  },
+  conversations: {
+    table: 'ujang_social_conversations',
+    select: 'id,social_account_id,provider,external_conversation_id,contact_external_id,contact_name,status,unread_count,last_message_at,last_message_preview,assigned_agent_id,metadata,created_at,updated_at',
+    order: 'last_message_at.desc.nullslast'
+  },
+  messages: {
+    table: 'ujang_social_messages',
+    select: 'id,conversation_id,provider,external_message_id,direction,actor_type,actor_id,message_type,body,media,delivery_status,sent_at,delivered_at,read_at,failure_code,metadata,created_at',
+    order: 'created_at.asc'
+  },
+  events: {
+    table: 'ujang_social_events',
+    select: 'id,provider,social_account_id,external_event_id,event_type,processing_status,conversation_id,message_id,correlation_id,error_code,received_at,processed_at',
+    order: 'received_at.desc'
+  },
+  agent_trace: {
+    table: 'ujang_agent_execution_events',
+    select: 'id,task_id,agent_id,workflow_run_id,node_run_id,correlation_id,event_type,status,summary,evidence_url,safe_metadata,occurred_at',
+    order: 'occurred_at.asc'
+  },
+  workflow_runs: {
+    table: 'ujang_workflow_runs',
+    select: 'id,workflow_id,workflow_version,task_id,correlation_id,trigger_type,status,started_at,finished_at,error_code,summary,created_at',
+    order: 'created_at.desc'
+  },
+  node_runs: {
+    table: 'ujang_workflow_node_runs',
+    select: 'id,workflow_run_id,node_id,node_type,execution_order,status,input_summary,output_summary,evidence_url,error_code,started_at,finished_at,created_at',
+    order: 'execution_order.asc'
+  }
+});
+
+function safeLimit(value) {
+  const n = Number.parseInt(String(value || '50'), 10);
+  return Number.isFinite(n) ? Math.max(1, Math.min(100, n)) : 50;
+}
+
+function addFilter(params, key, value) {
+  const v = String(value || '').trim();
+  if (v && /^[a-zA-Z0-9_-]{1,128}$/.test(v)) params.set(key, `eq.${v}`);
+}
+
+export default async function handler(req, res) {
+  const cors = applyStrictCors(req, res, 'GET, OPTIONS');
+  if (!cors.ok) return res.status(403).json({ ok: false, status: 'CORS_FORBIDDEN' });
+  if (req.method === 'OPTIONS') return res.status(200).end();
+  if (req.method !== 'GET') return res.status(405).json({ ok: false, status: 'METHOD_NOT_ALLOWED' });
+
+  const auth = await verifyOwnerSession(req);
+  if (!auth.ok) return res.status(auth.status).json({ ok: false, status: auth.code, reason: auth.reason });
+  const { user, bearer, sbUrl, sbAnon } = auth;
+  const action = String(req.query?.action || 'conversations');
+  const spec = ACTIONS[action];
+  if (!spec) return res.status(400).json({ ok: false, status: 'UNKNOWN_ACTION' });
+
+  const params = new URLSearchParams({
+    select: spec.select,
+    owner_id: `eq.${user.id}`,
+    order: spec.order,
+    limit: String(safeLimit(req.query?.limit))
+  });
+  if (action === 'messages') addFilter(params, 'conversation_id', req.query?.conversation_id);
+  if (action === 'node_runs') addFilter(params, 'workflow_run_id', req.query?.workflow_run_id);
+  if (action === 'agent_trace') addFilter(params, 'correlation_id', req.query?.correlation_id);
+  if (action === 'conversations') addFilter(params, 'social_account_id', req.query?.social_account_id);
+  if (action === 'events') addFilter(params, 'provider', req.query?.provider);
+
+  try {
+    const response = await fetch(`${sbUrl}/rest/v1/${spec.table}?${params.toString()}`, {
+      headers: { apikey: sbAnon, Authorization: `Bearer ${bearer}` }
+    });
+    const rows = await response.json().catch(() => []);
+    if (!response.ok) {
+      return res.status(response.status === 401 || response.status === 403 ? response.status : 503)
+        .json({ ok: false, status: 'READ_FAILED', reason: rows?.message || 'Data UJANG belum tersedia. Periksa migration dan izin akses.' });
+    }
+    return res.status(200).json({ ok: true, status: 'READ_ONLY', action, count: Array.isArray(rows) ? rows.length : 0, rows });
+  } catch {
+    return res.status(503).json({ ok: false, status: 'UNAVAILABLE', reason: 'Layanan Social Inbox UJANG tidak dapat dijangkau.' });
+  }
+}

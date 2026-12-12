@@ -24,6 +24,153 @@
         }
       }
     };
+    async function writeAgentExecutionEvent({ eventType, correlationId, status = 'RECORDED', summary = '', tool = '', agentHint = '' }) {
+      try {
+        if (!state.user || !state.supabase || !correlationId) return false;
+        const matchedAgent = (state.agents || []).find(agent =>
+          String(agent.agent_code || '').toLowerCase() === String(agentHint || '').toLowerCase() ||
+          String(agent.name || '').toLowerCase() === String(agentHint || '').toLowerCase()
+        );
+        const agentId = /^[0-9a-f-]{36}$/i.test(String(matchedAgent?.id || '')) ? matchedAgent.id : null;
+        const { error } = await state.supabase.from('ujang_agent_execution_events').insert({
+          owner_id: state.user.id,
+          agent_id: agentId,
+          correlation_id: String(correlationId).slice(0, 128),
+          event_type: eventType,
+          status: String(status).slice(0, 40),
+          summary: String(summary).slice(0, 500),
+          safe_metadata: { tool: String(tool || '').slice(0, 80), agent_hint: String(agentHint || '').slice(0, 80) }
+        });
+        return !error;
+      } catch {
+        return false;
+      }
+    }
+
+    async function renderAgentTracePage(main) {
+      main.innerHTML = `
+        <div class="space-y-4">
+          <section class="panel rounded-2xl p-4 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="text-sm font-bold text-white">Agent Execution Trace</h3><p class="text-xs text-slate-400">Timeline event eksekusi yang tersimpan. Tidak menampilkan chain-of-thought, prompt internal, atau payload rahasia.</p></div><button id="agentTraceRefresh" class="px-3 py-2 rounded-lg bg-cyan-500/10 border border-cyan-400/30 text-cyan-200 text-xs font-bold">Refresh Trace</button></div>
+            <div id="agentTraceRows" class="space-y-2 text-xs"><p class="text-slate-500">Memuat trace...</p></div>
+          </section>
+        </div>`;
+      const box = document.getElementById('agentTraceRows');
+      const load = async () => {
+        box.textContent = 'Memuat event eksekusi...';
+        try {
+          const { data, error } = await state.supabase.auth.getSession();
+          if (error) throw error;
+          const token = data?.session?.access_token;
+          if (!token) throw new Error('Login Owner diperlukan.');
+          const response = await fetch('/api/social-inbox?action=agent_trace&limit=100', { headers:{ Authorization:`Bearer ${token}` } });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok || !payload.ok) throw new Error(payload.reason || payload.status || 'Trace belum tersedia.');
+          const rows = payload.rows || [];
+          if (!rows.length) {
+            box.innerHTML = '<div class="rounded-xl panel-inset p-4 text-slate-400">Belum ada event eksekusi agent yang tersimpan. Status aktivitas tidak akan direka atau ditampilkan sebagai live sebelum runtime mengirim event nyata.</div>';
+            return;
+          }
+          box.innerHTML = rows.map(row => `<article class="rounded-xl panel-inset p-3 border-l-2 border-cyan-400/50"><div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-white">${escapeHtml(row.event_type)}</strong><span class="text-[9px] text-cyan-200">${escapeHtml(row.status)}</span></div><p class="text-slate-300 mt-1">${escapeHtml(row.summary || 'Tidak ada ringkasan aman.')}</p><div class="grid grid-cols-1 md:grid-cols-2 gap-1 mt-2 text-[9px] text-slate-500"><span>Waktu: ${escapeHtml(row.occurred_at || '-')}</span><span>Agent: ${escapeHtml(row.agent_id || '-')}</span><span>Task: ${escapeHtml(row.task_id || '-')}</span><span>Correlation: ${escapeHtml(row.correlation_id || '-')}</span></div>${row.evidence_url ? `<a class="inline-block mt-2 text-cyan-300 underline" href="${escapeHtml(row.evidence_url)}" target="_blank" rel="noopener noreferrer">Buka evidence</a>` : ''}</article>`).join('');
+        } catch (error) { box.textContent = error.message; }
+      };
+      document.getElementById('agentTraceRefresh').onclick = load;
+      await load();
+    }
+
+    function renderWorkflowStudioPage(main) {
+      const palette = [
+        ['TRIGGER','Manual Trigger'],['WEBHOOK','Webhook'],['SCHEDULE','Schedule'],
+        ['AGENT','UJANG Agent'],['SOCIAL_ACTION','Social Action'],['HTTP','HTTP Request'],
+        ['IF','IF Condition'],['WAIT','Wait'],['OWNER_APPROVAL','Owner Approval'],
+        ['QA','Quality Gate'],['OUTPUT','Output']
+      ];
+      if (!Array.isArray(state.workflowStudioNodes)) state.workflowStudioNodes = [];
+      const nodes = state.workflowStudioNodes;
+      const selected = nodes.find(n => n.id === state.workflowStudioSelectedNode) || nodes[nodes.length - 1] || null;
+      main.innerHTML = `
+        <div class="space-y-3">
+          <section class="panel rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <div><h3 class="text-sm font-bold text-white">Workflow Studio · Node Editor</h3><p class="text-xs text-slate-400">Susun trigger, agent, kondisi, approval, QA dan output. Mode test hanya validasi struktur; tidak mengirim pesan atau menjalankan provider.</p></div>
+            <div class="flex flex-wrap gap-2"><button id="wfStudioLoad" class="px-3 py-2 rounded-lg bg-white/5 border border-slate-600 text-slate-200 text-xs font-bold">Load Latest Draft</button><button id="wfStudioValidate" class="px-3 py-2 rounded-lg bg-cyan-500/10 border border-cyan-400/30 text-cyan-200 text-xs font-bold">Validate / Test</button><button id="wfStudioSave" class="px-3 py-2 rounded-lg bg-emerald-500 text-slate-950 text-xs font-bold">Save Draft</button></div>
+          </section>
+          <div class="grid grid-cols-1 xl:grid-cols-[220px_minmax(0,1fr)_280px] gap-3">
+            <aside class="panel rounded-2xl p-3 space-y-2"><h4 class="text-xs font-bold text-white">NODE PALETTE</h4><p class="text-[10px] text-slate-500">Klik node untuk menambahkan ke canvas.</p>${palette.map(([type,label])=>`<button type="button" data-wf-add="${type}" draggable="true" class="w-full text-left rounded-lg panel-inset p-2 text-xs text-slate-200 hover:border-cyan-400/40 border border-transparent"><span class="text-cyan-300 font-mono mr-2">${type}</span>${label}</button>`).join('')}</aside>
+            <section class="panel rounded-2xl p-3 min-h-[440px] space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2"><div><input id="wfStudioName" value="${escapeHtml(state.workflowStudioName || 'New Workflow')}" class="bg-transparent text-sm font-bold text-white outline-none border-b border-slate-700 pb-1" aria-label="Workflow name"/><p class="text-[10px] text-slate-500 mt-1">Draft canvas · ${nodes.length} nodes · ${Math.max(0,nodes.length-1)} sequential connections</p></div><button id="wfStudioClear" class="text-[10px] text-rose-300 border border-rose-400/20 rounded-lg px-2 py-1">Clear Canvas</button></div>
+              <div id="wfStudioCanvas" class="min-h-[340px] rounded-xl border border-dashed border-slate-700 bg-slate-950/30 p-3 space-y-2">
+                ${nodes.length ? nodes.map((node,index)=>`<div><button type="button" data-wf-node="${node.id}" class="w-full text-left rounded-xl border p-3 ${state.workflowStudioSelectedNode===node.id?'border-cyan-400/60 bg-cyan-400/10':'border-slate-700 bg-slate-900/70'}"><div class="flex justify-between gap-2"><strong class="text-xs text-white">${index+1}. ${escapeHtml(node.label || node.type)}</strong><span class="text-[9px] text-cyan-200 font-mono">${escapeHtml(node.type)}</span></div><p class="text-[10px] text-slate-500 mt-1">${escapeHtml(node.description || 'Klik untuk konfigurasi node')}</p></button>${index<nodes.length-1?'<div class="text-center text-cyan-400 text-lg leading-6">↓</div>':''}</div>`).join('') : '<div class="h-72 flex items-center justify-center text-center text-xs text-slate-500">Canvas kosong. Tambahkan Trigger untuk memulai workflow.</div>'}
+              </div>
+              <div id="wfStudioResult" class="rounded-lg panel-inset p-3 text-[10px] text-slate-400">Belum ada hasil validasi.</div>
+            </section>
+            <aside class="panel rounded-2xl p-3 space-y-3"><h4 class="text-xs font-bold text-white">NODE CONFIGURATION</h4>${selected? `<div class="text-[10px] text-cyan-200 font-mono">${escapeHtml(selected.type)}</div><label class="block text-[10px] text-slate-300">Node label<input id="wfNodeLabel" value="${escapeHtml(selected.label || '')}" class="mt-1 w-full rounded-lg panel-inset p-2 text-xs text-white"/></label><label class="block text-[10px] text-slate-300">Configuration JSON<textarea id="wfNodeConfig" rows="7" class="mt-1 w-full rounded-lg panel-inset p-2 text-[10px] font-mono text-white">${escapeHtml(JSON.stringify(selected.config || {},null,2))}</textarea></label><div class="flex gap-2"><button id="wfNodeApply" class="flex-1 rounded-lg bg-cyan-500/15 text-cyan-200 py-2 text-[10px] font-bold">Apply</button><button id="wfNodeDelete" class="rounded-lg bg-rose-500/10 text-rose-300 px-3 py-2 text-[10px] font-bold">Delete</button></div>`:'<p class="text-[10px] text-slate-500">Pilih node di canvas untuk mengatur detailnya.</p>'}</aside>
+          </div>
+        </div>`;
+      const addNode = (type) => {
+        const id = 'node-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,6);
+        const label = palette.find(p=>p[0]===type)?.[1] || type;
+        state.workflowStudioNodes.push({id,type,label,description:'',config:{}});
+        state.workflowStudioSelectedNode=id;
+        renderWorkflowStudioPage(main);
+      };
+      document.querySelectorAll('[data-wf-add]').forEach(button=>{
+        button.onclick=()=>addNode(button.dataset.wfAdd);
+        button.ondragstart=event=>event.dataTransfer?.setData('text/plain',button.dataset.wfAdd);
+      });
+      const wfCanvas=document.getElementById('wfStudioCanvas');
+      wfCanvas.ondragover=event=>event.preventDefault();
+      wfCanvas.ondrop=event=>{
+        event.preventDefault();
+        const type=event.dataTransfer?.getData('text/plain');
+        if(palette.some(item=>item[0]===type))addNode(type);
+      };
+      document.querySelectorAll('[data-wf-node]').forEach(button=>button.onclick=()=>{state.workflowStudioSelectedNode=button.dataset.wfNode;renderWorkflowStudioPage(main);});
+      document.getElementById('wfStudioName').onchange=e=>{state.workflowStudioName=e.target.value.trim()||'New Workflow';};
+      document.getElementById('wfStudioClear').onclick=()=>{state.workflowStudioNodes=[];state.workflowStudioSelectedNode=null;state.workflowStudioRecordId=null;state.workflowStudioKey=null;renderWorkflowStudioPage(main);};
+      document.getElementById('wfStudioLoad').onclick=async()=>{
+        if(!state.user||!state.supabase)return toast('Login Owner diperlukan.','error');
+        const {data,error}=await state.supabase.from('ujang_workflow_definitions').select('id,workflow_key,name,version,definition').eq('owner_id',state.user.id).order('updated_at',{ascending:false}).limit(1);
+        if(error)return toast('Gagal memuat workflow: '+error.message,'error');
+        const row=data?.[0];if(!row)return toast('Belum ada draft workflow tersimpan.','info');
+        const definition=typeof row.definition==='string'?JSON.parse(row.definition):row.definition;
+        state.workflowStudioRecordId=row.id;state.workflowStudioKey=row.workflow_key;state.workflowStudioName=row.name;
+        state.workflowStudioNodes=Array.isArray(definition?.nodes)?definition.nodes:[];
+        state.workflowStudioSelectedNode=state.workflowStudioNodes[0]?.id||null;
+        renderWorkflowStudioPage(main);toast('Draft workflow dimuat.','success');
+      };
+      document.getElementById('wfNodeApply')?.addEventListener('click',()=>{
+        const node=state.workflowStudioNodes.find(n=>n.id===state.workflowStudioSelectedNode);if(!node)return;
+        try{node.config=JSON.parse(document.getElementById('wfNodeConfig').value||'{}');node.label=document.getElementById('wfNodeLabel').value.trim()||node.type;renderWorkflowStudioPage(main);}
+        catch(error){toast('JSON konfigurasi tidak valid: '+error.message,'error');}
+      });
+      document.getElementById('wfNodeDelete')?.addEventListener('click',()=>{
+        state.workflowStudioNodes=state.workflowStudioNodes.filter(n=>n.id!==state.workflowStudioSelectedNode);state.workflowStudioSelectedNode=state.workflowStudioNodes.at(-1)?.id||null;renderWorkflowStudioPage(main);
+      });
+      document.getElementById('wfStudioValidate').onclick=()=>{
+        const list=state.workflowStudioNodes;const errors=[];
+        if(!list.length)errors.push('Tambahkan minimal satu node.');
+        if(list.length&& !['TRIGGER','WEBHOOK','SCHEDULE'].includes(list[0].type))errors.push('Node pertama harus Trigger, Webhook, atau Schedule.');
+        if(list.some(n=>n.type==='SOCIAL_ACTION')&&!list.some(n=>n.type==='OWNER_APPROVAL'))errors.push('Social Action wajib memiliki node Owner Approval.');
+        if(list.length&&list.at(-1).type!=='OUTPUT')errors.push('Tambahkan Output sebagai node terakhir.');
+        const box=document.getElementById('wfStudioResult');
+        box.innerHTML=errors.length?'<strong class="text-rose-300">VALIDATION FAILED</strong><ul class="list-disc pl-4 mt-2">'+errors.map(e=>'<li>'+escapeHtml(e)+'</li>').join('')+'</ul>':'<strong class="text-emerald-300">STRUCTURE VALID · LOCAL TEST ONLY</strong><p class="mt-1">Node dan urutan valid. Tidak ada API provider, webhook, pesan, atau publikasi yang dieksekusi.</p>';
+      };
+      document.getElementById('wfStudioSave').onclick=async()=>{
+        if(!state.user||!state.supabase)return toast('Login Owner diperlukan.','error');
+        const name=(document.getElementById('wfStudioName').value||'New Workflow').trim();
+        if(!state.workflowStudioKey)state.workflowStudioKey=(name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'workflow')+'-'+state.user.id.slice(0,8)+'-'+Date.now().toString(36);
+        const key=state.workflowStudioKey;
+        const definition={nodes:state.workflowStudioNodes,edges:state.workflowStudioNodes.slice(1).map((n,i)=>({from:state.workflowStudioNodes[i].id,to:n.id,type:'SEQUENCE'})),editor:'ujang-node-studio-v1'};
+        const payload={owner_id:state.user.id,workflow_key:key,name,version:1,status:'DRAFT',definition,updated_at:new Date().toISOString()};
+        const result=state.workflowStudioRecordId
+          ? await state.supabase.from('ujang_workflow_definitions').update({name,definition,updated_at:payload.updated_at}).eq('id',state.workflowStudioRecordId).eq('owner_id',state.user.id).select('id').single()
+          : await state.supabase.from('ujang_workflow_definitions').insert(payload).select('id').single();
+        if(result.error)return toast('Gagal menyimpan draft: '+result.error.message,'error');
+        state.workflowStudioRecordId=result.data?.id||state.workflowStudioRecordId;
+        toast('Workflow draft tersimpan. Belum aktif dan belum menjalankan node.','success');
+      };
+    }
+
     function renderWorkflowCenterPage(main) {
       const wfs = state.workflows || [];
       const filter = state.wfFilter || 'ALL';
@@ -2431,10 +2578,12 @@
         chat: 'Command Console (Teks & Suara)',
         tasks: 'Task Manager & Verification',
         workflows: 'Workflow Center & Visual Orchestration',
+        'workflow-studio': 'Workflow Studio · Node Editor',
         registry: '6. Agent Management & Master Registry',
         'agent-factory': '7. Agent Factory (Buat & Klasifikasi Entitas)',
         'skill-evo': '10. Skill Evolution & Performance',
         'agent-perf': '11. Agent Performance & QA Telemetry',
+        'agent-traces': 'Agent Execution Trace',
         knowledge: '13. Knowledge Base & SOP Owner',
         memory: '14. Memory Center & Worker Outputs',
         connectors: 'Integrations, API Key Vault & Custom Connectors',
@@ -2456,7 +2605,9 @@
       else if (state.tab === 'chat') renderChat(main);
       else if (state.tab === 'tasks') renderTasks(main);
       else if (state.tab === 'workflows') renderWorkflowCenterPage(main);
+      else if (state.tab === 'workflow-studio') renderWorkflowStudioPage(main);
       else if (state.tab === 'registry') renderRegistry(main);
+      else if (state.tab === 'agent-traces') renderAgentTracePage(main);
       else if (state.tab === 'connectors') renderConnectorsPage(main);
       else if (state.tab === 'settings') renderSettings(main);
       else if (state.tab === 'mod-reg') renderV2ModulesPage(main);
@@ -2981,6 +3132,8 @@ Jika sudah selesai atau cukup menjawab langsung, balas langsung dengan teks bias
 
       let convoPrompt = prompt;
       const trace = [];
+      const executionCorrelationId = genExecId();
+      void writeAgentExecutionEvent({ eventType:'TASK_RECEIVED', correlationId:executionCorrelationId, summary:'Permintaan chat diterima oleh UJANG.' });
       let drivePdfCreated = false;
       let taskUpdated = false;
       let lastDriveUrl = '';
@@ -3032,6 +3185,7 @@ Jika sudah selesai atau cukup menjawab langsung, balas langsung dengan teks bias
               finalOut += `\n[Task Sync: ${synced.task.title} -> VERIFIED]`;
             }
           }
+          await writeAgentExecutionEvent({ eventType:'TASK_COMPLETED', correlationId:executionCorrelationId, status:'COMPLETED', summary:'UJANG menyelesaikan respons chat.' });
           speakUjang(raw);
           return finalOut;
         }
@@ -3040,7 +3194,9 @@ Jika sudah selesai atau cukup menjawab langsung, balas langsung dengan teks bias
           const agHint = mapToolToAgentHint(call.tool);
           setThinkingRoad('tool', 'Menjalankan layanan: ' + call.tool);
           setAgentLiveStatus(agHint, true, 'Menjalankan ' + call.tool);
+          await writeAgentExecutionEvent({ eventType:'TOOL_STARTED', correlationId:executionCorrelationId, status:'RUNNING', summary:'Agent menjalankan tool ' + call.tool + '.', tool:call.tool, agentHint:agHint });
           const toolRes = await executeAgentTool(call.tool, call.args || {});
+          await writeAgentExecutionEvent({ eventType:'TOOL_FINISHED', correlationId:executionCorrelationId, status:toolRes.ok?'EXECUTED':'FAILED', summary:'Tool ' + call.tool + (toolRes.ok?' selesai.':' gagal.'), tool:call.tool, agentHint:agHint });
           setAgentLiveStatus(agHint, false, 'Selesai ' + call.tool);
           trace.push(`[Tool: ${call.tool}] -> ${toolRes.status || (toolRes.ok ? 'OK' : 'FAILED')}`);
           if (call.tool === 'drive_create' && toolRes.ok) {
@@ -3709,6 +3865,18 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
         `<option value="__custom__" ${!inList ? 'selected' : ''}>Custom Model ID...</option>`;
     }
 
+    const SOCIAL_PROVIDER_CONFIGS = [
+      {id:'META',name:'Meta Business',detail:'Facebook Pages + Instagram Professional',fields:[['META_APP_ID','Meta App ID','text'],['META_APP_SECRET','Meta App Secret','password'],['META_PAGE_ID','Facebook Page ID','text'],['META_PAGE_ACCESS_TOKEN','Page Access Token','password'],['INSTAGRAM_BUSINESS_ACCOUNT_ID','Instagram Account ID','text']],note:'Meta Graph API memerlukan akun profesional, OAuth dan scopes yang disetujui.'},
+      {id:'WHATSAPP',name:'WhatsApp Business',detail:'Cloud API, messages, webhooks',fields:[['WHATSAPP_ACCESS_TOKEN','Cloud API Access Token','password'],['WHATSAPP_PHONE_NUMBER_ID','Phone Number ID','text'],['WHATSAPP_BUSINESS_ACCOUNT_ID','WABA ID','text'],['WA_VERIFY_TOKEN','Webhook Verify Token','password']],note:'Template, opt-in, nomor dan kebijakan WhatsApp harus diverifikasi sebelum mengirim pesan.'},
+      {id:'TIKTOK',name:'TikTok',detail:'Business / Content Posting API',fields:[['TIKTOK_CLIENT_KEY','Client Key','text'],['TIKTOK_CLIENT_SECRET','Client Secret','password'],['TIKTOK_ACCESS_TOKEN','Access Token','password'],['TIKTOK_OPEN_ID','Account Open ID','text']],note:'Publishing bergantung pada review aplikasi dan scopes TikTok.'},
+      {id:'LINKEDIN',name:'LinkedIn',detail:'Organization Page and B2B content',fields:[['LINKEDIN_CLIENT_ID','Client ID','text'],['LINKEDIN_CLIENT_SECRET','Client Secret','password'],['LINKEDIN_ACCESS_TOKEN','Access Token','password'],['LINKEDIN_ORGANIZATION_ID','Organization ID','text']],note:'Posting organisasi memerlukan entitlement dan izin organisasi.'},
+      {id:'YOUTUBE',name:'YouTube',detail:'Channel, video, analytics',fields:[['YOUTUBE_CLIENT_ID','OAuth Client ID','text'],['YOUTUBE_CLIENT_SECRET','OAuth Client Secret','password'],['YOUTUBE_REFRESH_TOKEN','Refresh Token','password'],['YOUTUBE_CHANNEL_ID','Channel ID','text'],['YOUTUBE_API_KEY','Public API Key','password']],note:'API Key hanya untuk data publik; aksi channel memerlukan OAuth.'},
+      {id:'TELEGRAM',name:'Telegram',detail:'Bot, group, channel, webhook',fields:[['TELEGRAM_BOT_TOKEN','Bot Token','password'],['TELEGRAM_CHANNEL_ID','Channel / Chat ID','text'],['TELEGRAM_WEBHOOK_SECRET','Webhook Secret','password']],note:'Webhook signature/secret dan getMe identity check wajib sebelum Connected.'},
+      {id:'X',name:'X',detail:'Posts, replies, account activity',fields:[['X_API_KEY','API Key','password'],['X_API_SECRET','API Secret','password'],['X_ACCESS_TOKEN','Access Token','password'],['X_ACCESS_TOKEN_SECRET','Access Token Secret','password'],['X_BEARER_TOKEN','Bearer Token','password']],note:'Endpoint yang tersedia bergantung pada tier API akun.'},
+      {id:'GOOGLE_BUSINESS_PROFILE',name:'Google Business',detail:'Locations, reviews, updates',fields:[['GBP_CLIENT_ID','OAuth Client ID','text'],['GBP_CLIENT_SECRET','OAuth Client Secret','password'],['GBP_REFRESH_TOKEN','Refresh Token','password'],['GBP_ACCOUNT_ID','Business Account ID','text']],note:'Memerlukan API access dan OAuth scopes yang disetujui Google.'},
+      {id:'PINTEREST',name:'Pinterest',detail:'Business account, boards, pins',fields:[['PINTEREST_APP_ID','App ID','text'],['PINTEREST_APP_SECRET','App Secret','password'],['PINTEREST_ACCESS_TOKEN','Access Token','password'],['PINTEREST_AD_ACCOUNT_ID','Ad Account ID (optional)','text']],note:'Capabilities mengikuti akses aplikasi dan scopes Pinterest.'}
+    ];
+
     function renderConnectorsPage(main) {
       main.innerHTML = `
         <div class="space-y-4">
@@ -3747,61 +3915,12 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
             </div>
           </div>
 
-          <div class="panel rounded-2xl p-5 space-y-3">
-            <div>
-              <h3 class="text-sm font-bold text-white">3. Social Media &amp; Growth Channels</h3>
-              <p class="text-xs text-slate-400">Simpan kredensial pemasaran NexaFlow secara terenkripsi. Penyimpanan key tidak otomatis berarti akun sudah terhubung atau boleh mempublikasikan konten.</p>
-            </div>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-              <div class="panel-inset rounded-xl p-3">
-                <strong class="text-white">Meta Business</strong>
-                <p class="text-slate-400 mt-1">Facebook Page, Instagram Professional, Meta Graph API, katalog dan lead ads.</p>
-                <p class="text-cyan-200 mt-2">Kunci: META_APP_ID, META_APP_SECRET, META_PAGE_ACCESS_TOKEN, META_PAGE_ID, INSTAGRAM_BUSINESS_ACCOUNT_ID</p>
-              </div>
-              <div class="panel-inset rounded-xl p-3">
-                <strong class="text-white">WhatsApp Business</strong>
-                <p class="text-slate-400 mt-1">WhatsApp Cloud API untuk lead masuk, customer support, dan follow-up yang memiliki persetujuan.</p>
-                <p class="text-cyan-200 mt-2">Kunci: WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_BUSINESS_ACCOUNT_ID</p>
-              </div>
-              <div class="panel-inset rounded-xl p-3">
-                <strong class="text-white">TikTok for Business</strong>
-                <p class="text-slate-400 mt-1">Content Publishing API dan Business API sesuai izin aplikasi.</p>
-                <p class="text-cyan-200 mt-2">Kunci: TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET, TIKTOK_ACCESS_TOKEN</p>
-              </div>
-              <div class="panel-inset rounded-xl p-3">
-                <strong class="text-white">LinkedIn</strong>
-                <p class="text-slate-400 mt-1">Halaman perusahaan, konten B2B, dan lead generation dengan izin organisasi.</p>
-                <p class="text-cyan-200 mt-2">Kunci: LINKEDIN_CLIENT_ID, LINKEDIN_CLIENT_SECRET, LINKEDIN_ACCESS_TOKEN, LINKEDIN_ORGANIZATION_ID</p>
-              </div>
-              <div class="panel-inset rounded-xl p-3">
-                <strong class="text-white">YouTube</strong>
-                <p class="text-slate-400 mt-1">Channel NexaFlow, video produk, tutorial, dan analitik melalui YouTube Data API.</p>
-                <p class="text-cyan-200 mt-2">Kunci: YOUTUBE_API_KEY, YOUTUBE_CHANNEL_ID</p>
-              </div>
-              <div class="panel-inset rounded-xl p-3">
-                <strong class="text-white">Telegram &amp; X</strong>
-                <p class="text-slate-400 mt-1">Telegram bot/channel untuk notifikasi dan komunitas; X untuk distribusi konten jika API access tersedia.</p>
-                <p class="text-cyan-200 mt-2">Kunci: TELEGRAM_BOT_TOKEN, TELEGRAM_CHANNEL_ID, X_API_KEY, X_API_SECRET, X_ACCESS_TOKEN, X_ACCESS_TOKEN_SECRET</p>
-              </div>
-            </div>
-            <form id="socialVaultForm" class="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">
-              <select id="socialPlatform" class="px-3 py-2 rounded-xl panel-inset text-white">
-                <option value="META_BUSINESS">Meta Business</option>
-                <option value="WHATSAPP_BUSINESS">WhatsApp Business</option>
-                <option value="TIKTOK_BUSINESS">TikTok for Business</option>
-                <option value="LINKEDIN">LinkedIn</option>
-                <option value="YOUTUBE">YouTube</option>
-                <option value="TELEGRAM">Telegram</option>
-                <option value="X">X</option>
-                <option value="GOOGLE_BUSINESS_PROFILE">Google Business Profile</option>
-              </select>
-              <input id="socialSecretKey" required placeholder="Nama key, mis. META_PAGE_ACCESS_TOKEN" class="px-3 py-2 rounded-xl panel-inset text-white font-mono" />
-              <input id="socialSecretValue" required type="password" autocomplete="new-password" placeholder="Tempel API key / access token" class="px-3 py-2 rounded-xl panel-inset text-white" />
-              <button type="submit" class="md:col-span-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold">Simpan Kredensial Sosial Media ke Vault</button>
-            </form>
-            <p class="text-[11px] text-amber-200">Status awal hanya TERSIMPAN, bukan CONNECTED. OAuth callback, token refresh, permission test, webhook verification, content publishing, dan analytics sync harus diimplementasikan serta diuji sebelum kanal dinyatakan aktif. Jangan tempel password akun; gunakan API credential resmi dan scope minimum.</p>
-          </div>
-
+          <section class="panel rounded-2xl p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="text-sm font-bold text-white">3. Social Integration Center</h3><p class="text-xs text-slate-400 mt-1">Pilih platform untuk membuka konfigurasi sesuai jenis API/token. Status TERSIMPAN bukan berarti CONNECTED.</p></div><button type="button" id="btnSocialInboxRefresh" class="px-3 py-2 rounded-xl bg-cyan-500/10 border border-cyan-400/30 text-cyan-200 text-xs font-bold">Refresh Social Inbox</button></div>
+            <div id="socialProviderGrid" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2">${SOCIAL_PROVIDER_CONFIGS.map(p=>`<button type="button" data-social-provider="${p.id}" class="text-left rounded-xl border p-3 ${(state.socialSelectedProvider||'META')===p.id?'border-cyan-400/60 bg-cyan-400/10':'border-slate-700 bg-slate-900/40 hover:border-slate-500'}"><div class="flex items-center justify-between gap-2"><strong class="text-xs text-white">${p.name}</strong><span class="text-[9px] text-amber-300">SETUP</span></div><p class="text-[10px] text-slate-400 mt-1">${p.detail}</p></button>`).join('')}</div>
+            <div id="socialProviderConfig" class="rounded-xl border border-slate-700 bg-slate-950/40 p-4">${(() => {const p=SOCIAL_PROVIDER_CONFIGS.find(x=>x.id===(state.socialSelectedProvider||'META'))||SOCIAL_PROVIDER_CONFIGS[0];return `<div class="flex items-center justify-between gap-2 mb-3"><div><h4 class="text-sm font-bold text-white">${p.name} · Configuration</h4><p class="text-[10px] text-slate-400">Isi field yang tersedia. Field kosong tidak diubah.</p></div><span class="text-[9px] px-2 py-1 rounded bg-amber-500/10 text-amber-200 border border-amber-400/20">CREDENTIALS ONLY</span></div><form id="socialProviderForm" class="grid grid-cols-1 md:grid-cols-2 gap-2">${p.fields.map(([key,label,type])=>`<label class="block text-[10px] text-slate-300">${label}<input data-social-key="${key}" type="${type}" autocomplete="new-password" placeholder="${key}" class="mt-1 w-full px-3 py-2 rounded-lg panel-inset text-white font-mono text-xs"/></label>`).join('')}<p class="md:col-span-2 text-[10px] text-amber-200">${p.note}</p><button type="submit" class="md:col-span-2 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs">Simpan konfigurasi ${p.name} ke Server Vault</button></form>`;})()}</div>
+            <div class="rounded-xl border border-slate-700 p-4 space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><div><h4 class="text-sm font-bold text-white">Social Inbox · Conversation History</h4><p class="text-[10px] text-slate-400">Pesan masuk, balasan, status pengiriman dan aktivitas agent dari event provider yang tersimpan.</p></div><span class="text-[9px] text-slate-500">READ-ONLY</span></div><div class="grid grid-cols-1 lg:grid-cols-2 gap-3"><div id="socialInboxList" class="space-y-2 max-h-72 overflow-y-auto text-xs"><p class="text-slate-500">Belum dimuat.</p></div><div id="socialInboxDetail" class="rounded-xl panel-inset p-3 min-h-40 max-h-72 overflow-y-auto text-xs"><p class="text-slate-500">Pilih percakapan untuk melihat pesan dan balasan.</p></div></div></div>
+          </section>
           <div class="panel rounded-2xl p-5 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -3852,21 +3971,67 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
         toast(d.ok ? `Tersimpan terenkripsi: ${d.secret_key}` : (d.reason || 'Gagal simpan'), d.ok ? 'success' : 'error');
         if (d.ok) { document.getElementById('cvVal').value = ''; loadBoth(); }
       };
-      document.getElementById('socialVaultForm').onsubmit = async (ev) => {
+      document.querySelectorAll('[data-social-provider]').forEach(btn => {
+        btn.onclick = () => { state.socialSelectedProvider = btn.dataset.socialProvider; renderConnectorsPage(main); };
+      });
+      const socialForm = document.getElementById('socialProviderForm');
+      if (socialForm) socialForm.onsubmit = async (ev) => {
         ev.preventDefault();
-        const platform = document.getElementById('socialPlatform').value;
-        const key = document.getElementById('socialSecretKey').value.trim();
-        const value = document.getElementById('socialSecretValue').value;
-        const d = await callConnApi({
-          action: 'vault_save',
-          category: 'SOCIAL_MEDIA',
-          label: platform,
-          secret_key: key,
-          value
-        });
-        toast(d.ok ? `Kredensial ${platform} tersimpan terenkripsi. Koneksi belum diuji.` : (d.reason || 'Gagal menyimpan kredensial'), d.ok ? 'success' : 'error');
-        if (d.ok) { document.getElementById('socialSecretValue').value = ''; loadBoth(); }
+        const provider = SOCIAL_PROVIDER_CONFIGS.find(p => p.id === (state.socialSelectedProvider || 'META'));
+        const fields = [...socialForm.querySelectorAll('[data-social-key]')].filter(input => input.value.trim());
+        if (!fields.length) return toast('Isi minimal satu field sebelum menyimpan.', 'error');
+        for (const input of fields) {
+          const key = input.dataset.socialKey;
+          const saved = await callConnApi({ action:'vault_save', category:'SOCIAL_MEDIA', label:provider.name, secret_key:key, value:input.value.trim() });
+          if (!saved?.ok) return toast(`Gagal menyimpan ${key}: ${saved?.reason || 'unknown error'}`, 'error');
+        }
+        socialForm.reset();
+        toast(`Konfigurasi ${provider.name} tersimpan terenkripsi. Status tetap NEEDS_AUTH sampai tes provider berhasil.`, 'success');
+        loadBoth();
       };
+
+      const callSocialInbox = async (action, extra = {}) => {
+        const { data: sd } = await state.supabase.auth.getSession();
+        const token = sd?.session?.access_token;
+        if (!token) throw new Error('Login Owner diperlukan.');
+        const query = new URLSearchParams({ action, ...extra });
+        const response = await fetch('/api/social-inbox?' + query.toString(), {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || !payload.ok) throw new Error(payload.reason || payload.status || `HTTP ${response.status}`);
+        return payload.rows || [];
+      };
+      const inboxList = document.getElementById('socialInboxList');
+      const inboxDetail = document.getElementById('socialInboxDetail');
+      const loadSocialInbox = async () => {
+        if (!inboxList) return;
+        inboxList.textContent = 'Memuat percakapan dari UJANG...';
+        try {
+          const rows = await callSocialInbox('conversations');
+          if (!rows.length) {
+            inboxList.innerHTML = '<p class="text-slate-500 p-3 rounded-lg panel-inset">Belum ada percakapan yang diterima. Setelah webhook provider aktif dan event masuk tersimpan, riwayat akan muncul di sini.</p>';
+            if (inboxDetail) inboxDetail.innerHTML = '<p class="text-slate-500">Belum ada pesan tersimpan.</p>';
+            return;
+          }
+          inboxList.innerHTML = rows.map(row => `<button type="button" data-social-conversation="${escapeHtml(row.id)}" class="w-full text-left rounded-lg panel-inset p-3 hover:border-cyan-400/40 border border-transparent"><div class="flex justify-between gap-2"><strong class="text-white">${escapeHtml(row.contact_name || row.contact_external_id || 'Kontak')}</strong><span class="text-[9px] text-cyan-200">${escapeHtml(row.provider)}</span></div><p class="text-slate-400 mt-1 truncate">${escapeHtml(row.last_message_preview || 'Belum ada pesan')}</p><div class="text-[9px] text-slate-500 mt-1">${escapeHtml(row.status)} · ${Number(row.unread_count || 0)} belum dibaca · ${escapeHtml(row.last_message_at || '')}</div></button>`).join('');
+          inboxList.querySelectorAll('[data-social-conversation]').forEach(button => {
+            button.onclick = async () => {
+              if (!inboxDetail) return;
+              inboxDetail.textContent = 'Memuat riwayat pesan...';
+              try {
+                const messages = await callSocialInbox('messages', { conversation_id: button.dataset.socialConversation });
+                inboxDetail.innerHTML = messages.length ? messages.map(message => `<div class="mb-2 p-2 rounded-lg ${message.direction === 'OUTBOUND' ? 'bg-cyan-500/10 ml-5' : 'bg-slate-800/70 mr-5'}"><div class="flex justify-between gap-2 text-[9px] text-slate-400"><span>${escapeHtml(message.actor_type)} · ${escapeHtml(message.direction)}</span><span>${escapeHtml(message.delivery_status)}</span></div><p class="text-xs text-slate-200 whitespace-pre-wrap mt-1">${escapeHtml(message.body || '[' + message.message_type + ']')}</p><div class="text-[9px] text-slate-500 mt-1">${escapeHtml(message.created_at || '')}</div></div>`).join('') : '<p class="text-slate-500">Tidak ada pesan untuk percakapan ini.</p>';
+              } catch (error) { inboxDetail.textContent = error.message; }
+            };
+          });
+        } catch (error) {
+          inboxList.textContent = error.message + ' — Pastikan migration UJANG Social Ops sudah diterapkan.';
+        }
+      };
+      document.getElementById('btnSocialInboxRefresh')?.addEventListener('click', loadSocialInbox);
+      loadSocialInbox();
+
       document.getElementById('connCustomForm').onsubmit = async (ev) => {
         ev.preventDefault();
         const d = await callConnApi({
@@ -4312,8 +4477,10 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
       { section:'DELIVERY', label:'Proposals & Client Handover', tab:'proposal' },
       { section:'DELIVERY', label:'Finance & Profitability', tab:'finance' },
       { section:'AUTONOMOUS OPERATIONS', label:'Agent Operations', tab:'registry' },
+      { section:'AUTONOMOUS OPERATIONS', label:'Agent Execution Trace', tab:'agent-traces' },
       { section:'AUTONOMOUS OPERATIONS', label:'Task & Evidence', tab:'tasks' },
       { section:'AUTONOMOUS OPERATIONS', label:'Workflow Orchestration', tab:'workflows' },
+      { section:'AUTONOMOUS OPERATIONS', label:'Workflow Studio (Node Editor)', tab:'workflow-studio' },
       { section:'INTELLIGENCE', label:'Business Intelligence', tab:'agent-perf' },
       { section:'INTELLIGENCE', label:'Research Center', tab:'research' },
       { section:'KNOWLEDGE', label:'Memory & Company Knowledge', tab:'memory' },
@@ -4323,7 +4490,7 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
       { section:'SYSTEM', label:'UJANG Command Chat', tab:'chat' },
       { section:'SYSTEM', label:'Settings & Providers', tab:'settings' }
     ];
-    const V2_PAGES = [{"cat":"WORKSPACE","title":"Business Overview","tab":"home"},{"cat":"GROWTH","title":"Opportunity Center","tab":"biz-dash"},{"cat":"GROWTH","title":"Sales & CRM","tab":"crm"},{"cat":"GROWTH","title":"Sales Pipeline","tab":"sales"},{"cat":"MARKETING","title":"Marketing & Channel Integrations","tab":"connectors"},{"cat":"DELIVERY","title":"Project Management","tab":"pm"},{"cat":"DELIVERY","title":"Proposal Workspace","tab":"proposal"},{"cat":"FINANCE","title":"Finance & Profitability","tab":"finance"},{"cat":"AUTONOMY","title":"Agent Operations","tab":"registry"},{"cat":"AUTONOMY","title":"Task & Evidence","tab":"tasks"},{"cat":"AUTONOMY","title":"Workflow Orchestration","tab":"workflows"},{"cat":"INTELLIGENCE","title":"Business Intelligence","tab":"agent-perf"},{"cat":"INTELLIGENCE","title":"Research Center","tab":"research"},{"cat":"KNOWLEDGE","title":"Memory Center","tab":"memory"},{"cat":"KNOWLEDGE","title":"Knowledge Base & SOP","tab":"knowledge"},{"cat":"GOVERNANCE","title":"Security & QA","tab":"sec"},{"cat":"GOVERNANCE","title":"Audit Trail","tab":"logs"},{"cat":"SYSTEM","title":"UJANG Command Console","tab":"chat"},{"cat":"SYSTEM","title":"Settings & Providers","tab":"settings"}];
+    const V2_PAGES = [{"cat":"WORKSPACE","title":"Business Overview","tab":"home"},{"cat":"GROWTH","title":"Opportunity Center","tab":"biz-dash"},{"cat":"GROWTH","title":"Sales & CRM","tab":"crm"},{"cat":"GROWTH","title":"Sales Pipeline","tab":"sales"},{"cat":"MARKETING","title":"Marketing & Channel Integrations","tab":"connectors"},{"cat":"DELIVERY","title":"Project Management","tab":"pm"},{"cat":"DELIVERY","title":"Proposal Workspace","tab":"proposal"},{"cat":"FINANCE","title":"Finance & Profitability","tab":"finance"},{"cat":"AUTONOMY","title":"Agent Operations","tab":"registry"},{"cat":"AUTONOMY","title":"Agent Execution Trace","tab":"agent-traces"},{"cat":"AUTONOMY","title":"Task & Evidence","tab":"tasks"},{"cat":"AUTONOMY","title":"Workflow Orchestration","tab":"workflows"},{"cat":"AUTONOMY","title":"Workflow Studio (Node Editor)","tab":"workflow-studio"},{"cat":"INTELLIGENCE","title":"Business Intelligence","tab":"agent-perf"},{"cat":"INTELLIGENCE","title":"Research Center","tab":"research"},{"cat":"KNOWLEDGE","title":"Memory Center","tab":"memory"},{"cat":"KNOWLEDGE","title":"Knowledge Base & SOP","tab":"knowledge"},{"cat":"GOVERNANCE","title":"Security & QA","tab":"sec"},{"cat":"GOVERNANCE","title":"Audit Trail","tab":"logs"},{"cat":"SYSTEM","title":"UJANG Command Console","tab":"chat"},{"cat":"SYSTEM","title":"Settings & Providers","tab":"settings"}];
 
     function renderDrawerNav(filter = '') {
       const box = document.getElementById('ccDrawerNav');

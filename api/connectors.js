@@ -2,14 +2,22 @@ import crypto from 'node:crypto';
 import { applyStrictCors, verifyOwnerSession, checkRuntimeStops } from './_security.js';
 
 function getVaultCipherKey() {
-  const raw = String(process.env.UJANG_VAULT_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const raw = String(process.env.UJANG_VAULT_KEY || '').trim();
   if (!raw) return null;
-  return crypto.createHash('sha256').update(raw).digest();
+  if (Buffer.byteLength(raw, 'utf8') < 32) throw new Error('UJANG_VAULT_KEY harus memiliki minimal 32 byte entropy material.');
+  return crypto.createHash('sha256').update(raw, 'utf8').digest();
+}
+
+function getLegacyVaultCipherKey() {
+  // Backward-compatible decryption only for records encrypted before the dedicated
+  // vault key was introduced. Never use the service-role credential for new writes.
+  const raw = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  return raw ? crypto.createHash('sha256').update(raw, 'utf8').digest() : null;
 }
 
 export function encryptSecret(plainText) {
   const key = getVaultCipherKey();
-  if (!key) throw new Error('UJANG_VAULT_KEY atau SUPABASE_SERVICE_ROLE_KEY belum diset di Vercel.');
+  if (!key) throw new Error('UJANG_VAULT_KEY khusus belum diset di Vercel. Service-role key tidak boleh dipakai sebagai kunci vault.');
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
   const enc = Buffer.concat([cipher.update(String(plainText), 'utf8'), cipher.final()]);
@@ -24,13 +32,28 @@ export function encryptSecret(plainText) {
   };
 }
 
-export function decryptSecret(row) {
-  const key = getVaultCipherKey();
+function decryptSecretWithKey(row, key) {
   if (!key) return '';
   const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(row.iv_hex, 'hex'));
   decipher.setAuthTag(Buffer.from(row.auth_tag_hex, 'hex'));
   const dec = Buffer.concat([decipher.update(Buffer.from(row.encrypted_value, 'base64')), decipher.final()]);
   return dec.toString('utf8');
+}
+
+export function decryptSecret(row) {
+  const dedicated = getVaultCipherKey();
+  try {
+    if (dedicated) return decryptSecretWithKey(row, dedicated);
+  } catch {
+    // Fall through only to legacy ciphertext compatibility.
+  }
+  const legacy = getLegacyVaultCipherKey();
+  try {
+    if (legacy) return decryptSecretWithKey(row, legacy);
+  } catch {
+    // Never return ciphertext or raw crypto diagnostics to the caller.
+  }
+  return '';
 }
 
 function isSafeExternalUrl(urlStr) {
