@@ -2875,7 +2875,7 @@ async function loadDashboardData(client, ownerId, doc = document) {
             </div>
             <div class="flex items-center gap-1 p-0.5 rounded-xl bg-black/40 border border-white/[0.07] shrink-0">
               <button id="clearChatBtn" type="button" class="px-2 py-1 rounded-lg font-mono text-[10px] text-zinc-400 hover:text-white">Reset</button>
-              <button id="toggleOpModeBtn" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold ${state.opMode === 'agent' ? 'bg-emerald-400/15 text-[#22D3EE]' : 'bg-amber-400/15 text-amber-300'}">${state.opMode === 'agent' ? 'Agent' : 'Friend'}</button>
+              <select id="toggleOpModeBtn" aria-label="Mode Chat UJANG" class="bg-transparent text-xs text-white"><option value="agent" ${state.opMode !== 'friend' ? 'selected' : ''}>AUTO</option><option value="friend" ${state.opMode === 'friend' ? 'selected' : ''}>ASK</option><option value="exec" disabled>EXEC — belum tersedia</option></select>
               <button id="toggleVoiceReplyBtn" type="button" class="px-2 py-1 rounded-lg font-mono text-[10px] ${state.voiceReply ? 'text-cyan-300' : 'text-zinc-500'}">${state.voiceReply ? 'TTS' : 'MUTE'}</button>
               <button id="toggleAutoMicBtn" type="button" class="px-2 py-1 rounded-lg font-mono text-[10px] ${state.autoMic ? 'text-[#22D3EE]' : 'text-zinc-500'}">${state.autoMic ? 'AUTO-MIC' : 'MANUAL'}</button>
             </div>
@@ -2942,10 +2942,9 @@ async function loadDashboardData(client, ownerId, doc = document) {
       });
 
       document.getElementById('clearChatBtn').onclick = () => { state.chatHistory = []; state.conversationId = null; safeStorageSet('ujang_chat_history', '[]'); renderChat(main); toast('Tampilan chat dibersihkan; arsip percakapan tersimpan di Memory UJANG.', 'info'); };
-      document.getElementById('toggleOpModeBtn').onclick = () => {
-        state.opMode = state.opMode === 'agent' ? 'friend' : 'agent';
-        renderChat(main);
-        toast(`Mode ${state.opMode === 'agent' ? 'Agent (Eksekusi Mandiri)' : 'Friend (Sahabat Ngobrol)'}`, 'info');
+      document.getElementById('toggleOpModeBtn').onchange = (e) => {
+        state.opMode = e.target.value === 'friend' ? 'friend' : 'agent';
+        toast(state.opMode === 'friend' ? 'ASK — tanpa tool eksekusi' : 'AUTO — tool sesuai kebijakan', 'info');
       };
       document.getElementById('toggleAutoMicBtn').onclick = () => { state.autoMic = !state.autoMic; renderChat(main); };
       document.getElementById('toggleVoiceReplyBtn').onclick = () => {
@@ -2986,7 +2985,7 @@ async function loadDashboardData(client, ownerId, doc = document) {
         const intent = detectCommandIntent(prompt);
         setThinkingRoad('processing', intent.type === 'AI_CHAT' ? 'Memproses konteks dan menyiapkan langkah kerja.' : 'Menjalankan perintah internal yang diminta.');
         // Fail closed until mutation handlers have server-side authorization and verified receipts.
-        if (intent.type !== 'AI_CHAT') {
+        if (state.opMode !== 'friend' && intent.type !== 'AI_CHAT') {
           pushChat('assistant', '[BLOCKED] Jalur perubahan data langsung melalui chat belum memiliki verifikasi kebijakan server yang lengkap. Tidak ada perubahan data dilakukan.');
           finishThinkingRoad();
           renderChat(main);
@@ -2997,7 +2996,7 @@ async function loadDashboardData(client, ownerId, doc = document) {
           setThinkingRoad('processing', 'UJANG sedang memproses permintaan dengan AI.');
           const explicit = prompt.trim().match(/^Jalankan\s+(connector_status|supabase_query|web_search)\b/i);
           let reply;
-          if (explicit) {
+          if (explicit && state.opMode !== 'friend') {
             const tool = explicit[1].toLowerCase();
             const table = prompt.match(/\bujang_(agents|tasks|skills|projects)\b/i)?.[0]?.toLowerCase();
             const args = tool === 'supabase_query' ? {table:table||'',limit:3} : tool === 'web_search' ? {query:prompt.slice(explicit[0].length).trim()} : {};
