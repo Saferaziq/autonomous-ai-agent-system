@@ -3709,6 +3709,18 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
         `<option value="__custom__" ${!inList ? 'selected' : ''}>Custom Model ID...</option>`;
     }
 
+    const SOCIAL_PROVIDER_CONFIGS = [
+      {id:'META',name:'Meta Business',detail:'Facebook Pages + Instagram Professional',fields:[['META_APP_ID','Meta App ID','text'],['META_APP_SECRET','Meta App Secret','password'],['META_PAGE_ID','Facebook Page ID','text'],['META_PAGE_ACCESS_TOKEN','Page Access Token','password'],['INSTAGRAM_BUSINESS_ACCOUNT_ID','Instagram Account ID','text']],note:'Meta Graph API memerlukan akun profesional, OAuth dan scopes yang disetujui.'},
+      {id:'WHATSAPP',name:'WhatsApp Business',detail:'Cloud API, messages, webhooks',fields:[['WHATSAPP_ACCESS_TOKEN','Cloud API Access Token','password'],['WHATSAPP_PHONE_NUMBER_ID','Phone Number ID','text'],['WHATSAPP_BUSINESS_ACCOUNT_ID','WABA ID','text'],['WA_VERIFY_TOKEN','Webhook Verify Token','password']],note:'Template, opt-in, nomor dan kebijakan WhatsApp harus diverifikasi sebelum mengirim pesan.'},
+      {id:'TIKTOK',name:'TikTok',detail:'Business / Content Posting API',fields:[['TIKTOK_CLIENT_KEY','Client Key','text'],['TIKTOK_CLIENT_SECRET','Client Secret','password'],['TIKTOK_ACCESS_TOKEN','Access Token','password'],['TIKTOK_OPEN_ID','Account Open ID','text']],note:'Publishing bergantung pada review aplikasi dan scopes TikTok.'},
+      {id:'LINKEDIN',name:'LinkedIn',detail:'Organization Page and B2B content',fields:[['LINKEDIN_CLIENT_ID','Client ID','text'],['LINKEDIN_CLIENT_SECRET','Client Secret','password'],['LINKEDIN_ACCESS_TOKEN','Access Token','password'],['LINKEDIN_ORGANIZATION_ID','Organization ID','text']],note:'Posting organisasi memerlukan entitlement dan izin organisasi.'},
+      {id:'YOUTUBE',name:'YouTube',detail:'Channel, video, analytics',fields:[['YOUTUBE_CLIENT_ID','OAuth Client ID','text'],['YOUTUBE_CLIENT_SECRET','OAuth Client Secret','password'],['YOUTUBE_REFRESH_TOKEN','Refresh Token','password'],['YOUTUBE_CHANNEL_ID','Channel ID','text'],['YOUTUBE_API_KEY','Public API Key','password']],note:'API Key hanya untuk data publik; aksi channel memerlukan OAuth.'},
+      {id:'TELEGRAM',name:'Telegram',detail:'Bot, group, channel, webhook',fields:[['TELEGRAM_BOT_TOKEN','Bot Token','password'],['TELEGRAM_CHANNEL_ID','Channel / Chat ID','text'],['TELEGRAM_WEBHOOK_SECRET','Webhook Secret','password']],note:'Webhook signature/secret dan getMe identity check wajib sebelum Connected.'},
+      {id:'X',name:'X',detail:'Posts, replies, account activity',fields:[['X_API_KEY','API Key','password'],['X_API_SECRET','API Secret','password'],['X_ACCESS_TOKEN','Access Token','password'],['X_ACCESS_TOKEN_SECRET','Access Token Secret','password'],['X_BEARER_TOKEN','Bearer Token','password']],note:'Endpoint yang tersedia bergantung pada tier API akun.'},
+      {id:'GOOGLE_BUSINESS_PROFILE',name:'Google Business',detail:'Locations, reviews, updates',fields:[['GBP_CLIENT_ID','OAuth Client ID','text'],['GBP_CLIENT_SECRET','OAuth Client Secret','password'],['GBP_REFRESH_TOKEN','Refresh Token','password'],['GBP_ACCOUNT_ID','Business Account ID','text']],note:'Memerlukan API access dan OAuth scopes yang disetujui Google.'},
+      {id:'PINTEREST',name:'Pinterest',detail:'Business account, boards, pins',fields:[['PINTEREST_APP_ID','App ID','text'],['PINTEREST_APP_SECRET','App Secret','password'],['PINTEREST_ACCESS_TOKEN','Access Token','password'],['PINTEREST_AD_ACCOUNT_ID','Ad Account ID (optional)','text']],note:'Capabilities mengikuti akses aplikasi dan scopes Pinterest.'}
+    ];
+
     function renderConnectorsPage(main) {
       main.innerHTML = `
         <div class="space-y-4">
@@ -3747,61 +3759,12 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
             </div>
           </div>
 
-          <div class="panel rounded-2xl p-5 space-y-3">
-            <div>
-              <h3 class="text-sm font-bold text-white">3. Social Media &amp; Growth Channels</h3>
-              <p class="text-xs text-slate-400">Simpan kredensial pemasaran NexaFlow secara terenkripsi. Penyimpanan key tidak otomatis berarti akun sudah terhubung atau boleh mempublikasikan konten.</p>
-            </div>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-              <div class="panel-inset rounded-xl p-3">
-                <strong class="text-white">Meta Business</strong>
-                <p class="text-slate-400 mt-1">Facebook Page, Instagram Professional, Meta Graph API, katalog dan lead ads.</p>
-                <p class="text-cyan-200 mt-2">Kunci: META_APP_ID, META_APP_SECRET, META_PAGE_ACCESS_TOKEN, META_PAGE_ID, INSTAGRAM_BUSINESS_ACCOUNT_ID</p>
-              </div>
-              <div class="panel-inset rounded-xl p-3">
-                <strong class="text-white">WhatsApp Business</strong>
-                <p class="text-slate-400 mt-1">WhatsApp Cloud API untuk lead masuk, customer support, dan follow-up yang memiliki persetujuan.</p>
-                <p class="text-cyan-200 mt-2">Kunci: WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_BUSINESS_ACCOUNT_ID</p>
-              </div>
-              <div class="panel-inset rounded-xl p-3">
-                <strong class="text-white">TikTok for Business</strong>
-                <p class="text-slate-400 mt-1">Content Publishing API dan Business API sesuai izin aplikasi.</p>
-                <p class="text-cyan-200 mt-2">Kunci: TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET, TIKTOK_ACCESS_TOKEN</p>
-              </div>
-              <div class="panel-inset rounded-xl p-3">
-                <strong class="text-white">LinkedIn</strong>
-                <p class="text-slate-400 mt-1">Halaman perusahaan, konten B2B, dan lead generation dengan izin organisasi.</p>
-                <p class="text-cyan-200 mt-2">Kunci: LINKEDIN_CLIENT_ID, LINKEDIN_CLIENT_SECRET, LINKEDIN_ACCESS_TOKEN, LINKEDIN_ORGANIZATION_ID</p>
-              </div>
-              <div class="panel-inset rounded-xl p-3">
-                <strong class="text-white">YouTube</strong>
-                <p class="text-slate-400 mt-1">Channel NexaFlow, video produk, tutorial, dan analitik melalui YouTube Data API.</p>
-                <p class="text-cyan-200 mt-2">Kunci: YOUTUBE_API_KEY, YOUTUBE_CHANNEL_ID</p>
-              </div>
-              <div class="panel-inset rounded-xl p-3">
-                <strong class="text-white">Telegram &amp; X</strong>
-                <p class="text-slate-400 mt-1">Telegram bot/channel untuk notifikasi dan komunitas; X untuk distribusi konten jika API access tersedia.</p>
-                <p class="text-cyan-200 mt-2">Kunci: TELEGRAM_BOT_TOKEN, TELEGRAM_CHANNEL_ID, X_API_KEY, X_API_SECRET, X_ACCESS_TOKEN, X_ACCESS_TOKEN_SECRET</p>
-              </div>
-            </div>
-            <form id="socialVaultForm" class="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">
-              <select id="socialPlatform" class="px-3 py-2 rounded-xl panel-inset text-white">
-                <option value="META_BUSINESS">Meta Business</option>
-                <option value="WHATSAPP_BUSINESS">WhatsApp Business</option>
-                <option value="TIKTOK_BUSINESS">TikTok for Business</option>
-                <option value="LINKEDIN">LinkedIn</option>
-                <option value="YOUTUBE">YouTube</option>
-                <option value="TELEGRAM">Telegram</option>
-                <option value="X">X</option>
-                <option value="GOOGLE_BUSINESS_PROFILE">Google Business Profile</option>
-              </select>
-              <input id="socialSecretKey" required placeholder="Nama key, mis. META_PAGE_ACCESS_TOKEN" class="px-3 py-2 rounded-xl panel-inset text-white font-mono" />
-              <input id="socialSecretValue" required type="password" autocomplete="new-password" placeholder="Tempel API key / access token" class="px-3 py-2 rounded-xl panel-inset text-white" />
-              <button type="submit" class="md:col-span-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold">Simpan Kredensial Sosial Media ke Vault</button>
-            </form>
-            <p class="text-[11px] text-amber-200">Status awal hanya TERSIMPAN, bukan CONNECTED. OAuth callback, token refresh, permission test, webhook verification, content publishing, dan analytics sync harus diimplementasikan serta diuji sebelum kanal dinyatakan aktif. Jangan tempel password akun; gunakan API credential resmi dan scope minimum.</p>
-          </div>
-
+          <section class="panel rounded-2xl p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="text-sm font-bold text-white">3. Social Integration Center</h3><p class="text-xs text-slate-400 mt-1">Pilih platform untuk membuka konfigurasi sesuai jenis API/token. Status TERSIMPAN bukan berarti CONNECTED.</p></div><button type="button" id="btnSocialInboxRefresh" class="px-3 py-2 rounded-xl bg-cyan-500/10 border border-cyan-400/30 text-cyan-200 text-xs font-bold">Refresh Social Inbox</button></div>
+            <div id="socialProviderGrid" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2">${SOCIAL_PROVIDER_CONFIGS.map(p=>`<button type="button" data-social-provider="${p.id}" class="text-left rounded-xl border p-3 ${(state.socialSelectedProvider||'META')===p.id?'border-cyan-400/60 bg-cyan-400/10':'border-slate-700 bg-slate-900/40 hover:border-slate-500'}"><div class="flex items-center justify-between gap-2"><strong class="text-xs text-white">${p.name}</strong><span class="text-[9px] text-amber-300">SETUP</span></div><p class="text-[10px] text-slate-400 mt-1">${p.detail}</p></button>`).join('')}</div>
+            <div id="socialProviderConfig" class="rounded-xl border border-slate-700 bg-slate-950/40 p-4">${(() => {const p=SOCIAL_PROVIDER_CONFIGS.find(x=>x.id===(state.socialSelectedProvider||'META'))||SOCIAL_PROVIDER_CONFIGS[0];return `<div class="flex items-center justify-between gap-2 mb-3"><div><h4 class="text-sm font-bold text-white">${p.name} · Configuration</h4><p class="text-[10px] text-slate-400">Isi field yang tersedia. Field kosong tidak diubah.</p></div><span class="text-[9px] px-2 py-1 rounded bg-amber-500/10 text-amber-200 border border-amber-400/20">CREDENTIALS ONLY</span></div><form id="socialProviderForm" class="grid grid-cols-1 md:grid-cols-2 gap-2">${p.fields.map(([key,label,type])=>`<label class="block text-[10px] text-slate-300">${label}<input data-social-key="${key}" type="${type}" autocomplete="new-password" placeholder="${key}" class="mt-1 w-full px-3 py-2 rounded-lg panel-inset text-white font-mono text-xs"/></label>`).join('')}<p class="md:col-span-2 text-[10px] text-amber-200">${p.note}</p><button type="submit" class="md:col-span-2 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs">Simpan konfigurasi ${p.name} ke Server Vault</button></form>`;})()}</div>
+            <div class="rounded-xl border border-slate-700 p-4 space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><div><h4 class="text-sm font-bold text-white">Social Inbox · Conversation History</h4><p class="text-[10px] text-slate-400">Pesan masuk, balasan, status pengiriman dan aktivitas agent dari event provider yang tersimpan.</p></div><span class="text-[9px] text-slate-500">READ-ONLY</span></div><div class="grid grid-cols-1 lg:grid-cols-2 gap-3"><div id="socialInboxList" class="space-y-2 max-h-72 overflow-y-auto text-xs"><p class="text-slate-500">Belum dimuat.</p></div><div id="socialInboxDetail" class="rounded-xl panel-inset p-3 min-h-40 max-h-72 overflow-y-auto text-xs"><p class="text-slate-500">Pilih percakapan untuk melihat pesan dan balasan.</p></div></div></div>
+          </section>
           <div class="panel rounded-2xl p-5 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -3852,21 +3815,67 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
         toast(d.ok ? `Tersimpan terenkripsi: ${d.secret_key}` : (d.reason || 'Gagal simpan'), d.ok ? 'success' : 'error');
         if (d.ok) { document.getElementById('cvVal').value = ''; loadBoth(); }
       };
-      document.getElementById('socialVaultForm').onsubmit = async (ev) => {
+      document.querySelectorAll('[data-social-provider]').forEach(btn => {
+        btn.onclick = () => { state.socialSelectedProvider = btn.dataset.socialProvider; renderConnectorsPage(main); };
+      });
+      const socialForm = document.getElementById('socialProviderForm');
+      if (socialForm) socialForm.onsubmit = async (ev) => {
         ev.preventDefault();
-        const platform = document.getElementById('socialPlatform').value;
-        const key = document.getElementById('socialSecretKey').value.trim();
-        const value = document.getElementById('socialSecretValue').value;
-        const d = await callConnApi({
-          action: 'vault_save',
-          category: 'SOCIAL_MEDIA',
-          label: platform,
-          secret_key: key,
-          value
-        });
-        toast(d.ok ? `Kredensial ${platform} tersimpan terenkripsi. Koneksi belum diuji.` : (d.reason || 'Gagal menyimpan kredensial'), d.ok ? 'success' : 'error');
-        if (d.ok) { document.getElementById('socialSecretValue').value = ''; loadBoth(); }
+        const provider = SOCIAL_PROVIDER_CONFIGS.find(p => p.id === (state.socialSelectedProvider || 'META'));
+        const fields = [...socialForm.querySelectorAll('[data-social-key]')].filter(input => input.value.trim());
+        if (!fields.length) return toast('Isi minimal satu field sebelum menyimpan.', 'error');
+        for (const input of fields) {
+          const key = input.dataset.socialKey;
+          const saved = await callConnApi({ action:'vault_save', category:'SOCIAL_MEDIA', label:provider.name, secret_key:key, value:input.value.trim() });
+          if (!saved?.ok) return toast(`Gagal menyimpan ${key}: ${saved?.reason || 'unknown error'}`, 'error');
+        }
+        socialForm.reset();
+        toast(`Konfigurasi ${provider.name} tersimpan terenkripsi. Status tetap NEEDS_AUTH sampai tes provider berhasil.`, 'success');
+        loadBoth();
       };
+
+      const callSocialInbox = async (action, extra = {}) => {
+        const { data: sd } = await state.supabase.auth.getSession();
+        const token = sd?.session?.access_token;
+        if (!token) throw new Error('Login Owner diperlukan.');
+        const query = new URLSearchParams({ action, ...extra });
+        const response = await fetch('/api/social-inbox?' + query.toString(), {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || !payload.ok) throw new Error(payload.reason || payload.status || `HTTP ${response.status}`);
+        return payload.rows || [];
+      };
+      const inboxList = document.getElementById('socialInboxList');
+      const inboxDetail = document.getElementById('socialInboxDetail');
+      const loadSocialInbox = async () => {
+        if (!inboxList) return;
+        inboxList.textContent = 'Memuat percakapan dari UJANG...';
+        try {
+          const rows = await callSocialInbox('conversations');
+          if (!rows.length) {
+            inboxList.innerHTML = '<p class="text-slate-500 p-3 rounded-lg panel-inset">Belum ada percakapan yang diterima. Setelah webhook provider aktif dan event masuk tersimpan, riwayat akan muncul di sini.</p>';
+            if (inboxDetail) inboxDetail.innerHTML = '<p class="text-slate-500">Belum ada pesan tersimpan.</p>';
+            return;
+          }
+          inboxList.innerHTML = rows.map(row => `<button type="button" data-social-conversation="${escapeHtml(row.id)}" class="w-full text-left rounded-lg panel-inset p-3 hover:border-cyan-400/40 border border-transparent"><div class="flex justify-between gap-2"><strong class="text-white">${escapeHtml(row.contact_name || row.contact_external_id || 'Kontak')}</strong><span class="text-[9px] text-cyan-200">${escapeHtml(row.provider)}</span></div><p class="text-slate-400 mt-1 truncate">${escapeHtml(row.last_message_preview || 'Belum ada pesan')}</p><div class="text-[9px] text-slate-500 mt-1">${escapeHtml(row.status)} · ${Number(row.unread_count || 0)} belum dibaca · ${escapeHtml(row.last_message_at || '')}</div></button>`).join('');
+          inboxList.querySelectorAll('[data-social-conversation]').forEach(button => {
+            button.onclick = async () => {
+              if (!inboxDetail) return;
+              inboxDetail.textContent = 'Memuat riwayat pesan...';
+              try {
+                const messages = await callSocialInbox('messages', { conversation_id: button.dataset.socialConversation });
+                inboxDetail.innerHTML = messages.length ? messages.map(message => `<div class="mb-2 p-2 rounded-lg ${message.direction === 'OUTBOUND' ? 'bg-cyan-500/10 ml-5' : 'bg-slate-800/70 mr-5'}"><div class="flex justify-between gap-2 text-[9px] text-slate-400"><span>${escapeHtml(message.actor_type)} · ${escapeHtml(message.direction)}</span><span>${escapeHtml(message.delivery_status)}</span></div><p class="text-xs text-slate-200 whitespace-pre-wrap mt-1">${escapeHtml(message.body || '[' + message.message_type + ']')}</p><div class="text-[9px] text-slate-500 mt-1">${escapeHtml(message.created_at || '')}</div></div>`).join('') : '<p class="text-slate-500">Tidak ada pesan untuk percakapan ini.</p>';
+              } catch (error) { inboxDetail.textContent = error.message; }
+            };
+          });
+        } catch (error) {
+          inboxList.textContent = error.message + ' — Pastikan migration UJANG Social Ops sudah diterapkan.';
+        }
+      };
+      document.getElementById('btnSocialInboxRefresh')?.addEventListener('click', loadSocialInbox);
+      loadSocialInbox();
+
       document.getElementById('connCustomForm').onsubmit = async (ev) => {
         ev.preventDefault();
         const d = await callConnApi({
