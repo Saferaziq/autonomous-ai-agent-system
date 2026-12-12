@@ -1596,6 +1596,10 @@
         .replace(/\b(sk-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{30,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{16,})\b/g, '[REDACTED_CREDENTIAL]');
     }
 
+    function chatHistoryStorageKey() {
+      return state.user?.id ? `ujang_chat_history_${state.user.id}` : 'ujang_chat_history_anonymous';
+    }
+
     function chatOutboxStorageKey() {
       return state.user?.id ? `ujang_chat_outbox_${state.user.id}` : 'ujang_chat_outbox_anonymous';
     }
@@ -1631,7 +1635,7 @@
         conversationId: state.conversationId || null,
         queuedAt: new Date().toISOString()
       });
-      writeChatOutbox(items.slice(-250));
+      writeChatOutbox(items);
       return id;
     }
 
@@ -1660,13 +1664,19 @@
           let saved = false;
           let lastError = null;
           for (let attempt = 1; attempt <= 3; attempt++) {
-            const { error } = await state.supabase.from('ujang_messages').upsert({
-              owner_id: state.user.id,
-              conversation_id: conversationId,
-              role: item.role,
-              content: item.content,
-              idempotency_key: item.id
-            }, { onConflict: 'owner_id,idempotency_key', ignoreDuplicates: true });
+            let error = null;
+            try {
+              const result = await state.supabase.from('ujang_messages').upsert({
+                owner_id: state.user.id,
+                conversation_id: conversationId,
+                role: item.role,
+                content: item.content,
+                idempotency_key: item.id
+              }, { onConflict: 'owner_id,idempotency_key', ignoreDuplicates: true });
+              error = result.error;
+            } catch (networkError) {
+              error = networkError;
+            }
 
             if (!error) {
               saved = true;
@@ -1690,7 +1700,7 @@
           completed++;
         }
 
-        if (completed) safeStorageSet('ujang_chat_history', JSON.stringify(state.chatHistory));
+        if (completed) safeStorageSet(chatHistoryStorageKey(), JSON.stringify(state.chatHistory));
         return readChatOutbox().length === 0;
       })().finally(() => {
         state.chatPersistencePromise = null;
@@ -1710,7 +1720,7 @@
       const safeText = role === 'assistant' ? safeAssistantChatText(text) : String(text || '');
       state.chatHistory.push({ role, text: safeText });
       if (state.chatHistory.length > 40) state.chatHistory = state.chatHistory.slice(-40);
-      safeStorageSet('ujang_chat_history', JSON.stringify(state.chatHistory));
+      safeStorageSet(chatHistoryStorageKey(), JSON.stringify(state.chatHistory));
       void persistChatMessage(role, safeText).then(saved => {
         if (saved === false) console.warn('[UJANG_MEMORY] Pesan tetap berada di antrean lokal sampai sinkronisasi berhasil.');
       });
@@ -1961,7 +1971,7 @@
     async function initSupabase() {
       loadAiConfig();
       loadAiUsage();
-      try { const ch = safeStorageGet('ujang_chat_history'); if (ch) state.chatHistory = JSON.parse(ch); } catch {}
+      // Conversation history is loaded only after authentication using an owner-scoped cache.
       try {
         const pb = safeStorageGet('ujang_playbooks');
         const saved = pb ? JSON.parse(pb) : [];
@@ -2013,6 +2023,7 @@
         if (session?.user) await onSignedIn(session.user);
         else showLogin();
       });
+      window.addEventListener('online', () => { void flushChatOutbox(); });
     }
 
     function showLogin() {
@@ -2021,12 +2032,15 @@
     }
 
     async function onSignedIn(user) {
-      const previousUserId = state.user?.id || null;
       state.user = user;
-      if (previousUserId !== user.id) {
+      state.conversationId = null;
+      state.chatHistory = [];
+      try {
+        const cached = safeStorageGet(chatHistoryStorageKey(), '[]');
+        const parsed = JSON.parse(cached || '[]');
+        state.chatHistory = Array.isArray(parsed) ? parsed : [];
+      } catch (_) {
         state.chatHistory = [];
-        state.conversationId = null;
-        safeStorageSet('ujang_chat_history', '[]');
       }
       document.getElementById('loginView').classList.add('hidden');
       document.getElementById('appShell').classList.remove('hidden');
