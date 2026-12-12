@@ -135,13 +135,16 @@ export default async function handler(req, res) {
       const workflowId = safeText(body.workflow_id, 80);
       let saved;
       if (workflowId) {
+        const existing = await readRows(`${sbUrl}/rest/v1/ujang_workflow_definitions?select=id,current_version&id=eq.${encodeURIComponent(workflowId)}&${ownerFilter}&limit=1`, headers);
+        if (existing.length !== 1) return send(res, 404, { ok: false, status: 'WORKFLOW_NOT_FOUND', reason: 'Workflow tidak ditemukan untuk Owner ini.' });
+        const nextVersion = Number(existing[0].current_version || 1) + 1;
         const update = await fetch(`${sbUrl}/rest/v1/ujang_workflow_definitions?id=eq.${encodeURIComponent(workflowId)}&${ownerFilter}`, {
           method: 'PATCH',
           headers: restHeaders(sbAnon, bearer, { Prefer: 'return=representation' }),
-          body: JSON.stringify({ name, description, definition, status: 'DRAFT', updated_at: new Date().toISOString(), updated_by: user.id })
+          body: JSON.stringify({ name, description, definition, status: 'DRAFT', current_version: nextVersion, updated_at: new Date().toISOString(), updated_by: user.id })
         });
         const rows = await update.json().catch(() => []);
-        if (!update.ok || !Array.isArray(rows) || rows.length !== 1) return send(res, 404, { ok: false, status: 'WORKFLOW_NOT_FOUND', reason: rows?.message || 'Workflow tidak ditemukan untuk Owner ini.' });
+        if (!update.ok || !Array.isArray(rows) || rows.length !== 1) return send(res, 503, { ok: false, status: 'SAVE_FAILED', reason: rows?.message || 'Gagal memperbarui workflow draft.' });
         saved = rows[0];
       } else {
         const create = await fetch(`${sbUrl}/rest/v1/ujang_workflow_definitions`, {
