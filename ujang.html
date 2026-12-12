@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<meta name="ujang-release" content="foundation-recovery-20261212-r3">
+<meta name="ujang-release" content="executor-recovery-r4">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>NexaFlow Autonomous Business Command Center — UJANG Core</title>
@@ -4164,9 +4164,11 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', async () => {
-        const regs = await navigator.serviceWorker.getRegistrations();
-        await Promise.all(regs.filter(r=>r.scope===location.origin+'/').map(r=>r.unregister()));
-        if ('caches' in window) await Promise.all((await caches.keys()).filter(k=>k.startsWith('nexaflow-ujang-')).map(k=>caches.delete(k)));
+        try {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.filter(r => r.scope === location.origin+'/' && [r.active,r.waiting,r.installing].some(w => w && new URL(w.scriptURL).pathname === '/sw.js')).map(r => r.unregister()));
+          if ('caches' in window) await Promise.all((await caches.keys()).filter(k => k.startsWith('nexaflow-ujang-')).map(k => caches.delete(k)));
+        } catch (_) { console.warn('UJANG legacy cache cleanup unavailable'); }
       });
     }
 
