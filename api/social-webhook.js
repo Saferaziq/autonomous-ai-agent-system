@@ -129,12 +129,21 @@ export default async function handler(req, res) {
         const state=String(status.status || '').toLowerCase();
         const mapped=({sent:'SENT',delivered:'DELIVERED',read:'READ',failed:'FAILED'})[state] || 'UNKNOWN';
         if (!externalMessageId) continue;
-        await restWrite(sbUrl,serviceKey,'ujang_social_messages',`?owner_id=eq.${encodeURIComponent(ownerId)}&provider=eq.WHATSAPP&external_message_id=eq.${encodeURIComponent(externalMessageId)}`,{
+        const updatedRows=await restWrite(sbUrl,serviceKey,'ujang_social_messages',`?owner_id=eq.${encodeURIComponent(ownerId)}&provider=eq.WHATSAPP&external_message_id=eq.${encodeURIComponent(externalMessageId)}`,{
           delivery_status:mapped,
           delivered_at:['delivered','read'].includes(state)?new Date(Number(status.timestamp||0)*1000).toISOString():undefined,
           read_at:state==='read'?new Date(Number(status.timestamp||0)*1000).toISOString():undefined,
           failure_code:state==='failed'?String(status.errors?.[0]?.code || 'PROVIDER_FAILED'):null
         },'PATCH','return=representation');
+        const updatedMessage=Array.isArray(updatedRows)?updatedRows[0]:updatedRows;
+        const eventStamp=String(status.timestamp || Date.now());
+        await restWrite(sbUrl,serviceKey,'ujang_social_events','?on_conflict=owner_id,provider,external_event_id',{
+          owner_id:ownerId,provider:'WHATSAPP',social_account_id:account.id,
+          external_event_id:`status:${externalMessageId}:${state}:${eventStamp}`,
+          event_type:'WHATSAPP_DELIVERY_STATUS',processing_status:'PROCESSED',
+          message_id:updatedMessage?.id || null,
+          sanitized_payload:{message_id:externalMessageId,delivery_status:mapped}
+        });
         statuses++;
       }
     }
