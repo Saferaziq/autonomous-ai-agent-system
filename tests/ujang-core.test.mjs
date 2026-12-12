@@ -69,3 +69,40 @@ test('preview allows only its own Vercel origin on the approved branch',async()=
  process.env.VERCEL_ENV='production';
  assert(!allowed('https://'+host));
 });
+test('Owner preflight checks operation, role, execution ID and STOP without granting writes',async()=>{
+ const body={action:'owner_core_preflight',execution_id:'EX-1234-ABCD',args:{resource:'memory',operation:'record'}};
+ const check=await run(gate,body);
+ assert.equal(check.scope,'SESSION_AND_STOP_ONLY');
+ assert.equal(check.execution_id,body.execution_id);
+ for(const change of [{agent_role:'OWNER'},{division:'MASTER'},{execution_id:''},{args:{resource:'skill',operation:'write'}},{args:{...body.args,extra:true}}])assert.equal((await run(gate,{...body,...change})).allowed,false);
+ assert.equal((await run(gate,{action:'save_memory'})).status,'WAITING_APPROVAL');
+ master=true;
+ try {assert.equal((await run(gate,body)).allowed,false)} finally {master=false}
+});
+test('reject ambiguous or nested tool envelopes and mask credentials',()=>{
+ const parser=src.slice(src.indexOf('function parseAgentToolResponse('),src.indexOf('function getUjangTtsVoices('));
+ const mask=src.slice(src.indexOf('function redactConversationSecrets('),src.indexOf('async function executeAgentTool('));
+ const c=vm.createContext({});vm.runInContext(mask+parser,c);
+ for(const payload of ['{"tool_calls":[{}]}','{"tool":"web_search","args":{},"extra":true}','{"data":{"tool":"web_search"}}','{"function_call":{"name":"x"}}']){
+  assert.equal(c.parseAgentToolResponse(payload).kind,'invalid_tool');
+  assert(!c.safeAssistantChatText(payload).includes('{'));
+ }
+ assert.equal(c.parseAgentToolResponse('{"tool":"web_search","args":{"query":"qa"}}').kind,'tool');
+ assert.equal(c.safeAssistantChatText('Selamat pagi'),'Selamat pagi');
+ assert(!c.safeAssistantChatText('sb_secret_01234567890123456').includes('012345'));
+});
+test('Owner memory success requires matching scoped readback in the same session',async()=>{
+ const row={id:'row',owner_id:'owner',content:'test',category:'QA',is_expired:false};
+ let receipt={data:'row'};
+ const query={select:()=>query,is:()=>query,eq:()=>query,single:async()=>({data:row})};
+ const state={user:{id:'owner'},schemaReady:true,memory:[],supabase:{rpc:async()=>receipt,from:()=>query}};
+ const c=vm.createContext({state,redactConversationSecrets:x=>x,checkCoreSession:async()=>{}});
+ vm.runInContext(src.slice(src.indexOf('async function writeOwnerMemory('),src.indexOf('async function initSupabase(')),c);
+ assert(await c.saveUniqueMemory('QA','test'));
+ for (const prop of ['tenant_id','company_id','is_expired','owner_id','content','category']){
+  const before=row[prop];row[prop]='invalid';assert.equal(await c.saveUniqueMemory('QA','test'),false);row[prop]=before;
+ }
+ receipt={error:true};assert.equal(await c.saveUniqueMemory('QA','test'),false);
+ state.supabase.rpc=async()=>{state.user.id='changed';return {data:'row'}};
+ assert.equal(await c.saveUniqueMemory('QA','test'),false);
+});

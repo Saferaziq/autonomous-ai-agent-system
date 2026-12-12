@@ -205,6 +205,24 @@ export default async function handler(req, res) {
     });
   }
 
+  // Only verify an interactive Owner session and STOP state. This is not
+  // a write grant, delegated capability or substitute for a bound approval.
+  if (action === 'owner_core_preflight') {
+    const permitted = {
+      memory:['record','learn','restore','expire'],
+      skill:['discover','test','approve','activate','reject','run','history','rollback']
+    };
+    const {resource,operation}=args;
+    if (agentId || body.division || body.agent_role || approvalId ||
+        typeof resource!=='string' || !Object.hasOwn(permitted,resource) ||
+        !permitted[resource].includes(operation) || Object.keys(args).length!==2 ||
+        !/^EX-[A-Z0-9-]{3,80}$/.test(String(body.execution_id||''))) {
+      return res.status(403).json({ok:false,allowed:false,status:'INVALID_PREFLIGHT'});
+    }
+    return res.status(200).json({ok:true,allowed:true,resource,operation,
+      requireApproval:false,execution_id:executionId,scope:'SESSION_AND_STOP_ONLY'});
+  }
+
   // 4. Risk Evaluation & Bound Single-Use Approval Verification (aligned to live ujang_approvals)
   const { risk, requireApproval } = classifyRisk(action,args);
   if (risk === 'UNKNOWN') return res.status(403).json({ok:false,allowed:false,status:'UNSUPPORTED_ACTION',execution_id:executionId});

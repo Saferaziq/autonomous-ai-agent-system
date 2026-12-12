@@ -1087,6 +1087,8 @@ body[data-nf-theme="light"] #ujangThinkingRoad .text-cyan-200{color:#07545e!impo
 
     function redactConversationSecrets(message) {
       return String(message || '')
+        .replace(/\b(?:sb_secret_|sb_publishable_|gho_|ghu_|github_pat_)[\w-]{12,}/g,'[REDACTED_CREDENTIAL]')
+        .replace(/\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}/g,'[REDACTED_CREDENTIAL]')
         .replace(/\b\d{7,12}:[\w-]{30,}/g,'[REDACTED_CREDENTIAL]')
         .replace(/(api[_ -]?key|access[_ -]?token|refresh[_ -]?token|client[_ -]?secret|password|secret)\s*[:=]\s*[^\s,;]+/gi, '$1=[REDACTED]')
         .replace(/\bBearer\s+[A-Za-z0-9._~+\/-]{16,}/gi, 'Bearer [REDACTED]')
@@ -1438,7 +1440,7 @@ body[data-nf-theme="light"] #ujangThinkingRoad .text-cyan-200{color:#07545e!impo
       const directive = /(tetap|gunakan|pakai|jangan|hapus|tambahkan|ubah|rilis|disetujui|prioritaskan|wajib|selalu|hanya|harus|fokus)/i.test(clean);
       if (!explicit && !(business && directive)) return;
       const memoryText = clean.replace(/^(ingat|tolong ingat|catat|simpan memori|jangan lupa)\s*/i, '').trim();
-      if (memoryText.length >= 12) await saveUniqueMemory(memoryCategoryFor(memoryText), memoryText);
+      if (memoryText.length >= 12) await saveUniqueMemory(memoryCategoryFor(memoryText), memoryText, 'learn');
     }
 
     function chatHistoryStorageKey() {
@@ -1631,7 +1633,7 @@ body[data-nf-theme="light"] #ujangThinkingRoad .text-cyan-200{color:#07545e!impo
       const fenced = source.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
       if (fenced) source = fenced[1].trim();
 
-      const looksLikeTool = /["']tool["']\s*:|\btool_call\b/i.test(source);
+      const looksLikeTool = /["'](?:tool|tool_calls?|function_call)["']\s*:|\btool_call\b/i.test(source);
       if (!source.startsWith('{')) {
         return looksLikeTool
           ? { kind: 'invalid_tool', reason: 'Format pemanggilan tool tidak valid.' }
@@ -1674,9 +1676,10 @@ body[data-nf-theme="light"] #ujangThinkingRoad .text-cyan-200{color:#07545e!impo
 
       if (!value || typeof value !== 'object' || Array.isArray(value) ||
           !Object.prototype.hasOwnProperty.call(value, 'tool')) {
+        if (looksLikeTool) return {kind:'invalid_tool',reason:'Format tool tidak didukung.'};
         return { kind: 'text', text: String(raw || '') };
       }
-      if (trailing || typeof value.tool !== 'string' ||
+      if (trailing || Object.keys(value).some(k=>!['tool','args'].includes(k)) || typeof value.tool !== 'string' ||
           !/^[a-z][a-z0-9_]{1,63}$/i.test(value.tool) ||
           !value.args || typeof value.args !== 'object' || Array.isArray(value.args)) {
         return { kind: 'invalid_tool', reason: 'Schema pemanggilan tool tidak valid.' };
@@ -1823,33 +1826,32 @@ body[data-nf-theme="light"] #ujangThinkingRoad .text-cyan-200{color:#07545e!impo
       return { matchedSkills: scored, suggestedAgent };
     }
 
-    async function saveUniqueMemory(category, content) {
-      if (!state.schemaReady || !state.user || !content) return false;
-      const owner=state.user.id;
-      const clean = String(content).trim();
-      if (!clean || clean.length>4000 || clean!==redactConversationSecrets(clean) || clean.includes('[REDACTED')) return false;
-      try { await checkCoreSession(owner); } catch { return false; }
-      const dup = state.memory.some(m => !m.is_expired && String(m.content || '').trim().toLowerCase() === clean.toLowerCase());
-      if (dup) return true;
-      const { data, error } = await state.supabase.from('ujang_memory').insert({
-        owner_id: state.user.id, category, content: clean, source: 'UJANG Auto-Learning'
-      }).select('id').single();
-      if (error || !data?.id) {
-        console.warn('[UJANG_MEMORY] Memory write failed:', error?.message || 'No row returned');
-        return false;
-      }
-      if (state.user?.id!==owner) return false;
-      state.memory.unshift({ id: data.id, owner_id: state.user.id, category, content: clean, source: 'UJANG Auto-Learning', is_expired: false });
-      return true;
+    async function writeOwnerMemory(operation, category=null, content=null, id=null) {
+      const owner=state.user?.id, epoch=state.chatAttachmentEpoch;
+      const valid=()=>owner && owner===state.user?.id && epoch===state.chatAttachmentEpoch &&
+        state.schemaReady && !state.stopStateUnknown && !state.emergencyStopped;
+      if (!valid()) return false;
+      const clean=content?.trim() || null;
+      if (!id && (!clean || clean.length>4000 || clean!==redactConversationSecrets(clean) || clean.includes('[REDACTED'))) return false;
+      try {
+        await checkCoreSession(owner,'memory',operation);
+        if (!valid()) return false;
+        const receipt=await state.supabase.rpc('ujang_owner_memory_write',{
+          p_operation:operation,p_category:category,p_content:clean,p_id:id
+        });
+        if (!valid() || receipt.error || !receipt.data || (id && receipt.data!==id)) return false;
+        const {data,error}=await state.supabase.from('ujang_memory').select('*')
+          .eq('owner_id',owner).eq('id',receipt.data).is('company_id',null).is('tenant_id',null).single();
+        if (!valid() || error || data?.id!==receipt.data || data.owner_id!==owner ||
+            data.company_id || data.tenant_id || data.is_expired!==(operation==='expire')) return false;
+        if (clean && (data.category!==category || data.content.trim().toLowerCase()!==clean.toLowerCase())) return false;
+        state.memory=[data,...state.memory.filter(m=>m.id!==data.id)];
+        return true;
+      } catch { return false; }
     }
 
-    async function updateSkillScore(matchedSkills, succeeded) {
-      if (!state.schemaReady || !matchedSkills.length) return;
-      const target = matchedSkills[0];
-      if (!target || !target.id) return;
-      const cur = typeof target.quality_score === 'number' ? target.quality_score : 75;
-      const next = Math.max(0, Math.min(100, cur + (succeeded ? 2 : -3)));
-      await state.supabase.from('ujang_skills').update({ quality_score: next }).eq('id', target.id);
+    function saveUniqueMemory(category, content, operation='record') {
+      return writeOwnerMemory(operation,category,content);
     }
 
     async function initSupabase() {
@@ -1922,6 +1924,10 @@ body[data-nf-theme="light"] #ujangThinkingRoad .text-cyan-200{color:#07545e!impo
     function resetChatAttachments() {
       state.conversationPromise=null;
       state.chatPersistencePromise=null;
+      state.memory=[];
+      state.skills=[];
+      state.chatHistory=[];
+      state.conversationId=null;
       state.chatDraft = '';
       state.chatPreparing = false;
       finishThinkingRoad();
@@ -1943,7 +1949,9 @@ body[data-nf-theme="light"] #ujangThinkingRoad .text-cyan-200{color:#07545e!impo
       try {
         const cached = safeStorageGet(chatHistoryStorageKey(), '[]');
         const parsed = JSON.parse(cached || '[]');
-        state.chatHistory = Array.isArray(parsed) ? parsed : [];
+        state.chatHistory = Array.isArray(parsed) ? parsed.filter(m=>m && typeof m.text==='string').slice(-40).map(m=>({
+          ...m,text:m.role==='assistant'?safeAssistantChatText(m.text):redactConversationSecrets(m.text)
+        })) : [];
       } catch (_) {
         state.chatHistory = [];
       }
@@ -2029,7 +2037,7 @@ body[data-nf-theme="light"] #ujangThinkingRoad .text-cyan-200{color:#07545e!impo
 
         const [tasksRes, memRes, agRes, skRes, appRes, logRes, projRes, wfRes, hbRes, qaRes, billRes] = await Promise.all([
           state.supabase.from('ujang_tasks').select('*').order('created_at', { ascending: false }).limit(30),
-          state.supabase.from('ujang_memory').select('*').order('created_at', { ascending: false }).limit(30),
+          state.supabase.from('ujang_memory').select('*').eq('owner_id',refreshOwner).is('company_id',null).is('tenant_id',null).order('created_at', { ascending: false }).limit(30),
           state.supabase.from('ujang_agents').select('*').order('created_at', { ascending: false }),
           state.supabase.from('ujang_skills').select('*').order('skill_code', { ascending: true }),
           state.supabase.from('ujang_approvals').select('*').order('created_at', { ascending: false }).limit(20),
@@ -2042,7 +2050,7 @@ body[data-nf-theme="light"] #ujangThinkingRoad .text-cyan-200{color:#07545e!impo
         ]);
         if (state.user?.id !== refreshOwner) return;
         state.tasks = tasksRes.data || [];
-        state.memory = memRes.data || [];
+        state.memory = (memRes.data || []).filter(m=>m.owner_id===refreshOwner && !m.company_id && !m.tenant_id);
         state.agents = agRes.data || [];
         state.skills = skRes.data || [];
         state.approvals = appRes.data || [];
@@ -2830,7 +2838,7 @@ async function loadDashboardData(client, ownerId, doc = document) {
           let reply;
           if (skillRequest && state.opMode !== 'friend') {
             setThinkingRoad('tool','UJANG AI CORE · Memeriksa registri skill lokal.');
-            await checkCoreSession(ownerAtSubmit);
+            await checkCoreSession(ownerAtSubmit,'skill',skillRequest[1].toLowerCase()==='gunakan'?'run':'discover');
             if (!sameSession()) return;
             reply=await skillCommand(skillRequest,ownerAtSubmit);
           } else if (intent.type==='MEMORY_ADD' && state.opMode!=='friend') {
@@ -3003,7 +3011,7 @@ async function loadDashboardData(client, ownerId, doc = document) {
       const activeSkillsCount = state.skills.filter(s=>s.status==='ACTIVE' && s.evidence?.startsWith('TEXT_V1:') && evaluateTextSkill(s)?.score===100).length;
       const match = matchSkillsAndAgent(prompt);
 
-      const memCtx = state.memory.filter(m => !m.is_expired).slice(0, 12).map(m => `- [${m.category}] ${m.content}`).join('\n') || '- Belum ada memori khusus.';
+      const memCtx = state.memory.filter(m => m.owner_id===requestOwner && !m.company_id && !m.tenant_id && !m.is_expired).slice(0, 12).map(m => redactConversationSecrets(`- [${m.category}] ${m.content}`).slice(0,1000)).join('\n') || '- Belum ada memori khusus.';
 
       if (state.opMode === 'friend') {
         const friendSys = `Anda adalah UJANG, partner kerja Owner. Gunakan bahasa Indonesia profesional dan natural. Tetap jujur (Absolute Honesty) dan jangan pakai simbol ### atau ***.
@@ -3752,7 +3760,7 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
       document.querySelectorAll('[data-mem-toggle]').forEach(btn => {
         btn.onclick = async () => {
           const exp = btn.dataset.memExp === '1';
-          await state.supabase.from('ujang_memory').update({ is_expired: !exp }).eq('id', btn.dataset.memToggle);
+          if (!await writeOwnerMemory(exp?'restore':'expire',null,null,btn.dataset.memToggle)) return toast('Status memori belum terverifikasi.','error');
           await refreshAllData();
           renderView();
         };
@@ -3761,7 +3769,7 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
         e.preventDefault();
         if (!state.schemaReady) { toast('Jalankan ujang_schema.sql dulu', 'error'); return; }
         const content = document.getElementById('memInput').value.trim();
-        await state.supabase.from('ujang_memory').insert({ owner_id: state.user.id, content });
+        if (!await saveUniqueMemory('Owner Preference',content)) return toast('Memori belum terverifikasi.','error');
         await refreshAllData();
         renderView();
         toast('Memori disimpan', 'success');
@@ -3770,13 +3778,18 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
       const seedBtn = document.getElementById('seedSkillsBtn');
       if (seedBtn) {
         seedBtn.onclick = async () => {
+          const owner=state.user?.id;
+          try {await checkCoreSession(owner,'skill','discover');} catch(e){return toast(e.message,'error');}
           const existing = new Set(state.skills.map(s => s.skill_code));
           const toInsert = BLUEPRINT_SKILLS.filter(bs => !existing.has(bs.skill_code)).map(bs => ({
             owner_id: state.user.id, skill_code: bs.skill_code, name: bs.name, category: bs.category,
             version: '1.0.0', status: 'DISCOVERED', risk_level: bs.risk_level
           }));
           for (let i = 0; i < toInsert.length; i += 100) {
-            await state.supabase.from('ujang_skills').insert(toInsert.slice(i, i + 100));
+            if (state.user?.id!==owner || state.stopStateUnknown || state.emergencyStopped) return;
+            const batch=toInsert.slice(i,i+100);
+            const result=await state.supabase.from('ujang_skills').insert(batch).select('id');
+            if(result.error || result.data?.length!==batch.length) return toast('Sebagian skill belum terverifikasi. Muat ulang registri.','error');
           }
           await refreshAllData();
           renderView();
@@ -4512,10 +4525,14 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
 
     async function seedV2SkillsToSupabase() {
       if (!state.schemaReady || !state.user) { toast('Login & pastikan schema Supabase aktif.', 'error'); return; }
+      const owner=state.user.id;
+      try {await checkCoreSession(owner,'skill','discover');} catch(e){return toast(e.message,'error');}
       let added = 0;
       for (const sk of V2_NEW_SKILLS) {
-        const { data: ex } = await state.supabase.from('ujang_skills').select('id').eq('owner_id', state.user.id).eq('skill_code', sk.skill_code).limit(1);
-        if (!ex || ex.length === 0) {
+        if(owner!==state.user?.id || state.stopStateUnknown || state.emergencyStopped) return;
+        const { data: ex, error: lookupError } = await state.supabase.from('ujang_skills').select('id').eq('owner_id', state.user.id).eq('skill_code', sk.skill_code).limit(1);
+        if (lookupError || !ex || state.user?.id!==owner) return toast('Pemeriksaan skill gagal.','error');
+        if (ex.length === 0) {
           const { error } = await state.supabase.from('ujang_skills').insert({
             owner_id: state.user.id,
             skill_code: sk.skill_code,
@@ -4525,13 +4542,14 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
             status: 'DRAFT',
             risk_level: sk.risk_level,
             quality_score: 0
-          });
-          if (!error) added++;
+          }).select('id').single();
+          if (error) return toast('Penambahan skill belum terverifikasi.','error');
+          added++;
         }
       }
       await logAudit('SKILL_V2_EXPANSION', `Duplicate check selesai: ${added} skill baru V2.0 ditambahkan (DRAFT)`, 'VERIFIED');
       await refreshAllData();
-      toast(`Selesai: ${added} skill baru ditambahkan (14 padanan tidak diduplikasi).`);
+      toast(`${added} draf skill ditambahkan.`);
       renderView();
     }
 
@@ -4591,19 +4609,22 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
       return recipe?'Draf tersimpan. Uji dan setujui di Registri Skill sebelum digunakan.':'Kebutuhan tercatat. Belum ada satu metode lokal yang cocok secara unik. Skill belum aktif.';
     }
 
-    async function checkCoreSession(owner) {
+    async function checkCoreSession(owner, resource, operation) {
+      const epoch=state.chatAttachmentEpoch, execution_id=genExecId();
       if (!owner || state.previewMode || !state.schemaReady || state.stopStateUnknown || state.emergencyStopped) throw Error('Sesi atau STOP belum siap.');
       const {data}=await state.supabase.auth.getSession();
-      if (data?.session?.user?.id!==owner) throw Error('Sesi Owner berubah.');
-      const response=await fetch('/api/policy-gate',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+data.session.access_token},body:JSON.stringify({action:'connector_status',args:{}})});
+      if (!data?.session?.access_token || data.session.user?.id!==owner || epoch!==state.chatAttachmentEpoch) throw Error('Sesi Owner berubah.');
+      const response=await fetch('/api/policy-gate',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+data.session.access_token},body:JSON.stringify({action:'owner_core_preflight',args:{resource,operation},execution_id})});
       const decision=await response.json();
-      if (!response.ok || decision.allowed!==true || !decision.ok || decision.requireApproval!==false ||
+      if (!response.ok || decision.scope!=='SESSION_AND_STOP_ONLY' || decision.allowed!==true || decision.ok!==true || decision.requireApproval!==false ||
+          decision.execution_id!==execution_id || decision.resource!==resource || decision.operation!==operation ||
+          epoch!==state.chatAttachmentEpoch ||
           owner!==state.user?.id || state.stopStateUnknown || state.emergencyStopped) throw Error('Pemeriksaan sesi dan STOP gagal.');
     }
 
     async function reviewSkill(id, action) {
       const owner=state.user?.id;
-      await checkCoreSession(owner);
+      await checkCoreSession(owner,'skill',action);
       const skill=state.skills.find(s=>s.id===id);
       if (!skill) throw Error('Skill tidak ditemukan.');
       const check=evaluateTextSkill(skill);
@@ -4675,12 +4696,12 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
       main.querySelectorAll('[data-revert]').forEach(b=>b.onclick=async()=>{
         try {
           const owner=state.user?.id, id=b.dataset.revert;
-          await checkCoreSession(owner);
+          await checkCoreSession(owner,'skill','history');
           const {data,error}=await state.supabase.from('ujang_skill_versions').select('revision').eq('owner_id',owner).eq('skill_id',id).order('revision',{ascending:false}).limit(2);
           if(error || data?.length!==2) throw Error('Revisi sebelumnya belum tersedia.');
           openConfirm('Pulihkan sebagai draf','Kembali ke revisi '+data[1].revision+' dan wajib uji ulang?',async()=>{
             try {
-              await checkCoreSession(owner);
+              await checkCoreSession(owner,'skill','rollback');
               const r=await state.supabase.rpc('ujang_restore_skill_draft',{p_skill:id,p_revision:data[1].revision,p_head:data[0].revision});
               if(r.error || r.data!==id) throw Error('Pemulihan belum terverifikasi.');
               await refreshAllData(); renderView();toast('Draf dipulihkan.');
@@ -4690,6 +4711,7 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
       });
       main.querySelectorAll('[data-skrej]').forEach(b => {
         b.onclick = async () => {
+          try {await checkCoreSession(state.user?.id,'skill','reject');} catch(e){return report(e);}
           const { error } = await state.supabase.from('ujang_skills').update({status:'REJECTED',evidence:'Rejected by Owner'}).eq('owner_id',state.user.id).eq('id',b.dataset.skrej).neq('status','ACTIVE').select('id').single();
           if (error) { toast(error.message, 'error'); return; }
           await logAudit('SKILL_REJECTED', `Skill ID ${b.dataset.skrej} ditolak`, 'VERIFIED');
@@ -5203,9 +5225,9 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
         if (!state.schemaReady || !state.user) return toast('Supabase belum siap', 'error');
         const cat = document.getElementById('kbCat').value;
         const txt = document.getElementById('kbText').value.trim();
-        await state.supabase.from('ujang_memory').insert({ owner_id: state.user.id, category: cat, content: txt, source: 'Owner Direct' });
+        if (!await saveUniqueMemory(cat,txt)) return toast('Pengetahuan belum terverifikasi.','error');
         await refreshAllData();
-        renderKnowledgeBasePage(main);
+        if (state.tab==='knowledge') renderKnowledgeBasePage(main);
         toast('Pengetahuan tersimpan.');
       };
     }
