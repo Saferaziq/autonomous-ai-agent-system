@@ -68,3 +68,22 @@ jobs:
                       f.write(script);f.flush();subprocess.run(['node','--check',f.name],check=True)
               print('PASS syntax',path)
           PY
+      - name: Dashboard data adapter regression
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const source=fs.readFileSync('design/ujang-data-adapter.js','utf8');
+          const {loadDashboardData}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+          const node=()=>({children:[],textContent:'',replaceChildren(){this.children=[];this.textContent=''},append(x){this.children.push(x)},insertRow(){const x=node();this.append(x);return x},insertCell(){const x=node();this.append(x);return x}});
+          const elements=new Map(['tasks-tbody','projects-tbody','skills-tbody','agents-grid'].map(k=>[k,node()]));
+          const doc={getElementById:k=>elements.get(k),createElement:node};
+          let owner='fixture-owner',mode='data',calls=0;
+          const client={auth:{getSession:async()=>({data:{session:{user:{id:owner}}}})},from(table){calls++;assert.match(table,/^ujang_(tasks|projects|skills|agents)$/);return {select(){return {eq(k,v){assert.equal(k,'owner_id');assert.equal(v,'fixture-owner');return {limit(n){assert.equal(n,100);return Promise.resolve(mode==='error'?{error:{code:'TEST'}}:{data:mode==='empty'?[]:[{name:'<script>fixture</script>',title:'fixture',status:'ACTIVE'}]})}}}}}}}};
+          assert((await loadDashboardData(client,'fixture-owner',doc)).every(x=>x.status==='LOADED'));
+          assert.equal(elements.get('agents-grid').children[0].textContent,'<script>fixture</script> — ACTIVE');
+          mode='empty';assert((await loadDashboardData(client,'fixture-owner',doc)).every(x=>x.status==='EMPTY'));
+          mode='error';assert((await loadDashboardData(client,'fixture-owner',doc)).every(x=>x.status==='FAILED'));
+          const before=calls;owner='other';await assert.rejects(loadDashboardData(client,'fixture-owner',doc));assert.equal(calls,before);
+          console.log('PASS adapter fixtures: loaded, empty, failed, owner mismatch, literal text');
+          JS
