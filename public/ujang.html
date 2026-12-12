@@ -652,6 +652,8 @@
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
   </style>
   <style id="nexaflow-responsive-breakpoint-fix">
+    @media(min-width:1024px){body[data-sidebar-collapsed="true"] #ccDrawer{display:none!important}body[data-sidebar-collapsed="true"] #appShell{padding-left:0!important}#btnToggleDrawer,#btnCloseDrawer{display:inline-flex!important}#ccDrawerBackdrop{display:none!important}}
+
     @media (min-width:1024px) and (max-width:1100px) {
       #appShell { padding-left:var(--os-sidebar-w)!important; }
       #ccDrawer { display:flex!important; width:var(--os-sidebar-w)!important; }
@@ -773,7 +775,7 @@
         <button id="headerNewCommand" type="button" class="nf-command-shortcut">＋ <span>Perintah baru</span></button>
         <button id="btnThemeToggle" type="button" class="px-2.5 py-1.5 rounded-xl border border-white/10 bg-white/5 text-[11px] font-semibold text-slate-200 hover:bg-white/10" aria-label="Ganti tema tampilan" title="Ganti tema">☼ Tema</button>
         <span id="systemStatusPill" class="px-2.5 py-1 rounded-full font-mono text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">CHECKING</span>
-        <button id="btnToggleDrawer" type="button" class="lg:hidden px-2.5 py-1.5 rounded-xl bg-[#161920] border border-[#1F222A] text-[#F3F4F6] text-[11px] font-semibold">NAVIGASI</button>
+        <button id="btnToggleDrawer" type="button" aria-controls="ccDrawer" aria-expanded="true" class="px-2.5 py-1.5 rounded-xl bg-[#161920] border border-[#1F222A] text-[#F3F4F6] text-[11px] font-semibold">NAVIGASI</button>
         <button id="emergencyStopMobile" type="button" class="px-2.5 py-1.5 rounded-xl bg-rose-600 text-white text-[11px] font-semibold">STOP</button>
       </div>
     </header>
@@ -799,7 +801,7 @@
             <div class="nf-brand-subtitle">DIGITAL SOLUTION</div>
           </div>
         </div>
-        <button id="btnCloseDrawer" type="button" class="lg:hidden px-2 py-1 rounded-lg bg-[#161920] text-xs text-slate-300">✕</button>
+        <button id="btnCloseDrawer" type="button" aria-label="Tutup sidebar" class="px-2 py-1 rounded-lg bg-[#161920] text-xs text-slate-300">✕</button>
       </div>
       <div class="p-2.5 border-b border-[#1F222A] space-y-2">
         <label class="nf-nav-search-wrap">
@@ -5001,13 +5003,14 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
 <script>
 (function(){
  const drawer=document.getElementById('ccDrawer'), backdrop=document.getElementById('ccDrawerBackdrop');
- function setDrawer(open){if(drawer)drawer.dataset.open=String(open);if(backdrop)backdrop.dataset.open=String(open);}
+ function setDrawer(open){if(drawer)drawer.dataset.open=String(open);if(backdrop)backdrop.dataset.open=String(open);if(window.innerWidth>=1024)document.body.dataset.sidebarCollapsed=String(!open);document.getElementById('btnToggleDrawer')?.setAttribute('aria-expanded',String(open));}
+ if(window.innerWidth>=1024)setDrawer(true);
  window.closeDrawer=()=>setDrawer(false);
- document.getElementById('btnToggleDrawer')?.addEventListener('click',()=>setDrawer(drawer?.dataset.open!=='true'));
+ document.getElementById('btnToggleDrawer')?.addEventListener('click',()=>setDrawer(window.innerWidth>=1024?document.body.dataset.sidebarCollapsed==='true':drawer?.dataset.open!=='true'));
  document.getElementById('btnCloseDrawer')?.addEventListener('click',()=>setDrawer(false));
  backdrop?.addEventListener('click',()=>setDrawer(false));
- drawer?.addEventListener('click',e=>{if(e.target.closest('[data-dtab]'))setDrawer(false);});
- document.addEventListener('keydown',e=>{if(e.key==='Escape')setDrawer(false);});
+ drawer?.addEventListener('click',e=>{if(window.innerWidth<1024&&e.target.closest('[data-dtab]'))setDrawer(false);});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&window.innerWidth<1024)setDrawer(false);});
 })();
 </script>
 </body>
