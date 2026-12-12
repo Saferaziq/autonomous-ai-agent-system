@@ -357,19 +357,27 @@ export default async function handler(req, res) {
 
   const { config: c, user } = a;
   const body = req.body || {};
-  // Fail closed before either AI execution route.
-  try {
-    const [ctrls, settings] = await Promise.all([
-      adminFetch(c, `ujang_connector_runtime_controls?owner_id=eq.${encodeURIComponent(user.id)}&select=master_stop&limit=1`),
-      adminFetch(c, `ujang_settings?owner_id=eq.${encodeURIComponent(user.id)}&select=emergency_stopped&limit=1`)
-    ]);
-    if (ctrls?.[0]?.master_stop !== false || settings?.[0]?.emergency_stopped !== false) {
-      return send(res, 403, {ok:false,status:'BLOCKED',reason:'Runtime dihentikan atau status keamanan belum terverifikasi.'});
-    }
-  } catch (_) {
-    return send(res, 503, {ok:false,status:'BLOCKED',reason:'Status keamanan tidak dapat diverifikasi.'});
+  // Retry transient control-plane failures; never infer permission from missing data.
+  let securityVerified = false;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const [ctrls, settings] = await Promise.all([
+        adminFetch(c, `ujang_connector_runtime_controls?owner_id=eq.${encodeURIComponent(user.id)}&select=master_stop&limit=1`),
+        adminFetch(c, `ujang_settings?owner_id=eq.${encodeURIComponent(user.id)}&select=emergency_stopped&limit=1`)
+      ]);
+      if (ctrls?.[0]?.master_stop === true || settings?.[0]?.emergency_stopped === true) {
+        return send(res, 403, {ok:false,status:'BLOCKED',reason:'Master Stop atau Emergency Stop aktif.'});
+      }
+      if (ctrls?.[0]?.master_stop === false && settings?.[0]?.emergency_stopped === false) {
+        securityVerified = true;
+        break;
+      }
+    } catch (_) { /* Retry read-only verification. */ }
+    if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 250 * (attempt + 1)));
   }
-
+  if (!securityVerified) {
+    return send(res, 503, {ok:false,status:'SAFE_MODE',retryable:true,reason:'Status keamanan belum terverifikasi setelah tiga percobaan. Tidak ada eksekusi AI atau perubahan data.'});
+  }
 
   if (body.prompt || body.action === 'multi_mentor') {
     return handleMultiMentor(req, res, c, user, body);
