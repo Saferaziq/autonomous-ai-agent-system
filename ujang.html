@@ -2872,10 +2872,26 @@ async function loadDashboardData(client, ownerId, doc = document) {
       main.querySelectorAll('[data-qnav]').forEach(b=>b.addEventListener('click',()=>{state.tab=b.dataset.qnav;renderNav();renderDrawerNav();renderView();}));
     }
 
+    async function downloadChatAttachment(item) {
+      const owner=state.user?.id, epoch=state.chatAttachmentEpoch||0;
+      const active=()=>owner && state.user?.id===owner && (state.chatAttachmentEpoch||0)===epoch && !state.stopStateUnknown && !state.emergencyStopped;
+      if(!active() || typeof item?.path!=='string' || !item.path.startsWith(owner+'/') || !/^[0-9a-f-]{36}$/i.test(item.path.slice(owner.length+1))) throw new Error('Akses lampiran ditolak.');
+      const {data}=await state.supabase.auth.getSession();
+      if(!active() || data?.session?.user?.id!==owner) throw new Error('Sesi Owner tidak valid.');
+      const result=await state.supabase.storage.from('ujang-chat-attachments').download(item.path);
+      if(result.error || !result.data || !active()) throw new Error('Download lampiran gagal atau sesi berubah.');
+      const url=URL.createObjectURL(new Blob([result.data],{type:'application/octet-stream'}));
+      try {
+        const link=document.createElement('a');
+        link.href=url;link.download=String(item.name||'lampiran').replace(/[\\/\x00-\x1f]/g,'_').slice(0,255);
+        document.body.append(link);link.click();link.remove();
+      } finally {setTimeout(()=>URL.revokeObjectURL(url),1000);}
+    }
+
     function formatBubbleHtml(m, idx = 0) {
       if (m.role === 'user') {
         return `<div class="flex justify-end">
-          <div class="max-w-[82%] rounded-2xl rounded-tr-sm px-4 py-2.5 bg-emerald-400/15 border border-emerald-400/30 text-emerald-50 text-[13px] leading-relaxed whitespace-pre-wrap">${escapeHtml(m.text)}</div>
+          <div class="max-w-[82%] rounded-2xl rounded-tr-sm px-4 py-2.5 bg-emerald-400/15 border border-emerald-400/30 text-emerald-50 text-[13px] leading-relaxed whitespace-pre-wrap">${escapeHtml(m.text)}${(Array.isArray(m.attachments)?m.attachments:[]).slice(0,10).map((item,j)=>`<div><button type="button" data-download-chat="${idx}:${j}" class="underline text-xs">Unduh: ${escapeHtml(String(item?.name||'Lampiran'))}</button></div>`).join('')}</div>
         </div>`;
       }
       const displayText = safeAssistantChatText(m.text);
@@ -2974,6 +2990,11 @@ async function loadDashboardData(client, ownerId, doc = document) {
       drawAttachments();
       const msgBox = document.getElementById('chatMessages');
       msgBox.scrollTop = msgBox.scrollHeight;
+      main.querySelectorAll('[data-download-chat]').forEach(btn=>{
+        const [i,j]=btn.dataset.downloadChat.split(':').map(Number);
+        const item=state.chatHistory[i]?.attachments?.[j];
+        btn.onclick=async()=>{btn.disabled=true;try{await downloadChatAttachment(item);}catch(err){toast(err.message,'error');}finally{btn.disabled=false;}};
+      });
       document.querySelectorAll('[data-copy-chat]').forEach(btn => {
         btn.onclick = async () => {
           const item = state.chatHistory[Number(btn.dataset.copyChat)];
@@ -3050,8 +3071,8 @@ async function loadDashboardData(client, ownerId, doc = document) {
         state.chatPreparing=true;
         try {
         let photoPayload = null;
-        if (attachments.length === 1 && (/^image\/(png|jpeg|webp)$/.test(attachments[0].file.type) || ['application/pdf','audio/mpeg','audio/wav','audio/x-wav'].includes(attachments[0].file.type))) {
-          const file=attachments[0].file;
+        if (submittedAttachments.length === 1 && (/^image\/(png|jpeg|webp)$/.test(submittedAttachments[0].file.type) || ['application/pdf','audio/mpeg','audio/wav','audio/x-wav'].includes(submittedAttachments[0].file.type))) {
+          const file=submittedAttachments[0].file;
           if(file.size>2000000 || prompt.length>4000){toast('Maksimal foto/PDF/audio 2 MB dan instruksi 4.000 karakter.','error');return;}
           try {
             const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file);});
@@ -3059,10 +3080,10 @@ async function loadDashboardData(client, ownerId, doc = document) {
           } catch (_) {toast('Lampiran gagal dibaca.','error');return;}
         }
         let attachmentContext = '';
-        if (attachments.length && !photoPayload) {
+        if (submittedAttachments.length && !photoPayload) {
           try {
             const parts = [];
-            for (const {file} of attachments) {
+            for (const {file} of submittedAttachments) {
               if (/\.(docx|xlsx|zip)$/i.test(file.name)) { parts.push({name:file.name,content:await extractOfficeText(file)}); continue; }
               if (!/\.(txt|csv|json|html|css|js|sql|md)$/i.test(file.name) || file.size > 8000) throw new Error('Format belum didukung atau file melebihi 8 KB: '+file.name);
               const content = await file.text();
