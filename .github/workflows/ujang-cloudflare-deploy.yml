@@ -73,11 +73,16 @@ jobs:
           set -eu
           url="https://autonomous-ai-agent-system.dinamis-id-shop.workers.dev/ujang.html"
           for attempt in 1 2 3 4 5; do
-            if curl --fail --silent --show-error --max-time 30 -H 'Cache-Control: no-cache' "$url?qa=$GITHUB_SHA-$attempt" -o /tmp/ujang-live.html && cmp -s ujang.html /tmp/ujang-live.html; then
+            if curl --location --compressed --fail --silent --show-error --max-time 30 -H 'Cache-Control: no-cache' "$url?qa=$GITHUB_SHA-$attempt" -o /tmp/ujang-live.html && cmp -s ujang.html /tmp/ujang-live.html; then
               echo "PASS: live dashboard matches commit $GITHUB_SHA"
               exit 0
             fi
             sleep 10
           done
+          if test -f /tmp/ujang-live.html; then
+            wc -c ujang.html /tmp/ujang-live.html
+            sha256sum ujang.html /tmp/ujang-live.html
+            python -c 'from pathlib import Path; s=Path("/tmp/ujang-live.html").read_text(errors="replace"); print("live release marker:", "foundation-recovery-20261212-r2" in s, "executor declaration:", "async function executeAgentTool(" in s, "old error:", "Eksekusi tool gagal. UJANG tidak menampilkan payload internal" in s)'
+          fi
           echo "FAIL: live dashboard differs from deployed artifact or is unreachable"
           exit 1
