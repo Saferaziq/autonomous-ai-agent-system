@@ -2620,6 +2620,43 @@
       });
     }
 
+
+// Integration module; call only with the authenticated UJANG Supabase client.
+async function loadDashboardData(client, ownerId, doc = document) {
+  const session = await client.auth.getSession();
+  if (!ownerId || session.error || session.data?.session?.user?.id !== ownerId) throw new Error('Sesi Owner tidak valid');
+  const specs = [
+    ['tasks-tbody','ujang_tasks','title,status,assigned_agent,risk_level',['title','assigned_agent','status',null,'risk_level',null,null]],
+    ['projects-tbody','ujang_projects','title,status,progress',['title',null,'status','progress',null,null,null]],
+    ['skills-tbody','ujang_skills','name,status,skill_code',['name','skill_code',null,'status',null,null]],
+    ['agents-grid','ujang_agents','name,status',['name','status']]
+  ];
+  return Promise.all(specs.map(async ([id,table,columns,fields]) => {
+    const el=doc.getElementById(id);
+    if (!el) return {table,status:'MISSING_VIEW'};
+    const grid=id==='agents-grid';
+    const message=(value)=>{el.replaceChildren();if(grid){el.textContent=value;return;}const row=el.insertRow();const cell=row.insertCell();cell.colSpan=fields.length;cell.textContent=value;};
+    message('Memuat data aktual...');
+    try {
+      const result=await client.from(table).select(columns).eq('owner_id',ownerId).limit(100);
+      if(result.error || !Array.isArray(result.data)) throw new Error('QUERY_FAILED');
+      if(!result.data.length){message('Belum ada data');return {table,status:'EMPTY',count:0};}
+      el.replaceChildren();
+      for(const item of result.data){
+        if(grid){const card=doc.createElement('div');card.className='panel';card.textContent=fields.map(k=>String(item[k]??'—')).join(' — ');el.append(card);}
+        else {const row=el.insertRow();for(const field of fields){const cell=row.insertCell();cell.textContent=field===null?'—':String(item[field]??'—');}}
+      }
+      return {table,status:'LOADED',count:result.data.length};
+    }catch{message('Gagal memuat data aktual');return {table,status:'FAILED'};}
+  }));
+}
+
+    function renderApprovedDataWorkspace(main) {
+      main.innerHTML = '<div class="panel rounded-xl p-4"><h2>Dashboard final — integrasi data</h2><p>Pratinjau baca saja. Kontrol operasional tetap tersedia di menu utama.</p></div>'+"<section class=\"panel rounded-xl p-4\" data-view=\"tasks\">\n        <div class=\"page-head\"><div><h1>Tasks</h1><p>Seluruh task agen pada eksekusi terakhir</p></div></div>\n        <div class=\"panel\">\n          <div class=\"filters\">\n            <input type=\"text\" id=\"task-search\" placeholder=\"Cari judul task / agent...\" />\n            <select id=\"task-status-filter\"><option value=\"\">Semua Status</option><option>IN PROGRESS</option><option>COMPLETED</option><option>VERIFIED</option><option>FAILED</option><option>BLOCKED</option><option>WAITING APPROVAL</option></select>\n            <select id=\"task-risk-filter\"><option value=\"\">Semua Risiko</option><option>LOW</option><option>MEDIUM</option><option>HIGH</option><option>CRITICAL</option></select>\n          </div>\n          <div class=\"table-wrap\"><table><thead><tr><th>Task</th><th>Agent</th><th>Status</th><th>QA</th><th>Risk</th><th>Priority</th><th>Deadline</th></tr></thead><tbody id=\"tasks-tbody\"></tbody></table></div>\n        </div>\n      </section><section class=\"panel rounded-xl p-4\" data-view=\"agents\">\n        <div class=\"page-head\"><div><h1>Agents</h1><p>Status, penggunaan token & biaya per agen</p></div></div>\n        <div class=\"agent-grid\" id=\"agents-grid\"></div>\n      </section><section class=\"panel rounded-xl p-4\" data-view=\"finance\">\n        <div class=\"page-head\"><div><h1>Finance</h1><p>Progres proyek, invoice, dan pengeluaran</p></div></div>\n        <div class=\"kpi-grid\" id=\"finance-kpis\"></div>\n        <div class=\"panel\"><div class=\"panel-head\"><h3>Active Projects</h3><span class=\"tag\">Portfolio</span></div>\n          <div class=\"table-wrap\"><table><thead><tr><th>Project</th><th>Client</th><th>Status</th><th>Progress</th><th>Budget</th><th>Actual</th><th>Margin</th></tr></thead><tbody id=\"projects-tbody\"></tbody></table></div>\n        </div>\n        <div class=\"grid-2b\">\n          <div class=\"panel\"><div class=\"panel-head\"><h3>Invoices</h3><span class=\"tag\">Billing</span></div>\n            <div class=\"table-wrap\"><table><thead><tr><th>Invoice</th><th>Amount</th><th>Paid</th><th>Status</th></tr></thead><tbody id=\"invoices-tbody\"></tbody></table></div>\n          </div>\n          <div class=\"panel\"><div class=\"panel-head\"><h3>Expenses by Category</h3><span class=\"tag\">IDR</span></div><div class=\"bar-row\" id=\"expense-bars\"></div></div>\n        </div>\n      </section><section class=\"panel rounded-xl p-4\" data-view=\"qa\">\n        <div class=\"page-head\"><div><h1>QA & Skills</h1><p>Hasil pengujian modul dan skill terdaftar</p></div></div>\n        <div class=\"panel\"><div class=\"panel-head\"><h3>QA Runs</h3><span class=\"tag\">Verification</span></div>\n          <div class=\"table-wrap\"><table><thead><tr><th>Module</th><th>Suite</th><th>Passed</th><th>Failed</th><th>Status</th><th>Tested By</th></tr></thead><tbody id=\"qa-tbody\"></tbody></table></div>\n        </div>\n        <div class=\"panel\"><div class=\"panel-head\"><h3>Skills Registry</h3><span class=\"tag\">Catalog</span></div>\n          <div class=\"table-wrap\"><table><thead><tr><th>Skill</th><th>Code</th><th>Category</th><th>Status</th><th>Risk</th><th>Quality</th></tr></thead><tbody id=\"skills-tbody\"></tbody></table></div>\n        </div>\n      </section>";
+      main.querySelectorAll('button,select,input').forEach(el=>{el.disabled=true;el.title='Belum terintegrasi';});
+      if(state.previewMode || !state.user || !state.supabase){main.querySelectorAll('tbody,#agents-grid').forEach(el=>{el.textContent='Sesi Owner diperlukan';});return;}
+      void loadDashboardData(state.supabase,state.user.id,main.ownerDocument).catch(()=>{if(state.tab==='approved-data')main.textContent='Gagal memvalidasi sesi Owner.';});
+    }
     function renderView() {
       if (window.__ujangOfficeAnimId) { cancelAnimationFrame(window.__ujangOfficeAnimId); window.__ujangOfficeAnimId = null; }
       if (window.__ujangOfficeResizeFn) { window.removeEventListener('resize', window.__ujangOfficeResizeFn); window.__ujangOfficeResizeFn = null; }
@@ -2649,7 +2686,8 @@
       };
       document.getElementById('pageTitle').textContent = titles[state.tab] || 'NEXAFLOW DIGITAL SOLUSI';
 
-      if (state.tab === 'v31-topology') renderV31Topology(main);
+      if (state.tab === 'approved-data') renderApprovedDataWorkspace(main);
+      else if (state.tab === 'v31-topology') renderV31Topology(main);
       else if (state.tab === 'v31-prd') renderV31Prd(main);
       else if (state.tab === 'v31-router') renderV31Router(main);
       else if (state.tab === 'v31-terminal') renderV31Terminal(main);
@@ -4420,6 +4458,7 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
   
     let __navMode = 'modern';
     const MODERN_MENU_ITEMS = [
+      { section:'DASHBOARD', label:'Dashboard Final — Data Preview', tab:'approved-data' },
       { section:'DASHBOARD', label:'Business Overview', tab:'home' },
       { section:'GROWTH & SALES', label:'Opportunity Center', tab:'biz-dash' },
       { section:'GROWTH & SALES', label:'Sales & CRM', tab:'crm' },
