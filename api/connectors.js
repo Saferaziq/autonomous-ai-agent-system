@@ -170,6 +170,48 @@ export default async function handler(req, res) {
       }
     }
 
+    if (action === 'social_webhook_setup') {
+      const provider = String(body.provider || '').trim().toUpperCase();
+      if (provider !== 'TELEGRAM') return res.status(501).json({ ok:false, status:'NOT_IMPLEMENTED', reason:'Setup webhook otomatis saat ini tersedia untuk Telegram.' });
+      const readSecret = async (field) => {
+        const key = 'SOCIAL_TELEGRAM_' + field.toUpperCase();
+        const r = await fetch(`${sbUrl}/rest/v1/ujang_secrets_vault?select=encrypted_value,iv_hex,auth_tag_hex&owner_id=eq.${encodeURIComponent(user.id)}&secret_key=eq.${encodeURIComponent(key)}&limit=1`, { headers });
+        const rows = await r.json().catch(() => []);
+        if (!r.ok || !Array.isArray(rows) || rows.length !== 1) throw new Error('Credential ' + field + ' belum disimpan.');
+        return decryptSecret(rows[0]);
+      };
+      try {
+        const token = await readSecret('BOT_TOKEN');
+        const secretToken = await readSecret('WEBHOOK_SECRET');
+        if (!/^[A-Za-z0-9_-]{1,256}$/.test(secretToken)) throw new Error('Webhook Secret harus 1–256 karakter: huruf, angka, _ atau -.');
+        const meResponse = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/getMe`);
+        const me = await meResponse.json().catch(() => ({}));
+        if (!meResponse.ok || me.ok !== true || !me.result?.id) throw new Error(me.description || 'Telegram getMe gagal.');
+        const webhookUrl = 'https://autonomous-ai-agent-system.vercel.app/api/telegram-webhook';
+        const setResponse = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/setWebhook`, {
+          method: 'POST', headers: { 'Content-Type':'application/json' },
+          body: JSON.stringify({ url:webhookUrl, secret_token:secretToken, allowed_updates:['message','edited_message','channel_post'], drop_pending_updates:false })
+        });
+        const setResult = await setResponse.json().catch(() => ({}));
+        if (!setResponse.ok || setResult.ok !== true || setResult.result !== true) throw new Error(setResult.description || 'Telegram setWebhook gagal.');
+        const testedAt = new Date().toISOString();
+        const account = await fetch(`${sbUrl}/rest/v1/ujang_social_accounts?on_conflict=owner_id,provider,external_account_id`, {
+          method:'POST', headers:{ ...headers, Prefer:'resolution=merge-duplicates,return=representation' },
+          body:JSON.stringify({
+            owner_id:user.id, provider:'TELEGRAM', external_account_id:String(me.result.id),
+            account_name:me.result.username ? '@'+me.result.username : me.result.first_name || 'Telegram Bot',
+            connection_status:'CONNECTED', webhook_status:'ACTIVE',
+            last_tested_at:testedAt,last_success_at:testedAt,updated_at:testedAt
+          })
+        });
+        const rows = await account.json().catch(() => []);
+        if (!account.ok) throw new Error(rows.message || 'Webhook aktif tetapi status akun UJANG gagal disimpan.');
+        return res.status(200).json({ ok:true, status:'WEBHOOK_ACTIVE', provider, webhook_url:webhookUrl, account_name:me.result.username ? '@'+me.result.username : me.result.first_name });
+      } catch (error) {
+        return res.status(200).json({ ok:false, status:'WEBHOOK_ERROR', provider, reason:String(error.message || 'Telegram webhook setup failed').slice(0,240) });
+      }
+    }
+
     // Aligned with live ujang_connectors: id, owner_id, slug, name, description, base_url, auth_type, status, rate_limit_per_minute
     if (action === 'list') {
       const r = await fetch(
