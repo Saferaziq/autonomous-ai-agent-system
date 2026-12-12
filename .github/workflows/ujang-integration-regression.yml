@@ -76,6 +76,31 @@ jobs:
           ])assert.deepEqual(await run(seq),{status,calls});
           console.log('PASS seven isolated backend security scenarios');
           JS
+      - name: Verify text attachment validation
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import vm from 'node:vm';
+          import assert from 'node:assert/strict';
+          const src=fs.readFileSync('ujang.html','utf8');
+          const start=src.indexOf("        let attachmentContext = '';");
+          const end=src.indexOf("        inp.value = '';",start);
+          assert(start>=0 && end>start);
+          async function run(files,prompt='Analisis') {
+            let error='';
+            const ctx=vm.createContext({attachments:files.map(file=>({file})),prompt,toast:m=>error=m});
+            const result=await vm.runInContext('(async()=>{'+src.slice(start,end)+'return attachmentContext;})()',ctx);
+            return {result,error};
+          }
+          const file=(name,content,size=content.length)=>({name,size,text:async()=>content});
+          const valid=await run([file('test.txt','hello'),file('test.json','{}')]);
+          assert.equal(JSON.parse(valid.result).length,2);
+          for(const f of [file('photo.png','x'),file('large.txt','x',8001),file('binary.txt',String.fromCharCode(0))]){
+            assert((await run([f])).error);
+          }
+          assert((await run([file('a.txt','a'.repeat(7000)),file('b.txt','b'.repeat(7000))])).error);
+          console.log('PASS text attachment validation fixtures');
+          JS
       - name: Check inline JavaScript syntax
         run: |
           python3 - <<'PY'
