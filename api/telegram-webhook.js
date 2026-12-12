@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { decryptSecret } from './connectors.js';
 
 const ALLOWED_PROJECT_REF='lhqinxxgwsrduzdcxpox';
 function reply(res,status,body){return res.status(status).json(body);}
@@ -10,6 +11,13 @@ function safeEqual(a,b){
   const x=Buffer.from(String(a||'')),y=Buffer.from(String(b||''));
   return x.length>0&&x.length===y.length&&crypto.timingSafeEqual(x,y);
 }
+async function vaultSecret(sbUrl,key,ownerId,secretKey){
+ const url=`${sbUrl}/rest/v1/ujang_secrets_vault?select=encrypted_value,iv_hex,auth_tag_hex&owner_id=eq.${encodeURIComponent(ownerId)}&secret_key=eq.${encodeURIComponent(secretKey)}&limit=1`;
+ const response=await fetch(url,{headers:{apikey:key,Authorization:'Bearer '+key}});
+ const rows=await response.json().catch(()=>[]);
+ if(!response.ok||!Array.isArray(rows)||rows.length!==1)return '';
+ return decryptSecret(rows[0]);
+}
 function headers(key,extra={}){return {apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json',...extra};}
 async function rest(url,key,options={}){
   const r=await fetch(url,{...options,headers:headers(key,options.headers||{})});
@@ -19,19 +27,23 @@ async function rest(url,key,options={}){
 }
 export default async function handler(req,res){
   if(req.method!=='POST')return reply(res,405,{ok:false,status:'METHOD_NOT_ALLOWED'});
-  const expected=String(process.env.TELEGRAM_WEBHOOK_SECRET||'').trim();
-  const provided=String(req.headers?.['x-telegram-bot-api-secret-token']||'').trim();
-  if(!expected||!safeEqual(expected,provided))return reply(res,401,{ok:false,status:'INVALID_WEBHOOK_SECRET'});
   if(!targetAllowed())return reply(res,503,{ok:false,status:'DATABASE_TARGET_NOT_ALLOWED'});
   const serviceKey=String(process.env.SUPABASE_SERVICE_ROLE_KEY||'').trim();
   const ownerId=String(process.env.UJANG_OWNER_USER_ID||'').trim();
   const sbUrl=String(process.env.SUPABASE_URL||'').trim();
   if(!serviceKey||!ownerId)return reply(res,503,{ok:false,status:'MISSING_CONFIG'});
+  const expected=String(process.env.TELEGRAM_WEBHOOK_SECRET||await vaultSecret(sbUrl,serviceKey,ownerId,'SOCIAL_TELEGRAM_WEBHOOK_SECRET')).trim();
+  const provided=String(req.headers?.['x-telegram-bot-api-secret-token']||'').trim();
+  if(!expected||!safeEqual(expected,provided))return reply(res,401,{ok:false,status:'INVALID_WEBHOOK_SECRET'});
   let body={};
   try{body=typeof req.body==='string'?JSON.parse(req.body):req.body||{};}catch{return reply(res,400,{ok:false,status:'BAD_REQUEST'});}
   const message=body.message||body.edited_message||body.channel_post;
   if(!message?.chat?.id||!message?.message_id)return reply(res,200,{ok:true,status:'IGNORED_NO_MESSAGE'});
-  const botId=String(process.env.TELEGRAM_BOT_ID||'').trim();
+  let botId=String(process.env.TELEGRAM_BOT_ID||'').trim();
+  if(!botId){
+    const botRows=await rest(`${sbUrl}/rest/v1/ujang_social_accounts?select=external_account_id&owner_id=eq.${encodeURIComponent(ownerId)}&provider=eq.TELEGRAM&connection_status=eq.CONNECTED&limit=1`,serviceKey);
+    botId=String(botRows[0]?.external_account_id||'');
+  }
   if(!botId)return reply(res,503,{ok:false,status:'MISSING_TELEGRAM_BOT_ID'});
   const chatId=String(message.chat.id),from=message.from||{};
   const contactName=[from.first_name,from.last_name].filter(Boolean).join(' ')||from.username||chatId;
