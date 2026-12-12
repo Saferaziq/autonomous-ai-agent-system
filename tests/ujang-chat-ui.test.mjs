@@ -125,3 +125,16 @@ test('chat persistence retries thrown network errors and flushes when online', (
   assert.match(rootHtml, /window\.addEventListener\('online', \(\) => \{ void flushChatOutbox\(\); \}\)/);
   assert.match(rootHtml, /attempt \* 700/);
 });
+
+
+test('chat UI exposes a live progress road without revealing internal reasoning', () => {
+  assert.match(rootHtml, /function renderThinkingRoadHtml\(\)/);
+  assert.match(rootHtml, /UJANG sedang bekerja/);
+  assert.match(rootHtml, /Instruksi diterima/);
+  assert.match(rootHtml, /Memproses permintaan/);
+  assert.match(rootHtml, /Menjalankan proses/);
+  assert.match(rootHtml, /Menyiapkan jawaban/);
+  assert.match(rootHtml, /aria-live="polite"/);
+  assert.match(rootHtml, /setThinkingRoad\('tool', 'Menjalankan layanan: ' \+ call\.tool\)/);
+  assert.match(rootHtml, /finishThinkingRoad\(\)/);
+});
