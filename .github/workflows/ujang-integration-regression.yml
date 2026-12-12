@@ -11,6 +11,11 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - name: Verify Vercel public dashboard matches canonical UJANG source
+        run: |
+          cmp ujang.html public/ujang.html
+          grep -q 'async function executeAgentTool' public/ujang.html
+          if grep -q 'AGENT_TOOL_EXECUTION' public/ujang.html; then exit 1; fi
       - name: Execute actual frontend functions with isolated fixtures
         run: |
           node --input-type=module <<'JS'
