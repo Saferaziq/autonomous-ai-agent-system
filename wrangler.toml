@@ -1,6 +1,7 @@
 name = "autonomous-ai-agent-system"
 main = "cloudflare/worker.mjs"
 compatibility_date = "2026-12-10"
+compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 
 [assets]
