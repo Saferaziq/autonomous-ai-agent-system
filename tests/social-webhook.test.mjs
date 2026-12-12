@@ -7,11 +7,11 @@ import { readFileSync } from 'node:fs';
 const source = readFileSync(new URL('../api/social-webhook.js', import.meta.url), 'utf8');
 
 test('WhatsApp webhook verifies Meta HMAC signature before parsing and storing events', () => {
-  const verify = source.indexOf("if (!timingSafeEqualText(signature,expected))");
+  const verify = source.indexOf("if (!verifyMetaSignature(raw,signature,appSecret))");
   const parse = source.indexOf("payload=JSON.parse(raw.toString('utf8'))");
   const store = source.indexOf("restWrite(sbUrl,serviceKey,'ujang_social_accounts'");
   assert.ok(verify > 0 && parse > verify && store > parse);
-  assert.match(source, /createHmac\('sha256',appSecret\)/);
+  assert.match(source, /createHmac\('sha256',String\(appSecret\)\)/);
   assert.match(source, /RAW_BODY_REQUIRED/);
 });
 
@@ -33,7 +33,7 @@ test('webhook secret is resolved from owner-scoped encrypted vault', () => {
 
 test('WhatsApp delivery callbacks update message state and append deduplicated status events', () => {
   assert.match(source, /WHATSAPP_DELIVERY_STATUS/);
-  assert.match(source, /status:\\$\{externalMessageId\}:\\$\{state\}:\\$\{eventStamp\}/);
+  assert.ok(source.includes('external_event_id:`status:${externalMessageId}:${state}:${eventStamp}`'));
   assert.match(source, /delivery_status:mapped/);
 });
 
