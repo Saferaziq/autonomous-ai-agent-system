@@ -13,14 +13,20 @@ function validTarget() {
       (url.pathname === '/' || url.pathname === '');
   } catch { return false; }
 }
-function rawPayload(req) {
+export const config = { api: { bodyParser: false } };
+
+async function rawPayload(req) {
   if (Buffer.isBuffer(req.rawBody)) return req.rawBody;
   if (typeof req.rawBody === 'string') return Buffer.from(req.rawBody);
   if (Buffer.isBuffer(req.body)) return req.body;
-  return null;
+  if (typeof req.body === 'string') return Buffer.from(req.body);
+  try {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(Buffer.from(chunk));
+    return chunks.length ? Buffer.concat(chunks) : null;
+  } catch { return null; }
 }
-function verifySignature(req, appSecret) {
-  const raw = rawPayload(req);
+function verifySignature(req, appSecret, raw) {
   const header = String(req.headers?.['x-hub-signature-256'] || '');
   if (!raw || !/^sha256=[a-f0-9]{64}$/i.test(header)) return false;
   const expected = 'sha256=' + crypto.createHmac('sha256', appSecret).update(raw).digest('hex');
@@ -57,6 +63,9 @@ async function saveInboundMessage({ sbUrl, serviceKey, ownerId, accountId, phone
   const sender = String(message.from || '').slice(0, 40);
   const externalMessageId = String(message.id || '').slice(0, 180);
   if (!sender || !externalMessageId) return 'IGNORED_INVALID_MESSAGE';
+  const idempotencyKey = 'meta:whatsapp:' + phoneId + ':' + externalMessageId;
+  const duplicate = await rest(`${sbUrl}/rest/v1/ujang_social_messages?select=id&owner_id=eq.${encodeURIComponent(ownerId)}&idempotency_key=eq.${encodeURIComponent(idempotencyKey)}&limit=1`, serviceKey);
+  if (duplicate.length) return 'DUPLICATE';
   const conversationQuery = `${sbUrl}/rest/v1/ujang_social_conversations?select=id,unread_count&owner_id=eq.${encodeURIComponent(ownerId)}&provider=eq.WHATSAPP&social_account_id=eq.${encodeURIComponent(accountId)}&external_conversation_id=eq.${encodeURIComponent(sender)}&limit=1`;
   const existing = await rest(conversationQuery, serviceKey);
   const now = new Date().toISOString();
@@ -92,11 +101,11 @@ async function saveInboundMessage({ sbUrl, serviceKey, ownerId, accountId, phone
     body: JSON.stringify({
       owner_id: ownerId, conversation_id: conversation.id, social_account_id: accountId,
       provider: 'WHATSAPP', external_message_id: externalMessageId,
-      idempotency_key: 'meta:whatsapp:' + phoneId + ':' + externalMessageId,
+      idempotency_key: idempotencyKey,
       direction: 'INBOUND', actor_type: 'CONTACT', actor_id: sender,
       content: text || (mediaType ? '[' + mediaType.toUpperCase() + ']' : '[Non-text message]'),
       media, delivery_status: 'RECEIVED', provider_event_id: externalMessageId,
-      provider_timestamp: message.timestamp ? new Date(Number(message.timestamp) * 1000).toISOString() : now,
+      provider_timestamp: Number.isFinite(Number(message.timestamp)) && Number(message.timestamp) > 0 ? new Date(Number(message.timestamp) * 1000).toISOString() : now,
       correlation_id: 'meta-wa:' + externalMessageId
     })
   });
@@ -126,16 +135,15 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return json(res, 405, { ok:false, status:'METHOD_NOT_ALLOWED' });
 
   const appSecret = String(process.env.META_APP_SECRET || '').trim();
-  if (!appSecret || !verifySignature(req, appSecret)) {
+  const raw = await rawPayload(req);
+  if (!appSecret || !raw || !verifySignature(req, appSecret, raw)) {
     return json(res, 401, { ok:false, status:'INVALID_WEBHOOK_SIGNATURE' });
   }
   if (!validTarget()) return json(res, 503, { ok:false, status:'DATABASE_TARGET_NOT_ALLOWED' });
 
   let body = {};
-  try {
-    const raw = rawPayload(req);
-    body = raw ? JSON.parse(raw.toString('utf8')) : (typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {});
-  } catch { return json(res, 400, { ok:false, status:'BAD_REQUEST' }); }
+  try { body = JSON.parse(raw.toString('utf8')); }
+  catch { return json(res, 400, { ok:false, status:'BAD_REQUEST' }); }
 
   const serviceKey = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
   const sbUrl = String(process.env.SUPABASE_URL || '').trim();
