@@ -87,3 +87,44 @@ jobs:
           const before=calls;owner='other';await assert.rejects(loadDashboardData(client,'fixture-owner',doc));assert.equal(calls,before);
           console.log('PASS adapter fixtures: loaded, empty, failed, owner mismatch, literal text');
           JS
+
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install browser test dependency
+        run: |
+          npm install --prefix /tmp/ujang-browser --no-save playwright@1.51.1
+          /tmp/ujang-browser/node_modules/.bin/playwright install --with-deps chromium
+      - name: Test integrated workspace in Chromium with isolated session fixture
+        run: |
+          node <<'JS'
+          const {chromium}=require('/tmp/ujang-browser/node_modules/playwright');
+          const fs=require('node:fs');
+          const assert=require('node:assert/strict');
+          (async()=>{
+            const browser=await chromium.launch({headless:true});
+            try{
+              const page=await browser.newPage();
+              const html=fs.readFileSync('ujang.html','utf8');
+              const start=html.indexOf('async function loadDashboardData(');
+              const end=html.indexOf('    function renderView() {',start);
+              assert(start>=0&&end>start);
+              await page.setContent('<main id="mainContent"></main>');
+              await page.addScriptTag({content:html.slice(start,end)});
+              await page.evaluate(()=>{
+                window.state={tab:'approved-data',user:{id:'fixture-owner'},supabase:{auth:{getSession:async()=>({data:{session:{user:{id:'fixture-owner'}}}})},from:table=>({select:()=>({eq:(key,id)=>({limit:async()=>({data:[{title:'Fixture '+table,name:'Fixture '+table,status:'ACTIVE',progress:42,skill_code:'TEST'}]})})})})}};
+                renderApprovedDataWorkspace(document.getElementById('mainContent'));
+              });
+              await page.locator('#projects-tbody').getByText('Fixture ujang_projects',{exact:true}).waitFor();
+              for(const [id,value] of [['tasks-tbody','Fixture ujang_tasks'],['skills-tbody','Fixture ujang_skills'],['agents-grid','Fixture ujang_agents — ACTIVE']]){
+                await page.locator('#'+id).getByText(value,{exact:true}).waitFor();
+              }
+              assert.equal(await page.locator('#projects-tbody').getByText('42',{exact:true}).count(),1);
+              assert.equal(await page.locator('main button:not([disabled])').count(),0);
+              console.log('PASS Chromium integrated renderer and adapter (isolated session fixture)');
+            }finally{await browser.close();}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
