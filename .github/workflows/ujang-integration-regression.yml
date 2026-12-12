@@ -52,7 +52,7 @@ jobs:
           import assert from 'node:assert/strict';
           const src=fs.readFileSync('api/ai.js','utf8');
           const start=src.indexOf('  // Retry transient control-plane failures');
-          const end=src.indexOf('  if (body.prompt',start);
+          const end=src.indexOf("  if (body.action === 'analyze_photo')",start);
           assert(start>=0 && end>start);
           const run=async(seq)=>{
             let calls=0;
@@ -88,7 +88,7 @@ jobs:
           assert(start>=0 && end>start);
           async function run(files,prompt='Analisis') {
             let error='';
-            const ctx=vm.createContext({attachments:files.map(file=>({file})),prompt,toast:m=>error=m});
+            const ctx=vm.createContext({attachments:files.map(file=>({file})),prompt,photoPayload:null,toast:m=>error=m});
             const result=await vm.runInContext('(async()=>{'+src.slice(start,end)+'return attachmentContext;})()',ctx);
             return {result,error};
           }
