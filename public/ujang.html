@@ -1983,6 +1983,7 @@
     async function refreshAllData() {
       state.stopStateUnknown = true;
       if (!state.supabase || !state.user) return;
+      const refreshOwner = state.user.id;
       try {
         const { data: settings, error: setErr } = await state.supabase
           .from('ujang_settings')
@@ -1990,6 +1991,7 @@
           .eq('owner_id', state.user.id)
           .maybeSingle();
 
+        if (state.user?.id !== refreshOwner) return;
         state.stopStateUnknown = !!setErr || !settings || typeof settings.emergency_stopped !== 'boolean';
         if (setErr || !settings) {
           state.schemaReady = false;
@@ -2017,6 +2019,7 @@
           state.supabase.from('ujang_qa_runs').select('*').order('created_at', { ascending: false }).limit(20).then(r => r).catch(() => ({ data: [] })),
           state.supabase.from('ujang_usage_billing').select('*').order('created_at', { ascending: false }).limit(30).then(r => r).catch(() => ({ data: [] }))
         ]);
+        if (state.user?.id !== refreshOwner) return;
         state.tasks = tasksRes.data || [];
         state.memory = memRes.data || [];
         state.agents = agRes.data || [];
