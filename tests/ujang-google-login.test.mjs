@@ -14,3 +14,14 @@ test('Google Owner login requests identity scopes only', () => {
   assert.doesNotMatch(html, /googleLoginBtn[\s\S]{0,1200}gmail\.readonly/);
   assert.match(html, /new URL\('\/ujang\.html', window\.location\.origin\)/);
 });
+
+
+test('login/app visibility remains correct without Tailwind CDN styles', () => {
+  assert.match(html, /\.hidden\s*\{\s*display:\s*none\s*!important;\s*\}/);
+  assert.match(html, /function showLogin\(\)[\s\S]{0,220}loginView[\s\S]{0,220}appShell/);
+});
+
+test('mobile command header wraps instead of clipping controls', () => {
+  assert.match(html, /#appShell\s*>\s*header\s*\{[^}]*flex-wrap:\s*wrap/);
+  assert.match(html, /#appShell\s*>\s*header\s*>\s*div:last-child\s*\{[^}]*flex-wrap:\s*wrap/);
+});
