@@ -2,14 +2,15 @@ import crypto from 'node:crypto';
 import { applyStrictCors, verifyOwnerSession, checkRuntimeStops } from './_security.js';
 
 function getVaultCipherKey() {
-  const raw = String(process.env.UJANG_VAULT_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const raw = String(process.env.UJANG_VAULT_KEY || '').trim();
   if (!raw) return null;
-  return crypto.createHash('sha256').update(raw).digest();
+  if (Buffer.byteLength(raw, 'utf8') < 32) throw new Error('UJANG_VAULT_KEY harus memiliki minimal 32 byte entropy material.');
+  return crypto.createHash('sha256').update(raw, 'utf8').digest();
 }
 
 export function encryptSecret(plainText) {
   const key = getVaultCipherKey();
-  if (!key) throw new Error('UJANG_VAULT_KEY atau SUPABASE_SERVICE_ROLE_KEY belum diset di Vercel.');
+  if (!key) throw new Error('UJANG_VAULT_KEY khusus belum diset di Vercel. Service-role key tidak boleh dipakai sebagai kunci vault.');
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
   const enc = Buffer.concat([cipher.update(String(plainText), 'utf8'), cipher.final()]);
