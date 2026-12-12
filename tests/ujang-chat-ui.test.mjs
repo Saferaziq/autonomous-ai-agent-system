@@ -73,22 +73,19 @@ test('tool parser accepts raw JSON and fenced JSON', () => {
   const parse = extractToolParser(rootHtml);
   const raw = '{"tool":"supabase_query","args":{"table":"ujang_skills","limit":10}}';
   assert.equal(parse(raw).kind, 'tool');
-  assert.equal(parse('```json
-' + raw + '
-```').kind, 'tool');
+  assert.equal(parse('```json\n' + raw + '\n```').kind, 'tool');
 });
 
 test('tool parser fails closed for incomplete, malformed, and trailing payloads', () => {
   const parse = extractToolParser(rootHtml);
   assert.equal(parse('{"tool":"supabase_query","args":').kind, 'invalid_tool');
-  assert.equal(parse('```json
-{"tool":"supabase_query","args":{}}').kind, 'invalid_tool');
+  assert.equal(parse('```json\n{"tool":"supabase_query","args":{}}').kind, 'invalid_tool');
   assert.equal(parse('{"tool":"supabase_query","args":[]}').kind, 'invalid_tool');
   assert.equal(parse('{"tool":"supabase_query","args":{}} extra').kind, 'invalid_tool');
 });
 
 test('assistant persistence and bubble rendering sanitize tool-shaped output', () => {
-  assert.match(rootHtml, /const safeText = role === 'assistant' ? safeAssistantChatText(text)/);
-  assert.match(rootHtml, /const displayText = safeAssistantChatText(m.text)/);
-  assert.match(rootHtml, /function safeAssistantChatText(value)/);
+  assert.match(rootHtml, /const safeText = role === 'assistant' \? safeAssistantChatText\(text\)/);
+  assert.match(rootHtml, /const displayText = safeAssistantChatText\(m\.text\)/);
+  assert.match(rootHtml, /function safeAssistantChatText\(value\)/);
 });
