@@ -761,6 +761,8 @@ body[data-nf-theme="light"] #emergencyStopMobile{color:white!important}
 @media(min-width:1250px){.nf-business-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.nf-module-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){#appShell>header{height:auto;min-height:86px;flex-wrap:wrap;gap:6px;padding:8px 12px!important}#appShell>header>div{width:100%}#appShell>header>div:last-child{justify-content:space-between;gap:3px}#systemStatusPill{letter-spacing:0!important;font-size:10px!important;padding:6px!important;white-space:normal;max-width:30%;text-align:center}#btnThemeToggle, #emergencyStopMobile{padding:0 7px!important}.nf-welcome-copy{flex:auto}.nf-dashboard{gap:20px}.nf-business-grid{gap:9px}.nf-dashboard .nf-section-heading{gap:4px}.nf-nav-section{letter-spacing:.08em}}
 @media(max-width:375px){#mainContent .nf-business-grid{grid-template-columns:1fr}}
+body[data-nf-theme="light"] #ujangThinkingRoad .text-cyan-200{color:#07545e!important}
+#chatForm button:disabled,#clearChatBtn:disabled{opacity:.6;cursor:wait}
 </style>
 
   
@@ -815,8 +817,8 @@ body[data-nf-theme="light"] #emergencyStopMobile{color:white!important}
       </div>
 
       <div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-3.5 text-xs text-slate-300 space-y-1">
-        <div class="font-semibold text-amber-300">Koneksi Backend Menunggu Verifikasi</div>
-        <p id="supabaseConnectionNotice" class="text-slate-400">Koneksi database dinonaktifkan sampai Owner mengidentifikasi project Supabase UJANG yang benar. Proyek APK Kas dan HRD tidak boleh digunakan oleh UJANG.</p>
+        <div class="font-semibold text-amber-300">Akses Owner UJANG</div>
+        <p id="supabaseConnectionNotice" class="text-slate-400">Masuk untuk memuat ruang kerja dan memeriksa koneksi UJANG.</p>
       </div>
 
       <form id="loginForm" class="space-y-3.5">
@@ -1218,13 +1220,13 @@ body[data-nf-theme="light"] #emergencyStopMobile{color:white!important}
             </div>
             <span class="text-[9px] font-mono text-slate-400">PROGRESS</span>
           </div>
-          <div class="grid grid-cols-4 gap-1.5">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
             ${THINKING_ROAD_STEPS.map((step, index) => {
-              const done = index < currentIndex;
+              const done = index < currentIndex && road.visited.includes(step.id);
               const active = index === currentIndex;
               const color = done ? 'bg-emerald-400' : active ? 'bg-cyan-300' : 'bg-slate-700';
               const labelColor = done ? 'text-emerald-300' : active ? 'text-cyan-200' : 'text-slate-500';
-              return `<div class="min-w-0"><div class="h-1 rounded-full ${color} mb-1.5"></div><div class="text-[9px] leading-tight ${labelColor}">${step.label}</div></div>`;
+              return `<div class="min-w-0"><div class="h-1 rounded-full ${color} mb-1.5"></div><div class="text-[9px] leading-tight ${labelColor}">${step.id === 'tool' && index < currentIndex && !done ? 'Tidak diperlukan' : step.label}</div></div>`;
             }).join('')}
           </div>
           <p class="mt-2 text-[10px] leading-relaxed text-slate-400">${escapeHtml(road.detail || THINKING_ROAD_STEPS[currentIndex].description)}</p>
@@ -1232,7 +1234,8 @@ body[data-nf-theme="light"] #emergencyStopMobile{color:white!important}
     }
 
     function setThinkingRoad(stage, detail = '') {
-      state.thinkingRoad = { active: true, stage, detail: String(detail || '') };
+      const visited = stage === 'received' ? [] : state.thinkingRoad?.visited || [];
+      state.thinkingRoad = { active: true, stage, visited: [...new Set([...visited, stage])], detail: String(detail || '') };
       const existing = document.getElementById('ujangThinkingRoad');
       if (existing) existing.outerHTML = renderThinkingRoadHtml();
       else {
@@ -1900,6 +1903,9 @@ body[data-nf-theme="light"] #emergencyStopMobile{color:white!important}
     }
 
     function resetChatAttachments() {
+      state.chatDraft = '';
+      state.chatPreparing = false;
+      finishThinkingRoad();
       for(const entry of state.chatAttachments||[]) if(entry.url) URL.revokeObjectURL(entry.url);
       state.chatAttachments=[];
       state.chatAttachmentEpoch=(state.chatAttachmentEpoch||0)+1;
@@ -2576,6 +2582,15 @@ async function loadDashboardData(client, ownerId, doc = document) {
         </div>
       `;
 
+      const composer = document.getElementById('chatInput');
+      composer.value = state.chatDraft || '';
+      composer.oninput = () => { state.chatDraft = composer.value; };
+      function syncComposer() {
+        for (const control of main.querySelectorAll('#chatForm [type=submit], #clearChatBtn, #toggleOpModeBtn')) {
+          control.disabled = !!state.chatPreparing;
+        }
+      }
+      syncComposer();
       const attachments = state.chatAttachments || (state.chatAttachments = []);
       const attachmentList = document.getElementById('chatAttachmentList');
       const attachmentStatus = document.getElementById('chatAttachmentStatus');
@@ -2647,7 +2662,7 @@ async function loadDashboardData(client, ownerId, doc = document) {
         };
       });
 
-      document.getElementById('clearChatBtn').onclick = () => { state.chatHistory = []; state.conversationId = null; safeStorageSet('ujang_chat_history', '[]'); renderChat(main); toast('Tampilan chat dibersihkan; arsip percakapan tersimpan di Memory UJANG.', 'info'); };
+      document.getElementById('clearChatBtn').onclick = () => { state.chatHistory = []; state.conversationId = null; state.chatDraft = ''; safeStorageSet(chatHistoryStorageKey(), '[]'); renderChat(main); toast('Tampilan chat dikosongkan. Arsip server tidak dihapus.', 'info'); };
       document.getElementById('toggleOpModeBtn').onchange = (e) => {
         state.opMode = e.target.value === 'friend' ? 'friend' : 'agent';
         toast(state.opMode === 'friend' ? 'ASK — tanpa tool eksekusi' : 'AUTO — tool sesuai kebijakan', 'info');
@@ -2665,7 +2680,10 @@ async function loadDashboardData(client, ownerId, doc = document) {
         if (!SR) { toast('WebView ini belum mendukung SpeechRecognition', 'error'); return; }
         const rec = new SR();
         rec.lang = 'id-ID';
-        rec.onresult = e => { document.getElementById('chatInput').value = e.results[0][0].transcript; };
+        rec.onresult = e => {
+          if (!composer.isConnected) return;
+          composer.value = state.chatDraft = e.results[0][0].transcript;
+        };
         rec.start();
         toast('Mendengarkan suara...', 'info');
       };
@@ -2687,7 +2705,10 @@ async function loadDashboardData(client, ownerId, doc = document) {
         if(state.chatPreparing){toast('Lampiran sedang diproses.','info');return;}
         const ownerAtSubmit=state.user.id, epochAtSubmit=state.chatAttachmentEpoch||0;
         const submittedAttachments=attachments.slice();
+        const sameSession = () => state.user?.id === ownerAtSubmit && (state.chatAttachmentEpoch || 0) === epochAtSubmit;
+        const refreshChat = () => { if (sameSession() && state.tab === 'chat') renderChat(main); };
         state.chatPreparing=true;
+        syncComposer();
         try {
         let photoPayload = null;
         if (submittedAttachments.length === 1 && (/^image\/(png|jpeg|webp)$/.test(submittedAttachments[0].file.type) || ['application/pdf','audio/mpeg','audio/wav','audio/x-wav'].includes(submittedAttachments[0].file.type))) {
@@ -2714,13 +2735,14 @@ async function loadDashboardData(client, ownerId, doc = document) {
           } catch(err) { toast(err.message,'error'); return; }
         }
         if(state.user?.id!==ownerAtSubmit || (state.chatAttachmentEpoch||0)!==epochAtSubmit || state.stopStateUnknown || state.emergencyStopped) return;
-        inp.value = '';
         let storedAttachments=[];
         try { if(submittedAttachments.length) storedAttachments=await uploadChatAttachments(submittedAttachments,ownerAtSubmit,epochAtSubmit); } catch(err){toast(err.message,'error');return;}
         if(state.user?.id!==ownerAtSubmit || (state.chatAttachmentEpoch||0)!==epochAtSubmit)return;
+        if (state.stopStateUnknown || state.emergencyStopped) return;
+        if ((state.chatDraft || '').trim() === prompt) state.chatDraft = '';
         pushChat('user', prompt, storedAttachments);
         setThinkingRoad('received', 'Instruksi diterima. UJANG sedang menyiapkan proses.');
-        renderChat(main);
+        refreshChat();
 
         const intent = detectCommandIntent(prompt);
         setThinkingRoad('processing', intent.type === 'AI_CHAT' ? 'Memproses konteks dan menyiapkan langkah kerja.' : 'Menjalankan perintah internal yang diminta.');
@@ -2728,7 +2750,7 @@ async function loadDashboardData(client, ownerId, doc = document) {
         if (state.opMode !== 'friend' && intent.type !== 'AI_CHAT') {
           pushChat('assistant', '[BLOCKED] Jalur perubahan data langsung melalui chat belum memiliki verifikasi kebijakan server yang lengkap. Tidak ada perubahan data dilakukan.');
           finishThinkingRoad();
-          renderChat(main);
+          refreshChat();
           return;
         }
 
@@ -2740,7 +2762,9 @@ async function loadDashboardData(client, ownerId, doc = document) {
             const tool = explicit[1].toLowerCase();
             const table = prompt.match(/\bujang_(agents|tasks|skills|projects)\b/i)?.[0]?.toLowerCase();
             const args = tool === 'supabase_query' ? {table:table||'',limit:3} : tool === 'web_search' ? {query:prompt.slice(explicit[0].length).trim()} : tool === 'supabase_admin' ? {action:prompt.slice(explicit[0].length).trim() || 'status'} : {};
+            setThinkingRoad('tool', 'Memeriksa layanan ' + tool);
             const result = await executeAgentTool(tool,args);
+            if (!sameSession()) return;
             reply = 'Tool '+tool+' | '+result.status+' | ID '+result.execution_id+' | HTTP '+(result.http_status??'N/A')+'\n'+(result.ok ? (Array.isArray(result.sample) ? 'Total data: '+result.total_rows+'\n'+result.sample.map(row=>[row.title||row.name||row.id,row.status,row.progress==null?'':String(row.progress)+'%'].filter(Boolean).join(' — ')).join('\n') : 'Permintaan berhasil diverifikasi sesuai cakupan tool.') : String(result.reason||'Eksekusi gagal.'));
             if (tool === 'supabase_admin' && result.scope === 'UJANG_OWNER_DATA_API_ONLY') {
               reply += '\nScope: '+result.scope+'\nTabel dapat diakses: '+result.count+'\nManagement API: NOT VERIFIED';
@@ -2763,15 +2787,23 @@ async function loadDashboardData(client, ownerId, doc = document) {
           if(state.user?.id!==ownerAtSubmit || (state.chatAttachmentEpoch||0)!==epochAtSubmit)return;
           setThinkingRoad('synthesis', 'Pemrosesan selesai. UJANG sedang menyiapkan jawaban.');
           pushChat('assistant', reply );
-          await logAudit('COMMAND', prompt.slice(0, 120), 'RESPONDED');
+          await logAudit('COMMAND', redactConversationSecrets(prompt).slice(0, 120), 'RESPONDED');
+          if (!sameSession()) return;
           finishThinkingRoad();
-          renderChat(main);
+          refreshChat();
         } catch (err) {
+          if (!sameSession()) return;
           pushChat('assistant', `FAILED: ${err.message}` );
           finishThinkingRoad();
-          renderChat(main);
+          refreshChat();
         }
-        } finally { state.chatPreparing=false; }
+        } finally {
+          if (sameSession()) {
+            state.chatPreparing=false;
+            finishThinkingRoad();
+            syncComposer();
+          }
+        }
       };
     }
 
@@ -2875,6 +2907,12 @@ async function loadDashboardData(client, ownerId, doc = document) {
     }
 
     async function callAiProvider(prompt) {
+      const requestOwner = state.user?.id, requestEpoch = state.chatAttachmentEpoch;
+      function checkRequestSession() {
+        if (requestOwner !== state.user?.id || requestEpoch !== state.chatAttachmentEpoch || state.emergencyStopped || state.stopStateUnknown) {
+          throw new Error('Permintaan dihentikan karena status sesi atau keamanan berubah.');
+        }
+      }
       const activeSkillsCount = state.skills.filter(s => s.status === 'ACTIVE').length;
       const match = matchSkillsAndAgent(prompt);
 
@@ -2886,6 +2924,7 @@ PENTING: Mode saat ini adalah FRIEND MODE (tanpa tools). JANGAN PERNAH mengaku s
 Memori Owner:\n${memCtx}
 UJANG berjalan sebagai antarmuka bisnis responsif.`;
         const reply = await runRawAiOnce(friendSys, prompt, state.chatHistory);
+        checkRequestSession();
         speakUjang(reply);
         return reply;
       }
@@ -2970,8 +3009,10 @@ Jika sudah selesai atau cukup menjawab langsung, balas langsung dengan teks bias
       setAgentLiveStatus('ujang', true, 'Memproses: ' + prompt.slice(0, 60));
       try {
       for (let step = 0; step < 8; step++) {
+        checkRequestSession();
         setThinkingRoad('processing', step === 0 ? 'Memproses instruksi dan konteks percakapan.' : 'Melanjutkan proses berdasarkan hasil langkah sebelumnya.');
         const raw = (await runRawAiOnce(agentSys, convoPrompt, state.chatHistory)).trim();
+        checkRequestSession();
         const parsedResponse = parseAgentToolResponse(raw);
         if (parsedResponse.kind === 'invalid_tool') {
           await logAudit('AGENT_TOOL_PARSE', parsedResponse.reason, 'FAILED');
@@ -3000,6 +3041,7 @@ Jika sudah selesai atau cukup menjawab langsung, balas langsung dengan teks bias
             }
           }
           await writeAgentExecutionEvent({ eventType:'TASK_COMPLETED', correlationId:executionCorrelationId, status:'COMPLETED', summary:'UJANG menyelesaikan respons chat.' });
+          checkRequestSession();
           speakUjang(raw);
           return finalOut;
         }
@@ -3012,12 +3054,14 @@ Jika sudah selesai atau cukup menjawab langsung, balas langsung dengan teks bias
         await observe(() => writeAgentExecutionEvent({eventType:'TOOL_STARTED',correlationId:executionCorrelationId,status:'RUNNING',summary:'Tool '+safeTool,tool:safeTool,agentHint:agHint}));
         let toolRes;
         try {
+          checkRequestSession();
           toolRes = await executeAgentTool(call.tool,call.args || {});
           if (!toolRes || typeof toolRes.ok !== 'boolean') toolRes = {ok:false,status:'FAILED',error_code:'INVALID_TOOL_RESULT',execution_id:runId};
         } catch (err) {
           const kind = err instanceof ReferenceError ? 'REFERENCE_ERROR' : err instanceof TypeError ? 'TYPE_ERROR' : 'EXECUTOR_EXCEPTION';
           toolRes = {ok:false,status:'FAILED',error_code:kind,execution_id:runId,reason:'Executor mengalami exception; hasil operasi tidak terverifikasi.'};
         }
+        checkRequestSession();
         const outcome = String(toolRes.status || (toolRes.ok?'EXECUTED':'FAILED')).replace(/[^A-Z0-9_]/gi,'').slice(0,40);
         const errorCode = String(toolRes.error_code || '').replace(/[^A-Z0-9_]/gi,'').slice(0,60);
         const http = Number.isInteger(toolRes.http_status) ? toolRes.http_status : null;
