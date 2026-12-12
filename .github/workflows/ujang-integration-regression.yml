@@ -320,6 +320,12 @@ jobs:
           console.log('PASS runtime and connectors configuration, CORS, owner and connector stop guards');
           JS
 
+      - name: Validate Cloudflare Worker bundle without deployment
+        run: |
+          npx --yes wrangler@4.54.0 deploy --dry-run --outdir /tmp/ujang-worker-build
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+
   browser:
     runs-on: ubuntu-24.04
     steps:
