@@ -22,6 +22,8 @@ jobs:
             echo "Checking $file"
             node --input-type=module --check < "$file"
           done
+          echo "Checking public/social-ops-ui.js"
+          node --check public/social-ops-ui.js
       - name: Run runtime, worker, and RPC contract tests
         run: node --test tests/*.test.mjs
       - name: Validate Worker and Wrangler configuration
