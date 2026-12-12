@@ -24,6 +24,37 @@
         }
       }
     };
+    async function renderAgentTracePage(main) {
+      main.innerHTML = `
+        <div class="space-y-4">
+          <section class="panel rounded-2xl p-4 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="text-sm font-bold text-white">Agent Execution Trace</h3><p class="text-xs text-slate-400">Timeline event eksekusi yang tersimpan. Tidak menampilkan chain-of-thought, prompt internal, atau payload rahasia.</p></div><button id="agentTraceRefresh" class="px-3 py-2 rounded-lg bg-cyan-500/10 border border-cyan-400/30 text-cyan-200 text-xs font-bold">Refresh Trace</button></div>
+            <div id="agentTraceRows" class="space-y-2 text-xs"><p class="text-slate-500">Memuat trace...</p></div>
+          </section>
+        </div>`;
+      const box = document.getElementById('agentTraceRows');
+      const load = async () => {
+        box.textContent = 'Memuat event eksekusi...';
+        try {
+          const { data, error } = await state.supabase.auth.getSession();
+          if (error) throw error;
+          const token = data?.session?.access_token;
+          if (!token) throw new Error('Login Owner diperlukan.');
+          const response = await fetch('/api/social-inbox?action=agent_trace&limit=100', { headers:{ Authorization:`Bearer ${token}` } });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok || !payload.ok) throw new Error(payload.reason || payload.status || 'Trace belum tersedia.');
+          const rows = payload.rows || [];
+          if (!rows.length) {
+            box.innerHTML = '<div class="rounded-xl panel-inset p-4 text-slate-400">Belum ada event eksekusi agent yang tersimpan. Status aktivitas tidak akan direka atau ditampilkan sebagai live sebelum runtime mengirim event nyata.</div>';
+            return;
+          }
+          box.innerHTML = rows.map(row => `<article class="rounded-xl panel-inset p-3 border-l-2 border-cyan-400/50"><div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-white">${escapeHtml(row.event_type)}</strong><span class="text-[9px] text-cyan-200">${escapeHtml(row.status)}</span></div><p class="text-slate-300 mt-1">${escapeHtml(row.summary || 'Tidak ada ringkasan aman.')}</p><div class="grid grid-cols-1 md:grid-cols-2 gap-1 mt-2 text-[9px] text-slate-500"><span>Waktu: ${escapeHtml(row.occurred_at || '-')}</span><span>Agent: ${escapeHtml(row.agent_id || '-')}</span><span>Task: ${escapeHtml(row.task_id || '-')}</span><span>Correlation: ${escapeHtml(row.correlation_id || '-')}</span></div>${row.evidence_url ? `<a class="inline-block mt-2 text-cyan-300 underline" href="${escapeHtml(row.evidence_url)}" target="_blank" rel="noopener noreferrer">Buka evidence</a>` : ''}</article>`).join('');
+        } catch (error) { box.textContent = error.message; }
+      };
+      document.getElementById('agentTraceRefresh').onclick = load;
+      await load();
+    }
+
     function renderWorkflowCenterPage(main) {
       const wfs = state.workflows || [];
       const filter = state.wfFilter || 'ALL';
@@ -2434,7 +2465,7 @@
         registry: '6. Agent Management & Master Registry',
         'agent-factory': '7. Agent Factory (Buat & Klasifikasi Entitas)',
         'skill-evo': '10. Skill Evolution & Performance',
-        'agent-perf': '11. Agent Performance & QA Telemetry',
+        'agent-perf': '11. Agent Performance & QA Telemetry',\n        'agent-traces': 'Agent Execution Trace',
         knowledge: '13. Knowledge Base & SOP Owner',
         memory: '14. Memory Center & Worker Outputs',
         connectors: 'Integrations, API Key Vault & Custom Connectors',
@@ -2456,7 +2487,7 @@
       else if (state.tab === 'chat') renderChat(main);
       else if (state.tab === 'tasks') renderTasks(main);
       else if (state.tab === 'workflows') renderWorkflowCenterPage(main);
-      else if (state.tab === 'registry') renderRegistry(main);
+      else if (state.tab === 'registry') renderRegistry(main);\n      else if (state.tab === 'agent-traces') renderAgentTracePage(main);
       else if (state.tab === 'connectors') renderConnectorsPage(main);
       else if (state.tab === 'settings') renderSettings(main);
       else if (state.tab === 'mod-reg') renderV2ModulesPage(main);
@@ -4320,7 +4351,7 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
       { section:'DELIVERY', label:'Project Management', tab:'pm' },
       { section:'DELIVERY', label:'Proposals & Client Handover', tab:'proposal' },
       { section:'DELIVERY', label:'Finance & Profitability', tab:'finance' },
-      { section:'AUTONOMOUS OPERATIONS', label:'Agent Operations', tab:'registry' },
+      { section:'AUTONOMOUS OPERATIONS', label:'Agent Operations', tab:'registry' },\n      { section:'AUTONOMOUS OPERATIONS', label:'Agent Execution Trace', tab:'agent-traces' },
       { section:'AUTONOMOUS OPERATIONS', label:'Task & Evidence', tab:'tasks' },
       { section:'AUTONOMOUS OPERATIONS', label:'Workflow Orchestration', tab:'workflows' },
       { section:'INTELLIGENCE', label:'Business Intelligence', tab:'agent-perf' },
@@ -4332,7 +4363,7 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
       { section:'SYSTEM', label:'UJANG Command Chat', tab:'chat' },
       { section:'SYSTEM', label:'Settings & Providers', tab:'settings' }
     ];
-    const V2_PAGES = [{"cat":"WORKSPACE","title":"Business Overview","tab":"home"},{"cat":"GROWTH","title":"Opportunity Center","tab":"biz-dash"},{"cat":"GROWTH","title":"Sales & CRM","tab":"crm"},{"cat":"GROWTH","title":"Sales Pipeline","tab":"sales"},{"cat":"MARKETING","title":"Marketing & Channel Integrations","tab":"connectors"},{"cat":"DELIVERY","title":"Project Management","tab":"pm"},{"cat":"DELIVERY","title":"Proposal Workspace","tab":"proposal"},{"cat":"FINANCE","title":"Finance & Profitability","tab":"finance"},{"cat":"AUTONOMY","title":"Agent Operations","tab":"registry"},{"cat":"AUTONOMY","title":"Task & Evidence","tab":"tasks"},{"cat":"AUTONOMY","title":"Workflow Orchestration","tab":"workflows"},{"cat":"INTELLIGENCE","title":"Business Intelligence","tab":"agent-perf"},{"cat":"INTELLIGENCE","title":"Research Center","tab":"research"},{"cat":"KNOWLEDGE","title":"Memory Center","tab":"memory"},{"cat":"KNOWLEDGE","title":"Knowledge Base & SOP","tab":"knowledge"},{"cat":"GOVERNANCE","title":"Security & QA","tab":"sec"},{"cat":"GOVERNANCE","title":"Audit Trail","tab":"logs"},{"cat":"SYSTEM","title":"UJANG Command Console","tab":"chat"},{"cat":"SYSTEM","title":"Settings & Providers","tab":"settings"}];
+    const V2_PAGES = [{"cat":"WORKSPACE","title":"Business Overview","tab":"home"},{"cat":"GROWTH","title":"Opportunity Center","tab":"biz-dash"},{"cat":"GROWTH","title":"Sales & CRM","tab":"crm"},{"cat":"GROWTH","title":"Sales Pipeline","tab":"sales"},{"cat":"MARKETING","title":"Marketing & Channel Integrations","tab":"connectors"},{"cat":"DELIVERY","title":"Project Management","tab":"pm"},{"cat":"DELIVERY","title":"Proposal Workspace","tab":"proposal"},{"cat":"FINANCE","title":"Finance & Profitability","tab":"finance"},{"cat":"AUTONOMY","title":"Agent Operations","tab":"registry"},{"cat":"AUTONOMY","title":"Agent Execution Trace","tab":"agent-traces"},{"cat":"AUTONOMY","title":"Task & Evidence","tab":"tasks"},{"cat":"AUTONOMY","title":"Workflow Orchestration","tab":"workflows"},{"cat":"INTELLIGENCE","title":"Business Intelligence","tab":"agent-perf"},{"cat":"INTELLIGENCE","title":"Research Center","tab":"research"},{"cat":"KNOWLEDGE","title":"Memory Center","tab":"memory"},{"cat":"KNOWLEDGE","title":"Knowledge Base & SOP","tab":"knowledge"},{"cat":"GOVERNANCE","title":"Security & QA","tab":"sec"},{"cat":"GOVERNANCE","title":"Audit Trail","tab":"logs"},{"cat":"SYSTEM","title":"UJANG Command Console","tab":"chat"},{"cat":"SYSTEM","title":"Settings & Providers","tab":"settings"}];
 
     function renderDrawerNav(filter = '') {
       const box = document.getElementById('ccDrawerNav');
