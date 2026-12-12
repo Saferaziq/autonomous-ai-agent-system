@@ -3889,6 +3889,7 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
         const gh = await callConnApi({ action: 'test_connection', slug: 'github' });
         out.textContent = `GitHub API : ${gh.status} (${gh.message || '-'})\nGoogle OAuth: ${state.googleToken ? 'TERHUBUNG' : 'BELUM TERHUBUNG'}\nSupabase DB : ${state.schemaReady ? 'VERIFIED' : 'PENDING'}`;
       };
+      if (window.initUjangSocialOpsWorkspace) window.initUjangSocialOpsWorkspace({ main, state, toast });
     }
 
     function renderSettings(main) {
@@ -6038,5 +6039,6 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
     @media(max-width:767px){body[data-nf-theme] #mainContent{padding:18px 14px 100px!important}}
   </style>
 
+<script src="/social-ops-ui.js"></script>
 </body>
 </html>
