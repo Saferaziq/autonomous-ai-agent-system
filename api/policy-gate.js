@@ -210,6 +210,7 @@ export default async function handler(req, res) {
   if (action === 'owner_core_preflight') {
     const permitted = {
       memory:['record','learn','restore','expire'],
+      workflow:['enqueue','claim','finish','retry','factory','draft'],
       skill:['discover','test','approve','activate','reject','run','history','rollback']
     };
     const {resource,operation}=args;

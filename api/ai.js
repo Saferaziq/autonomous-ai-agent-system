@@ -357,6 +357,24 @@ export default async function handler(req, res) {
 
   const { config: c, user } = a;
   const body = req.body || {};
+  if (body.workflow) {
+    if(body.action || body.prompt)return send(res,400,{ok:false,status:"INVALID_WORKFLOW_ACTION"});
+    const {id, lease, agent} = body.workflow;
+    if (![id,lease,agent].every(x=>typeof x==='string' && /^[0-9a-f-]{36}$/i.test(x)))
+      return send(res,400,{ok:false,status:'INVALID_LEASE'});
+    try {
+      const [run] = await adminFetch(c, 'ujang_flow_runs?select=agents,step,due&owner_id=eq.'+user.id+
+        '&id=eq.'+id+'&lease=eq.'+lease+'&status=eq.RUNNING');
+      if (!run || run.agents[run.step-1]!==agent || !(Date.parse(run.due)>Date.now()))
+        return send(res,409,{ok:false,status:'STALE_LEASE'});
+      const [active] = await adminFetch(c,'ujang_agents?select=id&owner_id=eq.'+user.id+
+        '&id=eq.'+agent+'&status=eq.ACTIVE&entity_type=eq.AGENT');
+      if (!active) return send(res,403,{ok:false,status:'AGENT_STOPPED'});
+    } catch {
+      return send(res,503,{ok:false,status:'WORKFLOW_UNAVAILABLE'});
+    }
+  }
+
   // Retry transient control-plane failures; never infer permission from missing data.
   let securityVerified = false;
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -418,7 +436,7 @@ export default async function handler(req, res) {
     return send(res, 413, { ok: false, status: 'FAILED', reason: 'Context exceeds 30,000 characters' });
   }
 
-  const priorityMem = await fetchPriorityMemory(c, user.id);
+  const priorityMem = body.workflow ? "" : await fetchPriorityMemory(c, user.id);
   const sysParts = clean.filter(m => m.role === 'system').map(m => m.content);
   const sysInstruction = `Anda adalah UJANG Autonomous AI Agent. Patuhi fakta terverifikasi dan larangan simulasi.${priorityMem}${sysParts.length ? '\n\n' + sysParts.join('\n') : ''}`;
   const convoText = clean
