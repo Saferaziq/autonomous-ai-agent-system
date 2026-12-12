@@ -289,6 +289,37 @@ jobs:
           console.log('PASS native AI missing token, owner mismatch, email mismatch and stop controls');
           JS
 
+      - name: Verify native runtime and connectors security
+        run: |
+          node --experimental-default-type=module --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import worker from './cloudflare/worker.mjs';
+          const env={UJANG_NATIVE_RUNTIME_ENABLED:'true',UJANG_NATIVE_CONNECTORS_ENABLED:'true',SUPABASE_PROJECT_REF:'lhqinxxgwsrduzdcxpox',SUPABASE_URL:'https://lhqinxxgwsrduzdcxpox.supabase.co',SUPABASE_ANON_KEY:'fixture',UJANG_OWNER_USER_ID:'fixture-owner',UJANG_OWNER_EMAIL:'fixture@example.com'};
+          Object.assign(process.env,env);
+          let calls=0,mode='other';
+          globalThis.fetch=async(target)=>{
+            calls++;
+            const url=new URL(target);
+            assert.equal(url.origin,env.SUPABASE_URL);
+            if(url.pathname==='/auth/v1/user')return Response.json({id:mode==='other'?'other':'fixture-owner',email:'fixture@example.com'});
+            if(url.pathname==='/rest/v1/ujang_settings')return Response.json([{emergency_stopped:true}]);
+            throw Error('Unexpected network request');
+          };
+          const run=(path,headers={},method='GET',config=env)=>worker.fetch(new Request('https://fixture.example/api/'+path,{method,headers}),config);
+          for(const path of ['agent-runtime','connectors']){
+            assert.equal((await run(path,{},'GET',{...env,SUPABASE_PROJECT_REF:'wrong'})).status,503);
+            assert.equal((await run(path,{origin:'https://untrusted.example'})).status,403);
+            assert.equal((await run(path,{origin:'https://autonomous-ai-agent-system.vercel.app'},'OPTIONS')).status,200);
+            assert.equal((await run(path)).status,401);
+            mode='other';
+            assert.equal((await run(path,{authorization:'Bearer fixture'})).status,403);
+          }
+          mode='owner';
+          assert.equal((await run('connectors',{authorization:'Bearer fixture'})).status,403);
+          assert.equal(calls,4);
+          console.log('PASS runtime and connectors configuration, CORS, owner and connector stop guards');
+          JS
+
   browser:
     runs-on: ubuntu-24.04
     steps:
