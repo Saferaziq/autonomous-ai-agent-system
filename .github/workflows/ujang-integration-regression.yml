@@ -88,7 +88,7 @@ jobs:
           assert(start>=0 && end>start);
           async function run(files,prompt='Analisis') {
             let error='';
-            const ctx=vm.createContext({attachments:files.map(file=>({file})),prompt,photoPayload:null,state:{user:{id:'fixture-owner'},chatAttachmentEpoch:0,stopStateUnknown:false,emergencyStopped:false},ownerAtSubmit:'fixture-owner',epochAtSubmit:0,toast:m=>error=m});
+            const ctx=vm.createContext({submittedAttachments:files.map(file=>({file})),prompt,photoPayload:null,state:{user:{id:'fixture-owner'},chatAttachmentEpoch:0,stopStateUnknown:false,emergencyStopped:false},ownerAtSubmit:'fixture-owner',epochAtSubmit:0,toast:m=>error=m});
             const result=await vm.runInContext('(async()=>{'+src.slice(start,end)+'return attachmentContext;})()',ctx);
             return {result,error};
           }
@@ -100,6 +100,28 @@ jobs:
           }
           assert((await run([file('a.txt','a'.repeat(7000)),file('b.txt','b'.repeat(7000))])).error);
           console.log('PASS text attachment validation fixtures');
+          JS
+      - name: Verify private attachment upload and session guard
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import vm from 'node:vm';
+          import assert from 'node:assert/strict';
+          const src=fs.readFileSync('ujang.html','utf8');
+          const code=src.slice(src.indexOf('    async function uploadChatAttachments('),src.indexOf('    async function persistChatMessage('));
+          let calls=0,removed=0,fail=false;
+          const state={user:{id:'owner'},chatAttachmentEpoch:0,supabase:{auth:{getSession:async()=>({data:{session:{user:{id:'owner'}}}})},storage:{from:name=>{assert.equal(name,'ujang-chat-attachments');return {upload:async(path,file,opts)=>{calls++;assert(path.startsWith('owner/'));assert.equal(opts.upsert,false);return {error:fail&&calls===2?'failed':null}},remove:async paths=>{removed+=paths.length}}}}}};
+          const ctx=vm.createContext({state,crypto:{randomUUID:()=>String(calls)},Error});
+          const run=vm.runInContext(code+';uploadChatAttachments',ctx);
+          const entries=[{file:{name:'a.txt',size:1,type:'text/plain'}}];
+          assert.equal((await run(entries,'owner',0))[0].name,'a.txt');
+          await assert.rejects(run(entries,'other',0));
+          await assert.rejects(run(entries,'owner',1));
+          assert.equal(calls,1);
+          calls=0;fail=true;
+          await assert.rejects(run([...entries,...entries],'owner',0));
+          assert.equal(removed,1);
+          console.log('PASS isolated upload and session guard fixtures');
           JS
       - name: Verify multimodal backend route
         run: |
