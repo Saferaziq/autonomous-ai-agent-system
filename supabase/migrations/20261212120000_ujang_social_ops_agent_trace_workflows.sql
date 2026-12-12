@@ -3,6 +3,8 @@
 -- No HRD, employee, Kasir, restaurant, or shared application tables are referenced.
 begin;
 
+grant usage on schema public to authenticated;
+
 create table if not exists public.ujang_social_accounts (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid not null,
