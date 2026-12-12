@@ -1691,10 +1691,14 @@
             break;
           }
 
-          await state.supabase.from('ujang_conversations')
-            .update({ updated_at: new Date().toISOString() })
-            .eq('id', conversationId)
-            .eq('owner_id', state.user.id);
+          try {
+            await state.supabase.from('ujang_conversations')
+              .update({ updated_at: new Date().toISOString() })
+              .eq('id', conversationId)
+              .eq('owner_id', state.user.id);
+          } catch (conversationUpdateError) {
+            console.warn('[UJANG_MEMORY] Conversation timestamp update deferred:', conversationUpdateError?.message || conversationUpdateError);
+          }
 
           writeChatOutbox(readChatOutbox().filter(entry => entry.id !== item.id));
           completed++;
