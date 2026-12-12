@@ -88,7 +88,7 @@ jobs:
           assert(start>=0 && end>start);
           async function run(files,prompt='Analisis') {
             let error='';
-            const ctx=vm.createContext({attachments:files.map(file=>({file})),prompt,photoPayload:null,toast:m=>error=m});
+            const ctx=vm.createContext({attachments:files.map(file=>({file})),prompt,photoPayload:null,state:{user:{id:'fixture-owner'},chatAttachmentEpoch:0,stopStateUnknown:false,emergencyStopped:false},ownerAtSubmit:'fixture-owner',epochAtSubmit:0,toast:m=>error=m});
             const result=await vm.runInContext('(async()=>{'+src.slice(start,end)+'return attachmentContext;})()',ctx);
             return {result,error};
           }
