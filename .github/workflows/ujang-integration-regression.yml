@@ -204,6 +204,38 @@ jobs:
           console.log('PASS adapter fixtures: loaded, empty, failed, owner mismatch, literal text');
           JS
 
+      - name: Verify Cloudflare Node handler bridge
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {invokeNodeHandler} from './cloudflare/worker.mjs';
+          const url='https://fixture.example/api/ai?mode=test';
+          const request=(body,type='application/json')=>new Request(url,{method:'POST',headers:{'content-type':type,authorization:'Bearer fixture'},body});
+          let calls=0;
+          const handler=async(req,res)=>{
+            calls++;
+            assert.equal(req.headers.authorization,'Bearer fixture');
+            assert.equal(req.query.mode,'test');
+            assert.deepEqual(req.body,{prompt:'fixture'});
+            res.setHeader('x-test','yes');
+            res.status(201).json({ok:true});
+          };
+          const good=await invokeNodeHandler(request('{"prompt":"fixture"}'),handler);
+          assert.equal(good.status,201);
+          assert.equal(good.headers.get('x-test'),'yes');
+          assert.deepEqual(await good.json(),{ok:true});
+          assert.equal((await invokeNodeHandler(request('{'),handler)).status,400);
+          assert.equal((await invokeNodeHandler(request('x','text/plain'),handler)).status,415);
+          assert.equal((await invokeNodeHandler(request('x'.repeat(32*1024*1024+1)),handler)).status,413);
+          assert.equal(calls,1);
+          assert.equal((await invokeNodeHandler(new Request(url),async()=>{})).status,502);
+          const failed=await invokeNodeHandler(new Request(url),async()=>{throw Error('private fixture');});
+          assert.equal(failed.status,500);
+          assert(!((await failed.text()).includes('private fixture')));
+          assert.equal((await invokeNodeHandler(new Request(url,{method:'OPTIONS'}),async(req,res)=>res.status(204).end())).status,204);
+          console.log('PASS Cloudflare bridge fixtures');
+          JS
+
   browser:
     runs-on: ubuntu-24.04
     steps:
