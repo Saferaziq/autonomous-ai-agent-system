@@ -165,8 +165,8 @@
           box.innerHTML = "<div class='panel-inset rounded-xl p-6 text-center'><div class='text-sm font-semibold text-white'>Belum ada percakapan masuk</div><p class='text-xs text-slate-400 mt-1'>Pesan akan muncul setelah webhook provider diterima dan disimpan.</p></div>";
           return;
         }
-        box.innerHTML = "<div class='grid grid-cols-1 lg:grid-cols-[minmax(220px,.8fr)_minmax(0,1.4fr)] gap-3'><div class='panel-inset rounded-xl p-2 space-y-1 max-h-[520px] overflow-y-auto'>" + rows.map(c => "<button data-conversation='" + esc(c.id) + "' class='w-full text-left p-3 rounded-lg hover:bg-white/5'><div class='flex justify-between gap-2'><strong class='text-xs text-white'>" + esc(c.contact_name || c.contact_external_id || "Kontak") + "</strong><span class='text-[9px] text-cyan-300'>" + esc(c.provider) + "</span></div><div class='text-[10px] text-slate-400 mt-1'>" + esc(c.status) + " · " + Number(c.unread_count || 0) + " unread</div></button>").join("") + "</div><div id='sopsMessageDetail' class='panel-inset rounded-xl p-3 min-h-[260px]'><p class='text-xs text-slate-400'>Pilih percakapan.</p></div></div>";
-        root.querySelectorAll("[data-conversation]").forEach(b => b.onclick = () => loadMessages(b.dataset.conversation));
+        box.innerHTML = "<div class='grid grid-cols-1 lg:grid-cols-[minmax(220px,.8fr)_minmax(0,1.4fr)] gap-3'><div class='panel-inset rounded-xl p-2 space-y-1 max-h-[520px] overflow-y-auto'>" + rows.map(c => "<button data-conversation='" + esc(c.id) + "' data-provider='" + esc(c.provider) + "' class='w-full text-left p-3 rounded-lg hover:bg-white/5'><div class='flex justify-between gap-2'><strong class='text-xs text-white'>" + esc(c.contact_name || c.contact_external_id || "Kontak") + "</strong><span class='text-[9px] text-cyan-300'>" + esc(c.provider) + "</span></div><div class='text-[10px] text-slate-400 mt-1'>" + esc(c.status) + " · " + Number(c.unread_count || 0) + " unread</div></button>").join("") + "</div><div id='sopsMessageDetail' class='panel-inset rounded-xl p-3 min-h-[260px]'><p class='text-xs text-slate-400'>Pilih percakapan.</p></div></div>";
+        root.querySelectorAll("[data-conversation]").forEach(b => b.onclick = () => { selectedProvider=b.dataset.provider; loadMessages(b.dataset.conversation); });
       } catch (e) { box.innerHTML = "<p class='text-xs text-rose-300'>" + esc(e.message) + "</p>"; }
     }
     async function loadMessages(id) {
@@ -176,7 +176,34 @@
       try {
         const result = await api("messages", {conversation_id:id}, "GET");
         const rows = result.messages || [];
-        box.innerHTML = "<div class='space-y-2 max-h-[430px] overflow-y-auto'>" + (rows.length ? rows.map(m => "<div class='flex " + (m.direction === "OUTBOUND" ? "justify-end" : "justify-start") + "'><div class='max-w-[85%] rounded-xl p-3 " + (m.direction === "OUTBOUND" ? "bg-cyan-500/10 border border-cyan-500/20" : "bg-slate-800/70") + "'><div class='text-[9px] text-slate-400 mb-1'>" + esc(m.actor_type) + " · " + esc(m.delivery_status) + " · " + esc(m.created_at || "") + "</div><div class='text-xs text-white whitespace-pre-wrap break-words'>" + esc(m.content || "[Media / pesan non-teks]") + "</div></div></div>").join("") : "<p class='text-xs text-slate-400'>Belum ada pesan pada percakapan ini.</p>") + "</div><div class='mt-3 border-t border-slate-700 pt-3'><textarea disabled rows='2' class='w-full px-3 py-2 rounded-lg panel-inset text-slate-500 text-xs' placeholder='Balasan belum diaktifkan'></textarea><p class='text-[10px] text-amber-200 mt-2'>Pengiriman balasan dikunci sampai adapter outbound, consent, approval, dan delivery receipt diuji.</p><button disabled class='mt-2 px-3 py-2 rounded-lg bg-slate-700 text-slate-400 text-xs'>Kirim balasan — belum aktif</button></div>";
+        const canReply = ["WHATSAPP","TELEGRAM"].includes(selectedProvider);
+        box.innerHTML = "<div class='space-y-2 max-h-[430px] overflow-y-auto'>" + (rows.length ? rows.map(m => "<div class='flex " + (m.direction === "OUTBOUND" ? "justify-end" : "justify-start") + "'><div class='max-w-[85%] rounded-xl p-3 " + (m.direction === "OUTBOUND" ? "bg-cyan-500/10 border border-cyan-500/20" : "bg-slate-800/70") + "'><div class='text-[9px] text-slate-400 mb-1'>" + esc(m.actor_type) + " · " + esc(m.delivery_status) + " · " + esc(m.created_at || "") + "</div><div class='text-xs text-white whitespace-pre-wrap break-words'>" + esc(m.content || "[Media / pesan non-teks]") + "</div></div></div>").join("") : "<p class='text-xs text-slate-400'>Belum ada pesan pada percakapan ini.</p>") + "</div><div class='mt-3 border-t border-slate-700 pt-3'><textarea id='sopsReplyText' " + (canReply ? "" : "disabled") + " rows='3' class='w-full px-3 py-2 rounded-lg panel-inset text-white text-xs' placeholder='" + (canReply ? "Tulis balasan..." : "Adapter balasan belum tersedia untuk provider ini") + "'></textarea><div class='flex flex-wrap items-center gap-2 mt-2'><button id='sopsRequestReplyApproval' " + (canReply ? "" : "disabled") + " class='px-3 py-2 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-200 text-xs'>Minta approval Owner</button><button id='sopsSendApprovedReply' " + (canReply ? "" : "disabled") + " class='px-3 py-2 rounded-lg bg-cyan-500 text-slate-950 text-xs font-bold'>Kirim setelah disetujui</button></div><p id='sopsReplyStatus' class='text-[10px] text-slate-400 mt-2'>Setiap balasan memerlukan approval Owner. WhatsApp dibatasi jendela layanan 24 jam; Telegram dan WhatsApp baru didukung.</p></div>";
+        let approvalId = "";
+        $("sopsRequestReplyApproval").onclick = async () => {
+          const text = $("sopsReplyText").value.trim();
+          if (!text) return toast("Isi balasan terlebih dahulu.", "error");
+          try {
+            const approval = await fetch("/api/social-send", {method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer " + await token()},body:JSON.stringify({action:"request_approval",provider:selectedProvider,conversation_id:id,content:text})});
+            const result = await approval.json().catch(() => ({}));
+            if (!approval.ok || !result.ok) throw new Error(result.reason || result.status || "Gagal meminta approval.");
+            approvalId = result.approval_id;
+            $("sopsReplyStatus").textContent = "Approval ID: " + approvalId + " · Silakan setujui di Approval Center, lalu kirim dari sini.";
+            toast("Permintaan approval dibuat.", "success");
+          } catch (e) { toast(e.message, "error"); }
+        };
+        $("sopsSendApprovedReply").onclick = async () => {
+          const text = $("sopsReplyText").value.trim();
+          if (!approvalId || !text) return toast("Minta approval terlebih dahulu.", "error");
+          try {
+            const response = await fetch("/api/social-send", {method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer " + await token()},body:JSON.stringify({action:"send_approved",provider:selectedProvider,conversation_id:id,content:text,approval_id:approvalId})});
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok || !result.ok) throw new Error(result.reason || result.status || "Pengiriman gagal.");
+            $("sopsReplyText").value = ""; approvalId = "";
+            $("sopsReplyStatus").textContent = "Pesan terkirim. Status SENT menunggu delivery receipt provider jika tersedia.";
+            toast("Balasan terkirim.", "success");
+            loadMessages(id);
+          } catch (e) { toast(e.message, "error"); }
+        };
       } catch (e) { box.innerHTML = "<p class='text-xs text-rose-300'>" + esc(e.message) + "</p>"; }
     }
     async function loadAgents() {
