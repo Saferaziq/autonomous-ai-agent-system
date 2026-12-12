@@ -1510,7 +1510,7 @@
       if (state.previewMode || !state.user || !state.supabase) return fail('BLOCKED','Sesi Owner tidak tersedia.');
       const policy = evaluateActionPolicy(tool,args);
       if (!policy.allowed) return fail('BLOCKED',policy.reason);
-      if (!['supabase_query','connector_status','web_search'].includes(tool) || policy.requireApproval) return fail('NOT_IMPLEMENTED','Executor tool ini belum dipulihkan; tidak ada aksi dijalankan.');
+      if (!['supabase_query','connector_status','web_search','gmail_list','gmail_read','drive_search','drive_read'].includes(tool) || policy.requireApproval) return fail('NOT_IMPLEMENTED','Executor tool ini belum dipulihkan; tidak ada aksi dijalankan.');
       const columns = {ujang_agents:'id,name,status',ujang_tasks:'id,title,status',ujang_skills:'id,name,status'};
       const table = String(args.table || '');
       if (tool === 'supabase_query' && !Object.prototype.hasOwnProperty.call(columns,table)) return fail('BLOCKED','Tabel tidak diizinkan pada executor read-only.');
@@ -1529,6 +1529,22 @@
           const data = await response.json().catch(()=>null);
           if (!response.ok || !data?.ok || !Array.isArray(data.results) || !data.results.length) return fail('FAILED','Pencarian tidak menghasilkan data terverifikasi.',{http_status:response.status,error_code:String(data?.status || 'SEARCH_FAILED').replace(/[^A-Z0-9_]/gi,'').slice(0,40)});
           return {ok:true,status:'VERIFIED',execution_id,http_status:response.status,count:data.results.length,results:data.results.slice(0,6)};
+        }
+        if (['gmail_list','gmail_read','drive_search','drive_read'].includes(tool)) {
+          if (!state.googleToken) return fail('BLOCKED','Google Workspace OAuth belum tersedia.',{error_code:'GOOGLE_REAUTH_REQUIRED'});
+          const id = encodeURIComponent(String(args.id || ''));
+          if (tool.endsWith('_read') && !id) return fail('BLOCKED','ID diperlukan.');
+          const q = encodeURIComponent(String(args.query || '').slice(0,300));
+          const urls = {
+            gmail_list:'https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=10&q='+q,
+            gmail_read:'https://gmail.googleapis.com/gmail/v1/users/me/messages/'+id+'?format=metadata',
+            drive_search:'https://www.googleapis.com/drive/v3/files?pageSize=10&fields=files(id,name,mimeType,webViewLink)&q='+encodeURIComponent("trashed = false"+(args.query?" and name contains '"+String(args.query).replace(/['\\]/g,'').slice(0,200)+"'":"")),
+            drive_read:'https://www.googleapis.com/drive/v3/files/'+id+'?fields=id,name,mimeType,description,webViewLink'
+          };
+          const response = await fetch(urls[tool],{headers:{Authorization:'Bearer '+state.googleToken}});
+          const data = await response.json().catch(()=>null);
+          if (!response.ok || !data) return fail(response.status===401||response.status===403?'BLOCKED':'FAILED','Google Workspace request gagal.',{http_status:response.status,error_code:response.status===401||response.status===403?'GOOGLE_REAUTH_REQUIRED':'GOOGLE_API_FAILED'});
+          return {ok:true,status:'VERIFIED',execution_id,http_status:response.status,scope:'metadata only',data};
         }
         const result = await state.supabase.from(table).select(columns[table],{count:'exact'}).eq('owner_id',state.user.id).limit(limit);
         if (result.error) return fail('FAILED','Query Supabase ditolak atau gagal.',{http_status:result.status,error_code:String(result.error.code||'QUERY_FAILED').replace(/[^A-Z0-9_]/gi,'').slice(0,40)});
