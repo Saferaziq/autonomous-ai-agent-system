@@ -92,7 +92,7 @@
         <div class="space-y-3">
           <section class="panel rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
             <div><h3 class="text-sm font-bold text-white">Workflow Studio · Node Editor</h3><p class="text-xs text-slate-400">Susun trigger, agent, kondisi, approval, QA dan output. Mode test hanya validasi struktur; tidak mengirim pesan atau menjalankan provider.</p></div>
-            <div class="flex flex-wrap gap-2"><button id="wfStudioValidate" class="px-3 py-2 rounded-lg bg-cyan-500/10 border border-cyan-400/30 text-cyan-200 text-xs font-bold">Validate / Test</button><button id="wfStudioSave" class="px-3 py-2 rounded-lg bg-emerald-500 text-slate-950 text-xs font-bold">Save Draft</button></div>
+            <div class="flex flex-wrap gap-2"><button id="wfStudioLoad" class="px-3 py-2 rounded-lg bg-white/5 border border-slate-600 text-slate-200 text-xs font-bold">Load Latest Draft</button><button id="wfStudioValidate" class="px-3 py-2 rounded-lg bg-cyan-500/10 border border-cyan-400/30 text-cyan-200 text-xs font-bold">Validate / Test</button><button id="wfStudioSave" class="px-3 py-2 rounded-lg bg-emerald-500 text-slate-950 text-xs font-bold">Save Draft</button></div>
           </section>
           <div class="grid grid-cols-1 xl:grid-cols-[220px_minmax(0,1fr)_280px] gap-3">
             <aside class="panel rounded-2xl p-3 space-y-2"><h4 class="text-xs font-bold text-white">NODE PALETTE</h4><p class="text-[10px] text-slate-500">Klik node untuk menambahkan ke canvas.</p>${palette.map(([type,label])=>`<button type="button" data-wf-add="${type}" draggable="true" class="w-full text-left rounded-lg panel-inset p-2 text-xs text-slate-200 hover:border-cyan-400/40 border border-transparent"><span class="text-cyan-300 font-mono mr-2">${type}</span>${label}</button>`).join('')}</aside>
@@ -126,7 +126,18 @@
       };
       document.querySelectorAll('[data-wf-node]').forEach(button=>button.onclick=()=>{state.workflowStudioSelectedNode=button.dataset.wfNode;renderWorkflowStudioPage(main);});
       document.getElementById('wfStudioName').onchange=e=>{state.workflowStudioName=e.target.value.trim()||'New Workflow';};
-      document.getElementById('wfStudioClear').onclick=()=>{state.workflowStudioNodes=[];state.workflowStudioSelectedNode=null;state.workflowStudioRecordId=null;renderWorkflowStudioPage(main);};
+      document.getElementById('wfStudioClear').onclick=()=>{state.workflowStudioNodes=[];state.workflowStudioSelectedNode=null;state.workflowStudioRecordId=null;state.workflowStudioKey=null;renderWorkflowStudioPage(main);};
+      document.getElementById('wfStudioLoad').onclick=async()=>{
+        if(!state.user||!state.supabase)return toast('Login Owner diperlukan.','error');
+        const {data,error}=await state.supabase.from('ujang_workflow_definitions').select('id,workflow_key,name,version,definition').eq('owner_id',state.user.id).order('updated_at',{ascending:false}).limit(1);
+        if(error)return toast('Gagal memuat workflow: '+error.message,'error');
+        const row=data?.[0];if(!row)return toast('Belum ada draft workflow tersimpan.','info');
+        const definition=typeof row.definition==='string'?JSON.parse(row.definition):row.definition;
+        state.workflowStudioRecordId=row.id;state.workflowStudioKey=row.workflow_key;state.workflowStudioName=row.name;
+        state.workflowStudioNodes=Array.isArray(definition?.nodes)?definition.nodes:[];
+        state.workflowStudioSelectedNode=state.workflowStudioNodes[0]?.id||null;
+        renderWorkflowStudioPage(main);toast('Draft workflow dimuat.','success');
+      };
       document.getElementById('wfNodeApply')?.addEventListener('click',()=>{
         const node=state.workflowStudioNodes.find(n=>n.id===state.workflowStudioSelectedNode);if(!node)return;
         try{node.config=JSON.parse(document.getElementById('wfNodeConfig').value||'{}');node.label=document.getElementById('wfNodeLabel').value.trim()||node.type;renderWorkflowStudioPage(main);}
@@ -147,7 +158,8 @@
       document.getElementById('wfStudioSave').onclick=async()=>{
         if(!state.user||!state.supabase)return toast('Login Owner diperlukan.','error');
         const name=(document.getElementById('wfStudioName').value||'New Workflow').trim();
-        const key=(name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'workflow')+'-'+state.user.id.slice(0,8);
+        if(!state.workflowStudioKey)state.workflowStudioKey=(name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'workflow')+'-'+state.user.id.slice(0,8)+'-'+Date.now().toString(36);
+        const key=state.workflowStudioKey;
         const definition={nodes:state.workflowStudioNodes,edges:state.workflowStudioNodes.slice(1).map((n,i)=>({from:state.workflowStudioNodes[i].id,to:n.id,type:'SEQUENCE'})),editor:'ujang-node-studio-v1'};
         const payload={owner_id:state.user.id,workflow_key:key,name,version:1,status:'DRAFT',definition,updated_at:new Date().toISOString()};
         const result=state.workflowStudioRecordId
