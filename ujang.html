@@ -2929,7 +2929,7 @@
 
       document.getElementById('chatForm').onsubmit = async (e) => {
         e.preventDefault();
-        if (state.emergencyStopped) { toast('Sistem dalam Emergency Lockdown', 'error'); return; }
+        if (state.previewMode || !state.user || !state.supabase || state.stopStateUnknown || state.emergencyStopped) { toast('Sesi Owner atau status keamanan belum valid; eksekusi diblokir.', 'error'); return; }
         const inp = document.getElementById('chatInput');
         const prompt = inp.value.trim();
         if (!prompt) return;
@@ -2941,102 +2941,9 @@
 
         const intent = detectCommandIntent(prompt);
         setThinkingRoad('processing', intent.type === 'AI_CHAT' ? 'Memproses konteks dan menyiapkan langkah kerja.' : 'Menjalankan perintah internal yang diminta.');
-        if (intent.type === 'MEMORY_ADD') {
-          if (!state.schemaReady) {
-            pushChat('assistant', '[BLOCKED] Database UJANG belum siap.' );
-          } else {
-            const saved = await saveUniqueMemory('Owner Preference', intent.raw);
-            if (!saved) {
-              await logAudit('MEMORY_ADD', intent.raw.slice(0, 120), 'FAILED');
-              pushChat('assistant', '[FAILED] Memori tidak tersimpan. Periksa koneksi database dan coba lagi.');
-            } else {
-              await logAudit('MEMORY_ADD', intent.raw.slice(0, 120), 'VERIFIED');
-              await refreshAllData();
-              pushChat('assistant', `[VERIFIED] Memori tersimpan atau sudah ada: "${intent.raw}"` );
-            }
-          }
-          finishThinkingRoad();
-          renderChat(main);
-          return;
-        }
-
-        if (intent.type === 'TASK_ADD') {
-          if (!state.schemaReady) {
-            pushChat('assistant', '[BLOCKED] Database UJANG belum siap.' );
-          } else {
-            if (!state.user) {
-              pushChat('assistant', '[BLOCKED] Sesi Owner belum tersedia. Silakan login ulang.');
-            } else {
-              const match = matchSkillsAndAgent(intent.raw);
-              const skillList = match.matchedSkills.map(s => s.skill_code).join(', ') || 'General';
-              const { data: createdTask, error: taskInsertError } = await state.supabase
-                .from('ujang_tasks')
-                .insert({
-                  owner_id: state.user.id,
-                  title: intent.raw,
-                  objective: `Matched Skills: ${skillList}`,
-                  assigned_agent: match.suggestedAgent,
-                  risk_level: 'LOW',
-                  status: 'IN PROGRESS'
-                })
-                .select('id,title,status')
-                .single();
-              if (taskInsertError || !createdTask) {
-                console.error('[TASK_AUTO_CREATE] INSERT failed:', taskInsertError);
-                pushChat('assistant', '[FAILED] Task tidak tersimpan: ' + (taskInsertError?.message || 'Tidak ada data task yang dikembalikan.'));
-              } else {
-                await logAudit('TASK_AUTO_CREATE', `${intent.raw} -> ${match.suggestedAgent} [${createdTask.id}]`, 'CREATED');
-                await refreshAllData();
-                pushChat('assistant', `[CREATED] Task tersimpan.\nID: ${createdTask.id}\nAgent: ${match.suggestedAgent}\nSkill cocok: ${skillList}` );
-              }
-            }
-          }
-          finishThinkingRoad();
-          renderChat(main);
-          return;
-        }
-
-        if (intent.type === 'APPROVAL_REQ') {
-          if (!state.schemaReady) {
-            pushChat('assistant', '[BLOCKED] Database UJANG belum siap.' );
-          } else {
-            await state.supabase.from('ujang_approvals').insert({
-              owner_id: state.user.id,
-              requester: 'UJANG AI CORE',
-              action_summary: intent.raw,
-              risk_level: 'HIGH',
-              status: 'WAITING APPROVAL'
-            });
-            await logAudit('APPROVAL_REQUEST', intent.raw, 'WAITING APPROVAL');
-            await refreshAllData();
-            pushChat('assistant', `[WAITING APPROVAL] Permintaan persetujuan dicatat di Approval Center (tab Tasks → Approvals): "${intent.raw}"` );
-          }
-          finishThinkingRoad();
-          renderChat(main);
-          return;
-        }
-
-        if (intent.type === 'AGENT_CREATE') {
-          if (!state.schemaReady) {
-            pushChat('assistant', '[BLOCKED] Database UJANG belum siap.' );
-          } else {
-            const code = 'AG-SPC-' + String(state.agents.length + 1).padStart(3, '0');
-            const { error } = await state.supabase.from('ujang_agents').insert({
-              owner_id: state.user.id,
-              agent_code: code,
-              name: intent.raw,
-              role: 'Specialized Agent',
-              status: 'ACTIVE',
-              permissions_scope: 'MINIMAL'
-            });
-            if (error) {
-              pushChat('assistant', `[FAILED] ${error.message}` );
-            } else {
-              await logAudit('AGENT_CREATE', `${code} (${intent.raw})`, 'VERIFIED');
-              await refreshAllData();
-              pushChat('assistant', `[VERIFIED] Agen baru berhasil dibuat & aktif: ${code} — ${intent.raw}. Cek di tab Registry.` );
-            }
-          }
+        // Fail closed until mutation handlers have server-side authorization and verified receipts.
+        if (intent.type !== 'AI_CHAT') {
+          pushChat('assistant', '[BLOCKED] Jalur perubahan data langsung melalui chat belum memiliki verifikasi kebijakan server yang lengkap. Tidak ada perubahan data dilakukan.');
           finishThinkingRoad();
           renderChat(main);
           return;
