@@ -257,6 +257,11 @@ jobs:
           console.log('PASS native routing disabled by default and configuration fail-closed');
           JS
 
+      - name: Configure Node.js 22 for native module tests
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
       - name: Verify native AI owner authentication and stop controls
         run: |
           node --experimental-default-type=module --input-type=module <<'JS'
