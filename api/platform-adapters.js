@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { normalizeProviderError } from './provider-error.js';
+import { diagnoseCloudflare } from '../cloudflare/diagnostics.js';
 import {
   applyStrictCors,
   verifyOwnerSession,
@@ -282,12 +283,18 @@ export default async function handler(req, res) {
       return send(res, 202, { ok: true, status: 'EXECUTED', target: 'preview', deployment_id: deployment.id, url: deployment.url ? `https://${deployment.url}` : undefined, branch, sha, note: 'Preview only; production promotion is disabled.' });
     }
 
-    if (action === 'cloudflare_list_workers') {
+    if (action === 'cloudflare_list_workers' || action === 'cloudflare_diagnostics') {
       if (!cloudflareReady) return send(res, 503, { ok: false, status: 'MISSING_CONFIG', missing: ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID'] });
-      const data = await providerJson(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(process.env.CLOUDFLARE_ACCOUNT_ID)}/workers/scripts`, {
-        headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}` }
-      }, 'Cloudflare');
-      return send(res, 200, { ok: true, status: 'VERIFIED', workers: (data.result || []).map(w => ({ id: w.id, etag: w.etag, modified_on: w.modified_on })) });
+      const diagnostic = await diagnoseCloudflare({
+        token: process.env.CLOUDFLARE_API_TOKEN,
+        accountId: process.env.CLOUDFLARE_ACCOUNT_ID
+      });
+      await audit(sbUrl, sbAnon, bearer, user.id, 'PLATFORM_CLOUDFLARE_DIAGNOSTIC', diagnostic.status, diagnostic.ok ? 'VERIFIED' : 'FAILED');
+      return send(res, diagnostic.ok ? 200 : 502, {
+        ...diagnostic,
+        action: 'cloudflare_diagnostics',
+        note: 'Read-only check. No Worker script, route, secret, deployment, or Cron setting was changed.'
+      });
     }
 
     if (action === 'supabase_owner_health') {
