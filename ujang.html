@@ -3026,7 +3026,7 @@ async function loadDashboardData(client, ownerId, doc = document) {
           try {
             const parts = [];
             for (const {file} of attachments) {
-              if (/\.(docx|xlsx)$/i.test(file.name)) { parts.push({name:file.name,content:await extractOfficeText(file)}); continue; }
+              if (/\.(docx|xlsx|zip)$/i.test(file.name)) { parts.push({name:file.name,content:await extractOfficeText(file)}); continue; }
               if (!/\.(txt|csv|json|html|css|js|sql|md)$/i.test(file.name) || file.size > 8000) throw new Error('Format belum didukung atau file melebihi 8 KB: '+file.name);
               const content = await file.text();
               if (content.includes(String.fromCharCode(0))) throw new Error('File biner tidak didukung.');
@@ -3128,6 +3128,10 @@ async function loadDashboardData(client, ownerId, doc = document) {
         const doc=new DOMParser().parseFromString(source,'application/xml');
         if(doc.getElementsByTagName('parsererror').length)throw new Error('XML tidak valid.');
         return doc;
+      }
+      if(/\.zip$/i.test(file.name)){
+        // Inventory only: never unpack or execute arbitrary archive entries.
+        return [...entries].map(([name,e])=>JSON.stringify({name,compressed_bytes:e.size,declared_bytes:e.raw,encrypted:Boolean(e.flags&1)})).join('\n');
       }
       const nodes=(doc,tag)=>Array.from(doc.getElementsByTagNameNS('*',tag));
       if(/\.docx$/i.test(file.name)){
