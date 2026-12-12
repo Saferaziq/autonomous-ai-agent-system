@@ -1394,6 +1394,7 @@
       chatHistory: [],
       conversationId: null,
       conversationPromise: null,
+      chatPersistencePromise: null,
       chatStyle: 'santai',
       opMode: 'agent',
       voiceReply: true,
@@ -1595,23 +1596,114 @@
         .replace(/\b(sk-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{30,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{16,})\b/g, '[REDACTED_CREDENTIAL]');
     }
 
-    async function persistChatMessage(role, message) {
-      if (!state.supabase || !state.user || !state.schemaReady || !message) return;
+    function chatOutboxStorageKey() {
+      return state.user?.id ? `ujang_chat_outbox_${state.user.id}` : 'ujang_chat_outbox_anonymous';
+    }
+
+    function readChatOutbox() {
       try {
-        const conversationId = await ensureUjangConversation(role === 'user' ? message : '');
-        if (!conversationId) return;
-        const safeContent = redactConversationSecrets(message).slice(0, 12000);
-        const { error } = await state.supabase.from('ujang_messages').insert({
-          owner_id: state.user.id,
-          conversation_id: conversationId,
-          role: role === 'assistant' ? 'assistant' : 'user',
-          content: safeContent
-        });
-        if (error) console.warn('[UJANG_MEMORY] Message persistence failed:', error.message);
-        else await state.supabase.from('ujang_conversations').update({ updated_at: new Date().toISOString() }).eq('id', conversationId).eq('owner_id', state.user.id);
-      } catch (error) {
-        console.warn('[UJANG_MEMORY] Message persistence failed:', error?.message || error);
+        const raw = safeStorageGet(chatOutboxStorageKey(), '[]');
+        const parsed = JSON.parse(raw || '[]');
+        return Array.isArray(parsed) ? parsed.filter(item =>
+          item && typeof item.id === 'string' && typeof item.content === 'string' &&
+          ['user', 'assistant'].includes(item.role)
+        ) : [];
+      } catch (_) {
+        return [];
       }
+    }
+
+    function writeChatOutbox(items) {
+      safeStorageSet(chatOutboxStorageKey(), JSON.stringify(items));
+    }
+
+    function enqueueChatMessage(role, message) {
+      if (!state.user || !message) return null;
+      const safeContent = redactConversationSecrets(message).slice(0, 12000);
+      const id = (window.crypto && typeof window.crypto.randomUUID === 'function')
+        ? window.crypto.randomUUID()
+        : `ujang-${state.user.id}-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+      const items = readChatOutbox();
+      items.push({
+        id,
+        role: role === 'assistant' ? 'assistant' : 'user',
+        content: safeContent,
+        conversationId: state.conversationId || null,
+        queuedAt: new Date().toISOString()
+      });
+      writeChatOutbox(items.slice(-250));
+      return id;
+    }
+
+    async function flushChatOutbox() {
+      if (!state.supabase || !state.user || !state.schemaReady) return false;
+      if (state.chatPersistencePromise) return state.chatPersistencePromise;
+
+      state.chatPersistencePromise = (async () => {
+        let completed = 0;
+        while (true) {
+          const items = readChatOutbox();
+          const item = items[0];
+          if (!item) break;
+
+          let conversationId = item.conversationId || state.conversationId;
+          if (!conversationId) {
+            conversationId = await ensureUjangConversation(item.role === 'user' ? item.content : '');
+            if (!conversationId) break;
+          }
+
+          const refreshed = readChatOutbox().map(entry =>
+            entry.id === item.id ? { ...entry, conversationId } : entry
+          );
+          writeChatOutbox(refreshed);
+
+          let saved = false;
+          let lastError = null;
+          for (let attempt = 1; attempt <= 3; attempt++) {
+            const { error } = await state.supabase.from('ujang_messages').upsert({
+              owner_id: state.user.id,
+              conversation_id: conversationId,
+              role: item.role,
+              content: item.content,
+              idempotency_key: item.id
+            }, { onConflict: 'owner_id,idempotency_key', ignoreDuplicates: true });
+
+            if (!error) {
+              saved = true;
+              break;
+            }
+            lastError = error;
+            if (attempt < 3) await new Promise(resolve => setTimeout(resolve, attempt * 700));
+          }
+
+          if (!saved) {
+            console.warn('[UJANG_MEMORY] Message persistence queued for retry:', lastError?.message || 'Unknown persistence error');
+            break;
+          }
+
+          await state.supabase.from('ujang_conversations')
+            .update({ updated_at: new Date().toISOString() })
+            .eq('id', conversationId)
+            .eq('owner_id', state.user.id);
+
+          writeChatOutbox(readChatOutbox().filter(entry => entry.id !== item.id));
+          completed++;
+        }
+
+        if (completed) safeStorageSet('ujang_chat_history', JSON.stringify(state.chatHistory));
+        return readChatOutbox().length === 0;
+      })().finally(() => {
+        state.chatPersistencePromise = null;
+      });
+
+      return state.chatPersistencePromise;
+    }
+
+    async function persistChatMessage(role, message) {
+      if (!state.supabase || !state.user || !state.schemaReady || !message) return false;
+      const id = enqueueChatMessage(role, message);
+      if (!id) return false;
+      return flushChatOutbox();
     }
 
     function pushChat(role, text) {
@@ -1619,7 +1711,9 @@
       state.chatHistory.push({ role, text: safeText });
       if (state.chatHistory.length > 40) state.chatHistory = state.chatHistory.slice(-40);
       safeStorageSet('ujang_chat_history', JSON.stringify(state.chatHistory));
-      void persistChatMessage(role, safeText);
+      void persistChatMessage(role, safeText).then(saved => {
+        if (saved === false) console.warn('[UJANG_MEMORY] Pesan tetap berada di antrean lokal sampai sinkronisasi berhasil.');
+      });
       if (role === 'user') void maybeSaveImportantChat(role, safeText);
     }
 
@@ -1927,7 +2021,13 @@
     }
 
     async function onSignedIn(user) {
+      const previousUserId = state.user?.id || null;
       state.user = user;
+      if (previousUserId !== user.id) {
+        state.chatHistory = [];
+        state.conversationId = null;
+        safeStorageSet('ujang_chat_history', '[]');
+      }
       document.getElementById('loginView').classList.add('hidden');
       document.getElementById('appShell').classList.remove('hidden');
       document.getElementById('ownerBadge').textContent = `Owner: ${user.email}`;
@@ -1961,7 +2061,7 @@
       if (Array.isArray(messages) && messages.length) {
         state.chatHistory = messages.reverse().map(m => ({
           role: m.role === 'assistant' ? 'assistant' : 'user',
-          text: String(m.content || '')
+          text: m.role === 'assistant' ? safeAssistantChatText(m.content) : String(m.content || '')
         }));
         safeStorageSet('ujang_chat_history', JSON.stringify(state.chatHistory));
       }
@@ -2014,6 +2114,7 @@
         state.qaRuns = (qaRes && qaRes.data) ? qaRes.data : [];
         state.usageBilling = (billRes && billRes.data) ? billRes.data : [];
         if (!state.conversationId) await loadLatestUjangConversation();
+        await flushChatOutbox();
       } catch (err) {
         console.error(err);
       }
