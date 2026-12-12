@@ -100,6 +100,71 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, status: 'VERIFIED', secret_key: secretKey, masked_hint: enc.masked_hint });
     }
 
+    if (action === 'social_test') {
+      const provider = String(body.provider || '').trim().toUpperCase();
+      const supported = new Set(['TELEGRAM', 'FACEBOOK', 'INSTAGRAM', 'WHATSAPP']);
+      if (!supported.has(provider)) {
+        return res.status(501).json({ ok: false, status: 'NOT_IMPLEMENTED', reason: 'Tes provider ini belum tersedia. Kredensial tersimpan tidak berarti koneksi aktif.' });
+      }
+      const secret = async (field) => {
+        const key = `SOCIAL_${provider}_${field.toUpperCase()}`;
+        const r = await fetch(`${sbUrl}/rest/v1/ujang_secrets_vault?select=encrypted_value,iv_hex,auth_tag_hex&owner_id=eq.${encodeURIComponent(user.id)}&secret_key=eq.${encodeURIComponent(key)}&limit=1`, { headers });
+        const rows = await r.json().catch(() => []);
+        if (!r.ok || !Array.isArray(rows) || rows.length !== 1) throw new Error(`Credential ${field} belum disimpan.`);
+        return decryptSecret(rows[0]);
+      };
+      let externalId = '', accountName = '', endpoint = '';
+      try {
+        if (provider === 'TELEGRAM') {
+          const token = await secret('bot_token');
+          const response = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/getMe`);
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok || data.ok !== true || !data.result?.id) throw new Error(data.description || `Telegram HTTP ${response.status}`);
+          externalId = String(data.result.id);
+          accountName = data.result.username ? '@' + data.result.username : data.result.first_name || 'Telegram Bot';
+        } else {
+          const version = String(process.env.META_GRAPH_API_VERSION || 'v21.0').replace(/[^v0-9.]/g, '');
+          let accessToken, targetId, fields;
+          if (provider === 'FACEBOOK') {
+            accessToken = await secret('page_access_token');
+            targetId = await secret('page_id');
+            fields = 'id,name';
+          } else if (provider === 'INSTAGRAM') {
+            accessToken = await secret('page_access_token');
+            targetId = await secret('business_account_id');
+            fields = 'id,username';
+          } else {
+            accessToken = await secret('access_token');
+            targetId = await secret('phone_number_id');
+            fields = 'id,display_phone_number,verified_name';
+          }
+          const url = `https://graph.facebook.com/${version}/${encodeURIComponent(targetId)}?fields=${encodeURIComponent(fields)}`;
+          const response = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok || !data.id) throw new Error(data.error?.message || `Meta Graph HTTP ${response.status}`);
+          externalId = String(data.id);
+          accountName = String(data.name || data.username || data.verified_name || data.display_phone_number || provider);
+          endpoint = url;
+        }
+        const testedAt = new Date().toISOString();
+        const account = await fetch(`${sbUrl}/rest/v1/ujang_social_accounts?on_conflict=owner_id,provider,external_account_id`, {
+          method: 'POST',
+          headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=representation' },
+          body: JSON.stringify({
+            owner_id: user.id, provider, external_account_id: externalId, account_name: accountName,
+            connection_status: 'CONNECTED', last_tested_at: testedAt, last_success_at: testedAt,
+            metadata: endpoint ? { test_endpoint: endpoint } : {},
+            updated_at: testedAt
+          })
+        });
+        const rows = await account.json().catch(() => []);
+        if (!account.ok) throw new Error(rows.message || 'Provider lulus tes tetapi gagal menyimpan status akun UJANG.');
+        return res.status(200).json({ ok: true, status: 'CONNECTED', provider, account: { external_account_id: externalId, account_name: accountName }, tested_at: testedAt });
+      } catch (error) {
+        return res.status(200).json({ ok: false, status: 'ERROR', provider, reason: String(error.message || 'Provider test failed').slice(0, 240) });
+      }
+    }
+
     // Aligned with live ujang_connectors: id, owner_id, slug, name, description, base_url, auth_type, status, rate_limit_per_minute
     if (action === 'list') {
       const r = await fetch(
