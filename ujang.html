@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
+<meta name="ujang-release" content="foundation-recovery-20261212-r2">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>NexaFlow Autonomous Business Command Center — UJANG Core</title>
@@ -1532,7 +1533,7 @@
         const result = await state.supabase.from(table).select(columns[table],{count:'exact'}).eq('owner_id',state.user.id).limit(limit);
         if (result.error) return fail('FAILED','Query Supabase ditolak atau gagal.',{http_status:result.status,error_code:String(result.error.code||'QUERY_FAILED').replace(/[^A-Z0-9_]/gi,'').slice(0,40)});
         return {ok:true,status:'VERIFIED',execution_id,table,http_status:result.status,total_rows:result.count,sample:result.data||[]};
-      } catch (_) { return fail('FAILED','Permintaan database gagal pada tahap transport.',{error_code:'TRANSPORT_ERROR'}); }
+      } catch (_) { return fail('FAILED','Permintaan tool gagal pada tahap transport API atau database.',{error_code:'TRANSPORT_ERROR'}); }
     }
 
     function genExecId() {
@@ -2318,6 +2319,7 @@
     }
 
     async function refreshAllData() {
+      state.stopStateUnknown = true;
       if (!state.supabase || !state.user) return;
       try {
         const { data: settings, error: setErr } = await state.supabase
