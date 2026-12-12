@@ -2293,12 +2293,22 @@
       if (session?.user) await onSignedIn(session.user);
       else showLogin();
 
-      state.supabase.auth.onAuthStateChange(async (_event, session) => {
-        if (session?.provider_token) {
-          state.googleToken = session.provider_token;
-        }
-        if (session?.user) await onSignedIn(session.user);
-        else showLogin();
+      state.supabase.auth.onAuthStateChange((_event, session) => {
+        state.googleToken = session?.provider_token || '';
+        // Run database calls outside the Supabase auth callback lock.
+        setTimeout(() => {
+          if (session?.user) {
+            if (state.user?.id !== session.user.id || document.getElementById('appShell').classList.contains('hidden')) {
+              void onSignedIn(session.user).catch(() => {
+                showLogin();
+                toast('Gagal memuat sesi Owner. Silakan coba kembali.', 'error');
+              });
+            }
+          } else {
+            state.user = null;
+            showLogin();
+          }
+        }, 0);
       });
       window.addEventListener('online', () => { void flushChatOutbox(); });
     }
@@ -2785,7 +2795,7 @@ async function loadDashboardData(client, ownerId, doc = document) {
         {tab:'crm',label:'Sales & CRM',desc:'Pipeline dan relasi pelanggan',icon:'◎'},
         {tab:'pm',label:'Project Management',desc:'Delivery dan milestone',icon:'▤'},
         {tab:'finance',label:'Finance Center',desc:'Invoice, biaya, margin',icon:'Rp'},
-        {tab:'live-office',label:'Agent Center',desc:'Agen dan kapasitas kerja',icon:'◈'},
+        {tab:'registry',label:'Agent Center',desc:'Agen dan kapasitas kerja',icon:'◈'},
         {tab:'workflows',label:'Workflow Center',desc:'Orkestrasi dan approval',icon:'⌘'},
         {tab:'knowledge',label:'Memory & Skills',desc:'Pengetahuan dan kapabilitas',icon:'▧'},
         {tab:'connectors',label:'Integration Center',desc:'Konektor dan akses layanan',icon:'⇄'},
@@ -2836,7 +2846,7 @@ async function loadDashboardData(client, ownerId, doc = document) {
                 <div class="nf-progress-caption"><span>Verifikasi task</span><b>${tasks.length?Math.round(verified/tasks.length*100):0}% dari task tercatat</b></div>
               </article>
               <article class="nf-panel nf-agent-panel">
-                <div class="nf-panel-heading"><div><span class="nf-panel-label">AGENT WORKFORCE</span><h3>Kapasitas agen</h3></div><button type="button" data-qnav="live-office" class="nf-text-link">Agent Center ↗</button></div>
+                <div class="nf-panel-heading"><div><span class="nf-panel-label">AGENT WORKFORCE</span><h3>Kapasitas agen</h3></div><button type="button" data-qnav="registry" class="nf-text-link">Agent Center ↗</button></div>
                 <div class="nf-agent-total"><strong>${agents.length}</strong><span>Total entitas agen</span></div>
                 <div class="nf-agent-bars"><div><span><i class="nf-dot-green"></i>Active</span><b>${active}</b></div><div><span><i class="nf-dot-gray"></i>Standby</span><b>${standby}</b></div><div><span><i class="nf-dot-red"></i>Offline / lainnya</span><b>${offline}</b></div></div>
               </article>
@@ -4656,7 +4666,7 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
     }
 
 
-    initSupabase();
+    initSupabase().catch(() => { showLogin(); toast('Inisialisasi login gagal. Periksa koneksi dan coba kembali.', 'error'); });
   
     let __navMode = 'modern';
     const MODERN_MENU_ITEMS = [
