@@ -265,15 +265,7 @@ async function handleMultiMentor(req, res, c, user, body) {
     return send(res, 400, { ok: false, status: 'FAILED', reason: 'Prompt tidak boleh kosong.' });
   }
 
-  try {
-    const [ctrls, settings] = await Promise.all([
-      adminFetch(c, `ujang_connector_runtime_controls?owner_id=eq.${encodeURIComponent(user.id)}&select=master_stop&limit=1`),
-      adminFetch(c, `ujang_settings?owner_id=eq.${encodeURIComponent(user.id)}&select=emergency_stopped&limit=1`)
-    ]);
-    if (ctrls?.[0]?.master_stop || settings?.[0]?.emergency_stopped) {
-      return send(res, 403, { ok: false, status: 'BLOCKED', reason: 'BLOCKED: MASTER STOP atau EMERGENCY STOP sedang aktif.' });
-    }
-  } catch (_) {}
+
 
   try {
     const priorityMem = await fetchPriorityMemory(c, user.id);
@@ -365,6 +357,19 @@ export default async function handler(req, res) {
 
   const { config: c, user } = a;
   const body = req.body || {};
+  // Fail closed before either AI execution route.
+  try {
+    const [ctrls, settings] = await Promise.all([
+      adminFetch(c, `ujang_connector_runtime_controls?owner_id=eq.${encodeURIComponent(user.id)}&select=master_stop&limit=1`),
+      adminFetch(c, `ujang_settings?owner_id=eq.${encodeURIComponent(user.id)}&select=emergency_stopped&limit=1`)
+    ]);
+    if (ctrls?.[0]?.master_stop !== false || settings?.[0]?.emergency_stopped !== false) {
+      return send(res, 403, {ok:false,status:'BLOCKED',reason:'Runtime dihentikan atau status keamanan belum terverifikasi.'});
+    }
+  } catch (_) {
+    return send(res, 503, {ok:false,status:'BLOCKED',reason:'Status keamanan tidak dapat diverifikasi.'});
+  }
+
 
   if (body.prompt || body.action === 'multi_mentor') {
     return handleMultiMentor(req, res, c, user, body);
