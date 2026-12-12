@@ -340,12 +340,14 @@ export default {
     const nativeAI = url.pathname === "/api/ai" && env.UJANG_NATIVE_AI_ENABLED === "true";
     const nativeRuntime = url.pathname === "/api/agent-runtime" && env.UJANG_NATIVE_RUNTIME_ENABLED === "true";
     const nativeConnectors = url.pathname === "/api/connectors" && env.UJANG_NATIVE_CONNECTORS_ENABLED === "true";
-    if (nativeAI || nativeRuntime || nativeConnectors) {
+    const nativeSupabaseAdmin = url.pathname === "/api/supabase-admin" && env.UJANG_NATIVE_SUPABASE_ADMIN_ENABLED === "true";
+    if (nativeAI || nativeRuntime || nativeConnectors || nativeSupabaseAdmin) {
       // Never replay a native request through the upstream after a failure.
       const ref = env.SUPABASE_PROJECT_REF;
       if (!isAllowedUjangSupabaseProject(ref) ||
           !isMatchingSupabaseProjectUrl(env.SUPABASE_URL, ref) ||
           !env.SUPABASE_ANON_KEY || !env.UJANG_OWNER_USER_ID || !env.UJANG_OWNER_EMAIL ||
+          (nativeSupabaseAdmin && process.env.SUPABASE_PROJECT_REF !== ref) ||
           process.env.SUPABASE_URL !== env.SUPABASE_URL ||
           process.env.SUPABASE_ANON_KEY !== env.SUPABASE_ANON_KEY ||
           process.env.UJANG_OWNER_USER_ID !== env.UJANG_OWNER_USER_ID ||
@@ -355,6 +357,7 @@ export default {
       try {
         const {default: handler} = nativeAI ? await import("../api/ai.js")
           : nativeRuntime ? await import("../api/agent-runtime.js")
+          : nativeSupabaseAdmin ? await import("../api/supabase-admin.js")
           : await import("../api/connectors.js");
         return await invokeNodeHandler(request, handler);
       } catch {
