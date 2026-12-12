@@ -5,7 +5,7 @@ on:
     paths: ["api/**", "cloudflare/**", "database/**", "supabase/migrations/**", "tests/**", "wrangler.toml", "ujang.html", "public/ujang.html", ".github/workflows/cloudflare-worker-check.yml"]
   push:
     branches: [main, feat/ujang-platform-execution-layer, ujang/phase1-core-engine-hardening, ujang/integration-center-provider-diagnostics, "ujang/**"]
-    paths: ["api/**", "cloudflare/**", "database/**", "tests/**", "wrangler.toml", "ujang.html", "public/ujang.html", ".github/workflows/cloudflare-worker-check.yml"]
+    paths: ["api/**", "cloudflare/**", "database/**", "supabase/migrations/**", "tests/**", "wrangler.toml", "ujang.html", "public/ujang.html", ".github/workflows/cloudflare-worker-check.yml"]
 
 jobs:
   syntax-and-worker-validation:
@@ -64,3 +64,7 @@ jobs:
         run: bash tests/access-isolation-integration.sh
       - name: Run PostgreSQL integration checks
         run: bash tests/postgres-integration.sh
+      - name: Apply UJANG-only social operations migration to disposable staging
+        run: psql -v ON_ERROR_STOP=1 -f database/testing/ujang_social_ops_staging.sql && psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261212100000_ujang_social_inbox_agent_workflow_foundation.sql
+      - name: Verify social inbox, agent trace, workflow persistence and RLS
+        run: bash tests/social-ops-postgres-integration.sh
