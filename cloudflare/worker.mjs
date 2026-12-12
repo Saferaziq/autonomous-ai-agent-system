@@ -279,6 +279,61 @@ async function scheduledRun(env) {
   }
 }
 
+
+ // Compatibility bridge for existing Node-style handlers. Not routed until integration QA.
+export async function invokeNodeHandler(request, handler) {
+  const url = new URL(request.url);
+  const method = request.method;
+  const headers = Object.fromEntries(request.headers.entries());
+  const query = Object.fromEntries(url.searchParams.entries());
+  let body;
+  if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
+    const type = request.headers.get("content-type") || "";
+    if (!/^application\/json(?:\s*;|$)/i.test(type)) {
+      return Response.json({ok:false,status:"UNSUPPORTED_MEDIA_TYPE"}, {status:415});
+    }
+    const limit = 32 * 1024 * 1024;
+    const reader = request.body?.getReader();
+    const decoder = new TextDecoder();
+    let raw = "", size = 0;
+    if (reader) {
+      for (;;) {
+        const {done,value} = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > limit) {
+          await reader.cancel();
+          return Response.json({ok:false,status:"PAYLOAD_TOO_LARGE"}, {status:413});
+        }
+        raw += decoder.decode(value,{stream:true});
+      }
+      raw += decoder.decode();
+    }
+    try { body = raw ? JSON.parse(raw) : {}; }
+    catch { return Response.json({ok:false,status:"BAD_REQUEST"}, {status:400}); }
+  }
+  let status = 200, response;
+  const outputHeaders = new Headers();
+  const finish = (payload) => {
+    if (response) throw new Error("RESPONSE_ALREADY_SENT");
+    response = new Response([204,205,304].includes(status) || method === "HEAD" ? null : payload,
+      {status,headers:outputHeaders});
+    return res;
+  };
+  const res = {
+    status(code) { status = code; return this; },
+    setHeader(name,value) { outputHeaders.set(name,String(value)); return this; },
+    json(value) { outputHeaders.set("content-type","application/json; charset=utf-8"); return finish(JSON.stringify(value)); },
+    end(value) { return finish(value ?? null); }
+  };
+  try {
+    await handler({method,headers,query,body},res);
+    return response || Response.json({ok:false,status:"HANDLER_NO_RESPONSE"},{status:502});
+  } catch {
+    return Response.json({ok:false,status:"HANDLER_FAILED"},{status:500});
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
