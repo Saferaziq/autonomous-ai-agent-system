@@ -3195,39 +3195,36 @@ Jika sudah selesai atau cukup menjawab langsung, balas langsung dengan teks bias
           speakUjang(raw);
           return finalOut;
         }
+        const call = parsedResponse.call;
+        const safeTool = String(call?.tool || 'unknown').replace(/[^a-zA-Z0-9_]/g,'').slice(0,60);
+        const runId = genExecId();
+        const observe = async (fn) => { try { await fn(); } catch (_) { console.warn('UJANG observation failed', runId); } };
+        let agHint = 'UJANG';
+        await observe(() => { agHint = mapToolToAgentHint(safeTool); setThinkingRoad('tool','Menjalankan layanan: '+safeTool); });
+        await observe(() => writeAgentExecutionEvent({eventType:'TOOL_STARTED',correlationId:executionCorrelationId,status:'RUNNING',summary:'Tool '+safeTool,tool:safeTool,agentHint:agHint}));
+        let toolRes;
         try {
-          const call = parsedResponse.call;
-          const agHint = mapToolToAgentHint(call.tool);
-          setThinkingRoad('tool', 'Menjalankan layanan: ' + call.tool);
-          setAgentLiveStatus(agHint, true, 'Menjalankan ' + call.tool);
-          await writeAgentExecutionEvent({ eventType:'TOOL_STARTED', correlationId:executionCorrelationId, status:'RUNNING', summary:'Agent menjalankan tool ' + call.tool + '.', tool:call.tool, agentHint:agHint });
-          const toolRes = await executeAgentTool(call.tool, call.args || {});
-          await writeAgentExecutionEvent({ eventType:'TOOL_FINISHED', correlationId:executionCorrelationId, status:toolRes.ok?'EXECUTED':'FAILED', summary:'Tool ' + call.tool + (toolRes.ok?' selesai.':' gagal.'), tool:call.tool, agentHint:agHint });
-          setAgentLiveStatus(agHint, false, 'Selesai ' + call.tool);
-          trace.push(`[Tool: ${call.tool}] -> ${toolRes.status || (toolRes.ok ? 'OK' : 'FAILED')}`);
-          if (call.tool === 'drive_create' && toolRes.ok) {
-            if (toolRes.url) lastDriveUrl = toolRes.url;
-            if (toolRes.mimeType === 'application/pdf' || String(toolRes.name || '').toLowerCase().endsWith('.pdf')) {
-              drivePdfCreated = true;
-            }
-          }
-          if (call.tool === 'update_task' && toolRes.ok) {
-            taskUpdated = true;
-          }
-          void logAudit('AGENT_TOOL', `${call.tool}: ${toolRes.status}`, toolRes.ok ? 'VERIFIED' : 'FAILED').catch(() => {});
-          void updateSkillScore(match.matchedSkills, !!toolRes.ok).catch(() => {});
-          if (!toolRes.ok && toolRes.reason) {
-            void saveUniqueMemory('Error', `Tool ${call.tool} gagal: ${toolRes.reason}`).catch(() => {});
-          }
-          convoPrompt = `Perintah Owner: "${prompt}"
-Hasil Tool ${call.tool}: ${JSON.stringify(toolRes)}
-Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner secara jujur.`;
-        } catch (toolError) {
-          const safeMessage = 'Eksekusi tool gagal. UJANG tidak menampilkan payload internal. Periksa audit log untuk detail teknis.';
-          await logAudit('AGENT_TOOL_EXECUTION', String(toolError?.message || 'Tool execution failed').slice(0, 180), 'FAILED');
-          speakUjang(safeMessage);
-          return safeMessage;
+          toolRes = await executeAgentTool(call.tool,call.args || {});
+          if (!toolRes || typeof toolRes.ok !== 'boolean') toolRes = {ok:false,status:'FAILED',error_code:'INVALID_TOOL_RESULT',execution_id:runId};
+        } catch (err) {
+          const kind = err instanceof ReferenceError ? 'REFERENCE_ERROR' : err instanceof TypeError ? 'TYPE_ERROR' : 'EXECUTOR_EXCEPTION';
+          toolRes = {ok:false,status:'FAILED',error_code:kind,execution_id:runId,reason:'Executor mengalami exception; hasil operasi tidak terverifikasi.'};
         }
+        const outcome = String(toolRes.status || (toolRes.ok?'EXECUTED':'FAILED')).replace(/[^A-Z0-9_]/gi,'').slice(0,40);
+        const errorCode = String(toolRes.error_code || '').replace(/[^A-Z0-9_]/gi,'').slice(0,60);
+        const http = Number.isInteger(toolRes.http_status) ? toolRes.http_status : null;
+        const evidence = 'Tool '+safeTool+' | '+outcome+' | ID '+(toolRes.execution_id || runId)+(http!==null?' | HTTP '+http:'')+(errorCode?' | '+errorCode:'');
+        trace.push(evidence);
+        await observe(() => writeAgentExecutionEvent({eventType:'TOOL_FINISHED',correlationId:executionCorrelationId,status:toolRes.ok?'EXECUTED':'FAILED',summary:evidence,tool:safeTool,agentHint:agHint}));
+        await observe(() => logAudit('AGENT_TOOL',evidence,toolRes.ok?'EXECUTED':'FAILED'));
+        if (!toolRes.ok) {
+          const message = evidence+'\n'+(toolRes.reason || 'Operasi belum terverifikasi.');
+          await observe(() => speakUjang(message));
+          return message;
+        }
+        convoPrompt = `Perintah Owner: "${prompt}"
+Hasil Tool ${safeTool}: ${JSON.stringify(toolRes)}
+Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
       }
       let endMsg = trace.join('\n') + '\n\nBatas 8 langkah tool tercapai.';
       if (false && trace.length > 0 && !drivePdfCreated && state.autoPdfDrive) {
