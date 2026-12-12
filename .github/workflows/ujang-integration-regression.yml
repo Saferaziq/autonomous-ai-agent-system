@@ -1,0 +1,70 @@
+name: UJANG integration regression
+on:
+  push:
+    branches: [feat/ujang-approved-dashboard-integration]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Execute actual frontend functions with isolated fixtures
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import vm from 'node:vm';
+          import assert from 'node:assert/strict';
+          const html=fs.readFileSync('ujang.html','utf8');
+          const start=html.indexOf('function evaluateActionPolicy(');
+          const end=html.indexOf('const NAV_ITEMS',start);
+          assert(start>=0 && end>start);
+          let requests=[], selected, owner, limit;
+          const state={user:{id:'fixture-owner'},stopStateUnknown:false,emergencyStopped:false,supabase:{auth:{getSession:async()=>({data:{session:{user:{id:'fixture-owner'},access_token:'fixture'}}})},from(t){selected=t;return {select(){return {eq(k,v){owner=v;return {limit(n){limit=n;return Promise.resolve({status:200,count:22,data:[]})}}}}}}}}};
+          let gate=200, google=403;
+          const ctx=vm.createContext({state,fetch:async(url)=>{requests.push(url);const status=url==='/api/policy-gate'?gate:url.startsWith('/api/search')?200:google;return {status,ok:status===200,json:async()=>url==='/api/policy-gate'?{allowed:status===200}:{ok:true,results:[{title:'fixture'}]}}}});
+          vm.runInContext(html.slice(start,end),ctx);
+          const run=(t,a)=>ctx.executeAgentTool(t,a);
+          for(let i=0;i<3;i++){
+            assert.equal((await run('connector_status',{})).status,'VERIFIED');
+            for(const table of ['ujang_agents','ujang_tasks','ujang_skills','ujang_projects']){
+              const r=await run('supabase_query',{table,limit:100});assert.equal(r.total_rows,22);assert.equal(selected,table);assert.equal(owner,'fixture-owner');assert.equal(limit,50);
+            }
+            assert.equal((await run('web_search',{query:'fixture'})).status,'VERIFIED');
+            assert.equal((await run('supabase_query',{table:'employees'})).status,'BLOCKED');
+            assert.equal((await run('unknown_tool',{})).status,'NOT_IMPLEMENTED');
+            state.emergencyStopped=true;assert.equal((await run('connector_status',{})).status,'BLOCKED');state.emergencyStopped=false;
+            state.stopStateUnknown=true;assert.equal((await run('connector_status',{})).status,'BLOCKED');state.stopStateUnknown=false;
+            gate=403;assert.equal((await run('connector_status',{})).http_status,403);gate=200;
+            assert.equal((await run('gmail_list',{})).error_code,'GOOGLE_REAUTH_REQUIRED');
+            state.googleToken='fixture';for(const t of ['gmail_list','gmail_read','drive_search','drive_read'])assert.equal((await run(t,{id:'fixture'})).http_status,403);
+            google=200;for(const t of ['gmail_list','gmail_read','drive_search','drive_read'])assert.equal((await run(t,{id:'fixture'})).status,'VERIFIED');google=403;delete state.googleToken;
+            console.log('PASS isolated regression round '+(i+1));
+          }
+          JS
+      - name: Check inline JavaScript syntax
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          import subprocess,tempfile
+          class Parser(HTMLParser):
+              active=False
+              scripts=[]
+              def handle_starttag(self,tag,attrs):
+                  if tag=='script':
+                      self.active=not dict(attrs).get('src') and dict(attrs).get('type','') in ('','module','text/javascript')
+                      if self.active:self.scripts.append('')
+              def handle_data(self,data):
+                  if self.active:self.scripts[-1]+=data
+              def handle_endtag(self,tag):
+                  if tag=='script':self.active=False
+          for path in ['ujang.html','design/ujang-approved.html']:
+              p=Parser();p.scripts=[];p.feed(open(path).read())
+              assert p.scripts
+              for script in p.scripts:
+                  with tempfile.NamedTemporaryFile(suffix='.mjs',mode='w') as f:
+                      f.write(script);f.flush();subprocess.run(['node','--check',f.name],check=True)
+              print('PASS syntax',path)
+          PY
