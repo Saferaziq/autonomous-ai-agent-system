@@ -2707,6 +2707,7 @@ async function loadDashboardData(client, ownerId, doc = document) {
         const submittedAttachments=attachments.slice();
         const sameSession = () => state.user?.id === ownerAtSubmit && (state.chatAttachmentEpoch || 0) === epochAtSubmit;
         const refreshChat = () => { if (sameSession() && state.tab === 'chat') renderChat(main); };
+        inp.readOnly = true;
         state.chatPreparing=true;
         syncComposer();
         try {
@@ -2735,6 +2736,8 @@ async function loadDashboardData(client, ownerId, doc = document) {
           } catch(err) { toast(err.message,'error'); return; }
         }
         if(state.user?.id!==ownerAtSubmit || (state.chatAttachmentEpoch||0)!==epochAtSubmit || state.stopStateUnknown || state.emergencyStopped) return;
+        inp.value = '';
+        inp.readOnly = false;
         let storedAttachments=[];
         try { if(submittedAttachments.length) storedAttachments=await uploadChatAttachments(submittedAttachments,ownerAtSubmit,epochAtSubmit); } catch(err){toast(err.message,'error');return;}
         if(state.user?.id!==ownerAtSubmit || (state.chatAttachmentEpoch||0)!==epochAtSubmit)return;
@@ -2799,6 +2802,10 @@ async function loadDashboardData(client, ownerId, doc = document) {
         }
         } finally {
           if (sameSession()) {
+            if (inp.isConnected) {
+              inp.readOnly = false;
+              inp.value = state.chatDraft || inp.value;
+            }
             state.chatPreparing=false;
             finishThinkingRoad();
             syncComposer();
