@@ -173,6 +173,7 @@ begin
     'ujang_workflow_runs','ujang_workflow_node_runs'
   ] loop
     execute format('alter table public.%I enable row level security', t);
+    execute format('grant select, insert, update, delete on public.%I to authenticated', t);
     execute format('drop policy if exists %I on public.%I', 'ujang_owner_all_' || t, t);
     execute format(
       'create policy %I on public.%I for all to authenticated using ((select auth.uid()) = owner_id) with check ((select auth.uid()) = owner_id)',
