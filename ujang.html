@@ -3025,12 +3025,12 @@ async function loadDashboardData(client, ownerId, doc = document) {
         state.chatPreparing=true;
         try {
         let photoPayload = null;
-        if (attachments.length === 1 && (/^image\/(png|jpeg|webp)$/.test(attachments[0].file.type) || attachments[0].file.type === 'application/pdf')) {
+        if (attachments.length === 1 && (/^image\/(png|jpeg|webp)$/.test(attachments[0].file.type) || ['application/pdf','audio/mpeg','audio/wav','audio/x-wav'].includes(attachments[0].file.type))) {
           const file=attachments[0].file;
-          if(file.size>2000000 || prompt.length>4000){toast('Maksimal foto/PDF 2 MB dan instruksi 4.000 karakter.','error');return;}
+          if(file.size>2000000 || prompt.length>4000){toast('Maksimal foto/PDF/audio 2 MB dan instruksi 4.000 karakter.','error');return;}
           try {
             const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file);});
-            photoPayload={action:'analyze_photo',mime:file.type,data,prompt};
+            photoPayload={action:'analyze_photo',mime:file.type==='audio/x-wav'?'audio/wav':file.type,data,prompt};
           } catch (_) {toast('Lampiran gagal dibaca.','error');return;}
         }
         let attachmentContext = '';
