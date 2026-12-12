@@ -2,7 +2,7 @@ name: UJANG Platform Adapter, Worker, and PostgreSQL integration checks
 
 on:
   pull_request:
-    paths: ["api/**", "cloudflare/**", "database/**", "tests/**", "wrangler.toml", "ujang.html", "public/ujang.html", ".github/workflows/cloudflare-worker-check.yml"]
+    paths: ["api/**", "cloudflare/**", "database/**", "supabase/migrations/**", "tests/**", "wrangler.toml", "ujang.html", "public/ujang.html", ".github/workflows/cloudflare-worker-check.yml"]
   push:
     branches: [main, feat/ujang-platform-execution-layer, ujang/phase1-core-engine-hardening, ujang/integration-center-provider-diagnostics, "ujang/**"]
     paths: ["api/**", "cloudflare/**", "database/**", "tests/**", "wrangler.toml", "ujang.html", "public/ujang.html", ".github/workflows/cloudflare-worker-check.yml"]
