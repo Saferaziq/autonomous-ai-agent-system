@@ -15,3 +15,6 @@ CLOUDFLARE_CRON_ENABLED = "false"
 
 [triggers]
 crons = ["*/30 * * * *"]
+
+[alias]
+"@vercel/functions" = "./cloudflare/background.mjs"
