@@ -1802,10 +1802,14 @@ body[data-nf-theme="light"] #ujangThinkingRoad .text-cyan-200{color:#07545e!impo
       safeStorageSet('ujang_ai_usage', JSON.stringify(state.aiUsage));
     }
 
-    function matchSkillsAndAgent(prompt) {
+    async function verifiedSkillPool() {
+      const candidates=state.skills.filter(s=>s.status==='ACTIVE' && s.permission_scope==='LOCAL_TEXT_ONLY');
+      const allowed=await Promise.all(candidates.map(approvedTextSkill));
+      return candidates.filter((s,i)=>allowed[i] && s.owner_id===state.user?.id);
+    }
+
+    function matchSkillsAndAgent(prompt,pool) {
       const words = prompt.toLowerCase().split(/\s+/).filter(w => w.length >= 3);
-      const activeSkills = state.skills.filter(s => s.status === 'ACTIVE' && s.evidence?.startsWith('TEXT_V1:') && evaluateTextSkill(s)?.score===100);
-      const pool = activeSkills;
       const scored = pool.map(s => {
         const hay = `${s.name} ${s.category} ${s.skill_code}`.toLowerCase();
         let score = 0;
@@ -2850,12 +2854,17 @@ async function loadDashboardData(client, ownerId, doc = document) {
             const table = prompt.match(/\bujang_(agents|tasks|skills|projects)\b/i)?.[0]?.toLowerCase();
             const args = tool === 'supabase_query' ? {table:table||'',limit:3} : tool === 'web_search' ? {query:research?research[1]:prompt.slice(explicit[0].length).trim()} : tool === 'supabase_admin' ? {action:prompt.slice(explicit[0].length).trim() || 'status'} : {};
             setThinkingRoad('tool', 'Memeriksa layanan ' + tool);
+            const correlationId=genExecId();
+            await writeAgentExecutionEvent({eventType:'TOOL_STARTED',correlationId,status:'RUNNING',summary:'Memeriksa izin '+tool,tool,agentHint:'UJANG'});
+            if (!sameSession()) return;
             const result = await executeAgentTool(tool,args);
             if (!sameSession()) return;
             reply = 'Tool '+tool+' | '+result.status+' | ID '+result.execution_id+' | HTTP '+(result.http_status??'N/A')+'\n'+(result.ok ? (Array.isArray(result.sample) ? 'Total data: '+result.total_rows+'\n'+result.sample.map(row=>[row.title||row.name||row.id,row.status,row.progress==null?'':String(row.progress)+'%'].filter(Boolean).join(' — ')).join('\n') : 'Permintaan berhasil diverifikasi sesuai cakupan tool.') : String(result.reason||'Eksekusi gagal.'));
             if (tool==='web_search' && result.ok) reply='Sumber yang ditemukan untuk “'+args.query+'”\n\n'+result.results.map((r,i)=>(i+1)+'. '+r.title+'\n'+(r.snippet||'')+'\n'+r.url).join('\n\n')+'\n\nID '+result.execution_id;
             if (tool==='connector_status' && result.ok) reply='Sesi Owner dan Policy Gate merespons. Koneksi eksternal belum diuji. ID '+result.execution_id;
-            await writeAgentExecutionEvent({eventType:'TOOL_FINISHED',correlationId:result.execution_id,status:result.status,summary:tool+' HTTP '+(result.http_status||'-'),tool,agentHint:'UJANG'});
+            setThinkingRoad('tool',tool+' · '+result.status+' · '+result.execution_id);
+            const recorded=await writeAgentExecutionEvent({eventType:'TOOL_FINISHED',correlationId,status:result.status,summary:tool+' HTTP '+(result.http_status||'-')+' · '+result.execution_id,tool,agentHint:'UJANG'});
+            if(!recorded) reply+='\nJejak eksekusi belum tersimpan.';
             if (!sameSession()) return;
             if (tool === 'supabase_admin' && result.scope === 'UJANG_OWNER_DATA_API_ONLY') {
               reply += '\nScope: '+result.scope+'\nTabel dapat diakses: '+result.count+'\nManagement API: NOT VERIFIED';
@@ -3008,8 +3017,10 @@ async function loadDashboardData(client, ownerId, doc = document) {
           throw new Error('Permintaan dihentikan karena status sesi atau keamanan berubah.');
         }
       }
-      const activeSkillsCount = state.skills.filter(s=>s.status==='ACTIVE' && s.evidence?.startsWith('TEXT_V1:') && evaluateTextSkill(s)?.score===100).length;
-      const match = matchSkillsAndAgent(prompt);
+      const available=await verifiedSkillPool();
+      checkRequestSession();
+      const activeSkillsCount=available.length;
+      const match=matchSkillsAndAgent(prompt,available);
 
       const memCtx = state.memory.filter(m => m.owner_id===requestOwner && !m.company_id && !m.tenant_id && !m.is_expired).slice(0, 12).map(m => redactConversationSecrets(`- [${m.category}] ${m.content}`).slice(0,1000)).join('\n') || '- Belum ada memori khusus.';
 
@@ -3163,6 +3174,10 @@ Jika sudah selesai atau cukup menjawab langsung, balas langsung dengan teks bias
         setThinkingRoad('tool',safeTool+' · '+outcome+' · HTTP '+(http??'-'));
         const evidence = 'Tool '+safeTool+' | '+outcome+' | ID '+(toolRes.execution_id || runId)+(http!==null?' | HTTP '+http:'')+(errorCode?' | '+errorCode:'');
         trace.push(evidence);
+        if (safeTool==='web_search' && toolRes.ok && Array.isArray(toolRes.results)) {
+          const links=toolRes.results.filter(r=>/^https?:\/\//i.test(r?.url||'')).slice(0,6);
+          if (links.length) trace.push('Sumber pencarian\n'+links.map((r,i)=>(i+1)+'. '+r.title+' — '+r.url).join('\n'));
+        }
         await observe(() => writeAgentExecutionEvent({eventType:'TOOL_FINISHED',correlationId:executionCorrelationId,status:toolRes.ok?'EXECUTED':'FAILED',summary:evidence,tool:safeTool,agentHint:agHint}));
         await observe(() => logAudit('AGENT_TOOL',evidence,toolRes.ok?'EXECUTED':'FAILED'));
         if (!toolRes.ok) {
@@ -3304,7 +3319,9 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
           if (!state.schemaReady) { toast('Jalankan ujang_schema.sql dulu', 'error'); return; }
           const title = document.getElementById('taskTitle').value.trim();
           const risk = document.getElementById('taskRisk').value;
-          const match = matchSkillsAndAgent(title);
+          const taskOwner=state.user?.id,taskEpoch=state.chatAttachmentEpoch;
+          const match=matchSkillsAndAgent(title,await verifiedSkillPool());
+          if (state.user?.id!==taskOwner || taskEpoch!==state.chatAttachmentEpoch || state.stopStateUnknown || state.emergencyStopped) return toast('Sesi Owner atau STOP berubah.','error');
           const needsApproval = risk === 'HIGH' || risk === 'CRITICAL';
           if (!state.user) { toast('Sesi Owner belum tersedia. Silakan login ulang.', 'error'); return; }
           const { data: createdTask, error: taskInsertError } = await state.supabase
@@ -4558,19 +4575,72 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
       normalize: input => input.trim().replace(/\s+/g,' '),
       upper: input => input.toUpperCase(),
       lower: input => input.toLowerCase(),
-      unique: input => [...new Set(input.split('\n').map(x=>x.trim()).filter(Boolean))].join('\n')
+      unique: input => [...new Set(input.split('\n').map(x=>x.trim()).filter(Boolean))].join('\n'),
+      digits: input => input.replace(/[^0-9]/g,''),
+      slug: input => input.trim().replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,''),
+      phoneID: input => /^08\d{8,11}$/.test(input) ? '62'+input.slice(1) : input,
+      compact: input => input.replace(/\s+/g,'')
     });
 
+    function transformText(method, input) {
+      if (typeof method!=='string' || method.length>60 || typeof input!=='string' || input.length>4000) return null;
+      const steps=method.split('|');
+      if (steps.length>3 || steps.some(k=>!Object.hasOwn(textRecipes,k))) return null;
+      for (const step of steps) {
+        input=textRecipes[step](input);
+        if(input.length>4000) return null;
+      }
+      return input;
+    }
+
     function evaluateTextSkill(skill) {
-      const cases = skill.test_cases;
-      const method = skill.permission_scope === 'LOCAL_TEXT_ONLY' && skill.dependencies?.recipe;
-      if (!Object.hasOwn(textRecipes,method) || skill.risk_level !== 'LOW' ||
-          !Array.isArray(cases) || cases.length < 2 || cases.length > 30 ||
-          !cases.every(c => typeof c?.input==='string' && typeof c.expected==='string' &&
-            c.input.length<=2000 && c.expected.length<=2000) ||
-          new Set(cases.map(c=>c.input)).size<2) return null;
-      const passed = cases.filter(c=>textRecipes[method](c.input)===c.expected).length;
+      const cases=skill.test_cases, method=skill.dependencies?.recipe;
+      if (skill.permission_scope!=='LOCAL_TEXT_ONLY' || skill.risk_level!=='LOW' || transformText(method,'')===null ||
+          !Array.isArray(cases) || cases.length<2 || cases.length>30 ||
+          !cases.every(c=>typeof c?.input==='string' && typeof c.expected==='string' &&
+            c.input.length>0 && c.input.length<=2000 && c.expected.length<=2000) ||
+          new Set(cases.map(c=>c.input)).size!==cases.length) return null;
+      const passed=cases.filter(c=>transformText(method,c.input)===c.expected).length;
       return {method,passed,total:cases.length,score:Math.floor(passed*100/cases.length)};
+    }
+
+    function learnTextRecipe(cases) {
+      if (cases.length<2 || cases.length>30 || new Set(cases.map(x=>x.input)).size!==cases.length ||
+          cases.some(c=>c.input.length>2000 || c.expected.length>2000)) return null;
+      // Keep the last example out of training when at least three examples exist.
+      const training=cases.length>=3?cases.slice(0,-1):cases;
+      const candidates=['normalize','unique','compact','digits','phoneID','slug','lower','upper'];
+      const matches=[];
+      function extend(steps,start) {
+        for (let i=start;i<candidates.length;i++) {
+          const next=[...steps,candidates[i]], method=next.join('|');
+          if (training.every(c=>transformText(method,c.input)===c.expected)) matches.push(method);
+          else if (next.length<3) extend(next,i+1);
+        }
+      }
+      extend([],0);
+      const min=Math.min(...matches.map(m=>m.split('|').length));
+      const best=matches.filter(m=>m.split('|').length===min);
+      return best.length===1 ? best[0] : null;
+    }
+
+    async function skillEvidence(skill,check) {
+      const bytes=new TextEncoder().encode(JSON.stringify([
+        'local-text-v2',skill.owner_id,skill.id,skill.skill_code,skill.name,skill.version,
+        skill.permission_scope,skill.risk_level,check.method,
+        skill.test_cases.map(c=>[c.input,c.expected]),check.passed,check.total
+      ]));
+      const digest=await crypto.subtle.digest('SHA-256',bytes);
+      return 'TEXT_V2:'+Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
+    }
+
+    async function approvedTextSkill(skill) {
+      if (!skill || skill.status!=='ACTIVE' || skill.owner_id!==state.user?.id || skill.quality_score!==100) return false;
+      const check=evaluateTextSkill(skill);
+      if (!check || check.score!==100) return false;
+      if (skill.evidence===await skillEvidence(skill,check)) return true;
+      // Exact evidence from the previous single-step runner remains readable.
+      return !check.method.includes('|') && skill.evidence==='TEXT_V1:'+JSON.stringify({version:skill.version,...check});
     }
 
     async function skillCommand(command, owner) {
@@ -4579,11 +4649,15 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
       if (!title || title.length>80 || !/^[\p{L}\p{N} _.-]+$/u.test(title)) throw Error('Nama skill tidak valid.');
       const found = state.skills.find(s=>s.name.toLowerCase()===title.toLowerCase());
       if (command[1].toLowerCase()==='gunakan') {
-        const check = found && evaluateTextSkill(found);
-        if (!check || check.score!==100 || found.status!=='ACTIVE' || !found.evidence?.startsWith('TEXT_V1:')) throw Error('Skill lokal belum teruji dan aktif.');
+        if (!found || found.owner_id!==owner) throw Error('Skill lokal belum teruji dan aktif.');
+        const {data:live,error}=await state.supabase.from('ujang_skills').select('*').eq('id',found.id).eq('owner_id',owner).single();
+        if (error || live?.id!==found.id || live.name!==found.name || !await approvedTextSkill(live) ||
+            owner!==state.user?.id || state.stopStateUnknown || state.emergencyStopped) throw Error('Skill lokal belum teruji dan aktif.');
         const input=lines.join('\n');
         if (!input || input.length>4000) throw Error('Masukkan teks di baris berikutnya, maksimal 4.000 karakter.');
-        return textRecipes[check.method](input);
+        const result=transformText(live.dependencies.recipe,input);
+        if (!result) throw Error('Hasil transformasi kosong atau terlalu panjang.');
+        return result;
       }
       if (found) return 'Skill sudah tercatat dengan status '+found.status+'.';
       if (lines.length>30 || lines.some(x=>x.length>4004)) throw Error('Contoh terlalu panjang.');
@@ -4592,10 +4666,8 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
         if (extra.length || !input || !expected) throw Error('Format contoh harus berupa masukan => keluaran.');
         return {input,expected};
       });
-      const matches=Object.keys(textRecipes).filter(recipe=>evaluateTextSkill({
-        test_cases:cases,dependencies:{recipe},permission_scope:'LOCAL_TEXT_ONLY',risk_level:'LOW'
-      })?.score===100);
-      const recipe=matches.length===1?matches[0]:null;
+      if (new Set(cases.map(c=>c.input)).size!==cases.length) throw Error('Contoh masukan harus berbeda.');
+      const recipe=learnTextRecipe(cases);
       const code='TEXT-'+Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(title.toLowerCase())))).slice(0,10).map(x=>x.toString(16).padStart(2,'0')).join('');
       if (state.user?.id!==owner || state.stopStateUnknown || state.emergencyStopped) throw Error('Sesi atau status keamanan berubah.');
       const {data,error}=await state.supabase.from('ujang_skills').insert({
@@ -4629,15 +4701,18 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
       if (!skill) throw Error('Skill tidak ditemukan.');
       const check=evaluateTextSkill(skill);
       if (!check) throw Error('Belum ada penguji yang sesuai atau contoh uji belum lengkap. Skor tidak diubah.');
-      const evidence='TEXT_V1:'+JSON.stringify({version:skill.version,...check});
+      const evidence=await skillEvidence(skill,check);
+      if (state.user?.id!==owner || state.stopStateUnknown || state.emergencyStopped) throw Error('Sesi berubah atau STOP aktif.');
       const next={test:'TESTING',approve:'APPROVED',activate:'ACTIVE'}[action];
       if (!next || skill.status==='ACTIVE' || (action!=='test' && (check.score!==100 || skill.evidence!==evidence ||
           skill.status!==(action==='approve'?'TESTING':'APPROVED')))) throw Error('Perlu uji lulus dan persetujuan berurutan.');
-      const {data,error}=await state.supabase.from('ujang_skills').update({status:next,evidence,quality_score:check.score})
+      const update=state.supabase.from('ujang_skills').update({status:next,evidence,quality_score:check.score})
         .eq('owner_id',owner).eq('id',id).eq('status',skill.status).eq('version',skill.version)
         .eq('test_cases',JSON.stringify(skill.test_cases)).eq('dependencies',JSON.stringify(skill.dependencies))
-        .eq('risk_level','LOW').eq('permission_scope','LOCAL_TEXT_ONLY').select('id,status').single();
-      if (error || data?.status!==next || owner!==state.user?.id) throw Error('Perubahan belum terverifikasi. Muat ulang registri.');
+        .eq('risk_level','LOW').eq('permission_scope','LOCAL_TEXT_ONLY').eq('name',skill.name).eq('skill_code',skill.skill_code);
+      if(action!=='test') update.eq('evidence',evidence).eq('quality_score',100);
+      const {data,error}=await update.select('id,status,evidence,quality_score').single();
+      if (error || data?.id!==id || data.status!==next || data.evidence!==evidence || data.quality_score!==check.score || owner!==state.user?.id) throw Error('Perubahan belum terverifikasi. Muat ulang registri.');
       await logAudit('SKILL_REVIEW',id+' '+next+' '+check.passed+'/'+check.total,check.score===100?'VERIFIED':'FAILED');
       await refreshAllData();renderView();toast(next+' · '+check.passed+'/'+check.total+' contoh lulus.');
     }
@@ -4652,7 +4727,7 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
             <div class="flex items-center justify-between flex-wrap gap-2">
               <div>
                 <h2 class="text-sm font-bold text-white">Skill Approval Gate (MOD-07) — ${state.skills.length} Total (${activeCount} ACTIVE, ${draftSkills.length} Menunggu Uji/Approve) · Status lama belum membuktikan kelulusan</h2>
-                <p class="text-xs text-[#9CA3AF]">Chat AUTO · Pelajari skill Nama, lalu minimal dua baris contoh masukan =&gt; keluaran. Gunakan skill Nama, lalu teks di baris berikutnya. Siklus wajib: DISCOVERED / DRAFT → TESTING → APPROVED → ACTIVE (di Supabase)</p>
+                <p class="text-xs text-[#9CA3AF]">Chat AUTO · Pelajari skill Nama, lalu minimal dua baris contoh masukan =&gt; keluaran. Jika ada tiga contoh atau lebih, contoh terakhir hanya dipakai untuk pengujian. Gunakan skill Nama, lalu teks di baris berikutnya. Siklus wajib: DISCOVERED / DRAFT → TESTING → APPROVED → ACTIVE (di Supabase)</p>
               </div>
               <button id="btnSeedV2Skills" type="button" class="px-3 py-1.5 rounded-xl bg-[#22D3EE] text-[#0B0C0F] text-xs font-bold">+ Sinkronkan 12 Skill V2.0</button>
             </div>
@@ -4667,7 +4742,10 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
                       <td class="py-2 pr-2 font-mono text-[#22D3EE]">${escapeHtml(s.skill_code)}</td>
                       <td class="py-2 pr-2 text-[#F3F4F6]">${escapeHtml(s.name)}<div class="text-[10px] text-[#6B7280]">${escapeHtml(s.category)} · v${escapeHtml(s.version || '1.0.0')}</div></td>
                       <td class="py-2 pr-2 font-mono text-[10px]">${escapeHtml(s.risk_level)}</td>
-                      <td class="py-2 pr-2">${statusBadge(s.status, s.status === 'ACTIVE' ? true : (s.status === 'REJECTED' ? false : null))}</td>
+                      <td class="py-2 pr-2">${statusBadge(s.status,s.status==='REJECTED'?false:null)}
+                        <div class="mt-1 text-xs">${s.permission_scope==='LOCAL_TEXT_ONLY' && evaluateTextSkill(s)
+                          ? escapeHtml(s.dependencies.recipe.split('|').join(' → '))+' · '+evaluateTextSkill(s).passed+'/'+s.test_cases.length+' contoh cocok'
+                          : 'Belum ada pengujian lokal yang sesuai'}</div></td>
                       <td class="py-2">
                         <div class="flex gap-1 flex-wrap">
                           <button type="button" data-revert="${s.id}" class="px-2 border rounded">Pulihkan</button>
@@ -4690,7 +4768,7 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
       main.querySelectorAll('[data-skapp]').forEach(b=>b.onclick=()=>{
         const skill=state.skills.find(s=>s.id===b.dataset.skapp);
         const activate=skill.status==='APPROVED';
-        openConfirm(activate?'Aktifkan skill lokal':'Setujui hasil uji',skill.name+' · '+skill.version+' · '+skill.quality_score+'/100',
+        openConfirm(activate?'Aktifkan skill lokal':'Setujui hasil uji',skill.name+' · '+skill.version+' · '+skill.quality_score+'/100 · '+String(skill.dependencies?.recipe||'belum ada metode')+' · teks lokal',
           ()=>reviewSkill(skill.id,activate?'activate':'approve').catch(report));
       });
       main.querySelectorAll('[data-revert]').forEach(b=>b.onclick=async()=>{

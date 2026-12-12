@@ -48,10 +48,27 @@ test('declarative skill lifecycle in isolated context',async()=>{
  const cmd=[null,'pelajari','kapital\nabc => ABC\ndEf => DEF'];
  await ctx.skillCommand(cmd,'x');
  const skill=ctx.state.skills[0];
+ const read={select:()=>read,eq:()=>read,single:async()=>({data:skill})};
+ ctx.state.supabase.from=()=>read;
  assert.equal(skill.status,'DRAFT');
  assert.equal(ctx.evaluateTextSkill(skill).score,100);
  await assert.rejects(ctx.skillCommand([null,'gunakan','kapital\nhello'],'x'));
- skill.status='ACTIVE';skill.evidence='TEXT_V1:fixture';
+ skill.status='ACTIVE';skill.quality_score=100;skill.evidence='TEXT_V1:fixture';
+ await assert.rejects(ctx.skillCommand([null,'gunakan','kapital\nhello'],'x'));
+ skill.evidence=await ctx.skillEvidence(skill,ctx.evaluateTextSkill(skill));
+ assert.equal(await ctx.approvedTextSkill({...skill,version:'2.0'}),false);
+ assert.equal(await ctx.approvedTextSkill({...skill,owner_id:'other'}),false);
+ const changed={...skill,test_cases:[{input:'a',expected:'A'},{input:'z',expected:'Z'}]};
+ assert.equal(await ctx.approvedTextSkill(changed),false);
+ const examples=[{input:'(0812) 3456-7890',expected:'6281234567890'},{input:'0813-2200-7788',expected:'6281322007788'},{input:'0812 444 7777',expected:'628124447777'}];
+ const method=ctx.learnTextRecipe(examples);
+ assert.equal(method,'digits|phoneID');
+ assert.equal(ctx.transformText(method,examples[2].input),examples[2].expected);
+ examples[2].expected='wrong';
+ assert.equal(ctx.learnTextRecipe(examples),method);
+ assert.equal(ctx.evaluateTextSkill({...skill,dependencies:{recipe:method},test_cases:examples}).score,66);
+ assert.equal(ctx.transformText('upper|constructor','x'),null);
+ assert.equal(ctx.transformText('upper|upper|upper|upper','x'),null);
  assert.equal(await ctx.skillCommand([null,'gunakan','kapital\nhello'],'x'),'HELLO');
  skill.test_cases[1].expected='invalid';
  assert.equal(ctx.evaluateTextSkill(skill).score,50);
@@ -105,4 +122,26 @@ test('Owner memory success requires matching scoped readback in the same session
  receipt={error:true};assert.equal(await c.saveUniqueMemory('QA','test'),false);
  state.supabase.rpc=async()=>{state.user.id='changed';return {data:'row'}};
  assert.equal(await c.saveUniqueMemory('QA','test'),false);
+});
+test('search rejects credential-shaped queries before external requests',async()=>{
+ const before=providers;
+ for(const q of ['','api_key=test','client_secret:fixture','github_pat_0123456789012345','a'.repeat(501)]){
+   assert.equal((await run(search,{q})).status,'INVALID_QUERY');
+ }
+ assert.equal(providers,before);
+});
+test('fallback keeps source attribution when a news feed is down',async()=>{
+ const original=global.fetch;
+ global.fetch=async url=>{
+   if(url.includes('www.bing.com/search'))return new Response('<item><title>Indonesia</title><link>https://example.org/id</link><pubDate>Thu, 01 Jan 2026 00:00:00 GMT</pubDate></item>');
+   if(url.includes('news.google.com'))throw Error('offline');
+   return original(url);
+ };
+ try{
+  const r=await run(search,{q:'Indonesia'});
+  assert.equal(r.count,1);
+  assert.equal(r.results[0].published_at,'2026-01-01T00:00:00.000Z');
+  assert.equal(r.results[0].category,'web');
+  assert(r.diagnostics.some(x=>x.provider==='google_news_rss' && x.outcome==='ERROR'));
+ }finally{global.fetch=original}
 });
