@@ -1870,7 +1870,7 @@
       safeStorageSet(chatOutboxStorageKey(), JSON.stringify(items));
     }
 
-    function enqueueChatMessage(role, message) {
+    function enqueueChatMessage(role, message, attachments = []) {
       if (!state.user || !message) return null;
       const safeContent = redactConversationSecrets(message).slice(0, 12000);
       const id = (window.crypto && typeof window.crypto.randomUUID === 'function')
@@ -1881,6 +1881,7 @@
         id,
         role: role === 'assistant' ? 'assistant' : 'user',
         content: safeContent,
+        attachments,
         conversationId: state.conversationId || null,
         queuedAt: new Date().toISOString()
       });
@@ -1920,6 +1921,7 @@
                 conversation_id: conversationId,
                 role: item.role,
                 content: item.content,
+                attachments: item.attachments || [],
                 idempotency_key: item.id
               }, { onConflict: 'owner_id,idempotency_key', ignoreDuplicates: true });
               error = result.error;
@@ -1962,19 +1964,41 @@
       return state.chatPersistencePromise;
     }
 
-    async function persistChatMessage(role, message) {
+    async function uploadChatAttachments(entries, ownerId, epoch) {
+      const active=()=>state.user?.id===ownerId && (state.chatAttachmentEpoch||0)===epoch && !state.stopStateUnknown && !state.emergencyStopped;
+      const {data}=await state.supabase.auth.getSession();
+      if(!active() || data?.session?.user?.id!==ownerId) throw new Error('Sesi Owner tidak valid.');
+      const bucket=state.supabase.storage.from('ujang-chat-attachments');
+      const uploaded=[];
+      try {
+        for(const {file} of entries){
+          if(!active() || !file.size || file.size>20971520) throw new Error('Lampiran atau sesi tidak valid.');
+          const path=ownerId+'/'+crypto.randomUUID();
+          const result=await bucket.upload(path,file,{upsert:false,contentType:'application/octet-stream'});
+          if(result.error) throw new Error('Upload lampiran gagal.');
+          uploaded.push({path,name:file.name.slice(0,255),size:file.size,mime:file.type||'application/octet-stream'});
+        }
+        if(!active()) throw new Error('Sesi berubah saat upload.');
+        return uploaded;
+      } catch(err){
+        if(active() && uploaded.length) await bucket.remove(uploaded.map(x=>x.path)).catch(()=>{});
+        throw err;
+      }
+    }
+
+    async function persistChatMessage(role, message, attachments = []) {
       if (!state.supabase || !state.user || !state.schemaReady || !message) return false;
-      const id = enqueueChatMessage(role, message);
+      const id = enqueueChatMessage(role, message, attachments);
       if (!id) return false;
       return flushChatOutbox();
     }
 
-    function pushChat(role, text) {
+    function pushChat(role, text, attachments = []) {
       const safeText = role === 'assistant' ? safeAssistantChatText(text) : String(text || '');
-      state.chatHistory.push({ role, text: safeText });
+      state.chatHistory.push({ role, text: safeText, attachments });
       if (state.chatHistory.length > 40) state.chatHistory = state.chatHistory.slice(-40);
       safeStorageSet(chatHistoryStorageKey(), JSON.stringify(state.chatHistory));
-      void persistChatMessage(role, safeText).then(saved => {
+      void persistChatMessage(role, safeText, attachments).then(saved => {
         if (saved === false) console.warn('[UJANG_MEMORY] Pesan tetap berada di antrean lokal sampai sinkronisasi berhasil.');
       });
       if (role === 'user') void maybeSaveImportantChat(role, safeText);
@@ -2322,7 +2346,7 @@
       if (conversationError || !conversation?.id) return;
       const { data: messages, error: messageError } = await state.supabase
         .from('ujang_messages')
-        .select('role,content')
+        .select('role,content,attachments')
         .eq('owner_id', state.user.id)
         .eq('conversation_id', conversation.id)
         .order('created_at', { ascending: false })
@@ -2335,9 +2359,10 @@
       if (Array.isArray(messages) && messages.length) {
         state.chatHistory = messages.reverse().map(m => ({
           role: m.role === 'assistant' ? 'assistant' : 'user',
-          text: m.role === 'assistant' ? safeAssistantChatText(m.content) : String(m.content || '')
+          text: m.role === 'assistant' ? safeAssistantChatText(m.content) : String(m.content || ''),
+          attachments: Array.isArray(m.attachments)?m.attachments:[]
         }));
-        safeStorageSet('ujang_chat_history', JSON.stringify(state.chatHistory));
+        safeStorageSet(chatHistoryStorageKey(), JSON.stringify(state.chatHistory));
       }
     }
 
@@ -3050,7 +3075,10 @@ async function loadDashboardData(client, ownerId, doc = document) {
         }
         if(state.user?.id!==ownerAtSubmit || (state.chatAttachmentEpoch||0)!==epochAtSubmit || state.stopStateUnknown || state.emergencyStopped) return;
         inp.value = '';
-        pushChat('user', prompt);
+        let storedAttachments=[];
+        try { if(submittedAttachments.length) storedAttachments=await uploadChatAttachments(submittedAttachments,ownerAtSubmit,epochAtSubmit); } catch(err){toast(err.message,'error');return;}
+        if(state.user?.id!==ownerAtSubmit || (state.chatAttachmentEpoch||0)!==epochAtSubmit)return;
+        pushChat('user', prompt, storedAttachments);
         setThinkingRoad('received', 'Instruksi diterima. UJANG sedang menyiapkan proses.');
         renderChat(main);
 
