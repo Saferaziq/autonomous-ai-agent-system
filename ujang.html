@@ -990,6 +990,7 @@
       }
       if (state.stopStateUnknown) return { allowed: false, risk: 'CRITICAL', reason: 'STOP STATE UNKNOWN: Database tidak terjangkau, operasi berisiko diblokir.' };
       if (state.emergencyStopped) return { allowed: false, risk: 'CRITICAL', reason: 'Emergency Stop (STOP VERIFIED) sedang AKTIF.' };
+      if (toolName === 'supabase_admin' && ['status','list_tables'].includes(args.action) && Object.keys(args).every(k=>k==='action')) return {allowed:true,risk:'LOW',requireApproval:false};
       if (critical.includes(toolName)) return { allowed: true, risk: 'CRITICAL', requireApproval: true };
       const highRisk = ['open_app','supabase_admin','github_action','webhook_call','update_task','drive_create','gmail_draft','run_js_sandbox','manage_skill','crm_action','handoff_task','create_task','save_memory','request_approval'];
       if (highRisk.includes(toolName)) return { allowed: true, risk: 'HIGH', requireApproval: true };
@@ -1002,7 +1003,7 @@
       if (state.previewMode || !state.user || !state.supabase) return fail('BLOCKED','Sesi Owner tidak tersedia.');
       const policy = evaluateActionPolicy(tool,args);
       if (!policy.allowed) return fail('BLOCKED',policy.reason);
-      if (!['supabase_query','connector_status','web_search','gmail_list','gmail_read','drive_search','drive_read'].includes(tool) || policy.requireApproval) return fail('NOT_IMPLEMENTED','Executor tool ini belum dipulihkan; tidak ada aksi dijalankan.');
+      if (!['supabase_query','supabase_admin','connector_status','web_search','gmail_list','gmail_read','drive_search','drive_read'].includes(tool) || policy.requireApproval) return fail('NOT_IMPLEMENTED','Executor tool ini belum dipulihkan; tidak ada aksi dijalankan.');
       const columns = {ujang_agents:'id,name,status',ujang_tasks:'id,title,status',ujang_skills:'id,name,status',ujang_projects:'id,title,status,progress'};
       const table = String(args.table || '');
       if (tool === 'supabase_query' && !Object.prototype.hasOwnProperty.call(columns,table)) return fail('BLOCKED','Tabel tidak diizinkan pada executor read-only.');
@@ -1014,6 +1015,12 @@
         const decision = await gate.json().catch(()=>null);
         if (!gate.ok || decision?.allowed !== true) return fail('BLOCKED','Backend policy gate tidak mengizinkan eksekusi.',{http_status:gate.status,error_code:String(decision?.status||'POLICY_DENIED').replace(/[^A-Z0-9_]/gi,'').slice(0,40)});
         if (tool === 'connector_status') return {ok:true,status:'VERIFIED',execution_id,http_status:gate.status,scope:'Owner session and backend policy gate only; external connectors not tested'};
+        if (tool === 'supabase_admin') {
+          const response = await fetch('/api/supabase-admin',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+sessionData.session.access_token},body:JSON.stringify({action:args.action})});
+          const data = await response.json().catch(()=>null);
+          if (!data || data.scope !== 'UJANG_OWNER_DATA_API_ONLY') return fail('FAILED','Endpoint diagnostik native belum terverifikasi.',{http_status:response.status,error_code:String(data?.status||'ADMIN_UNVERIFIED').replace(/[^A-Z0-9_]/gi,'').slice(0,40)});
+          return {ok:response.ok&&data.ok===true,status:data.status,execution_id,http_status:response.status,scope:data.scope,count:data.count,checks:data.checks,management_api_verified:false};
+        }
         if (tool === 'web_search') {
           const query = String(args.query || '').trim().slice(0,500);
           if (!query) return fail('BLOCKED','Query pencarian kosong.');
@@ -1043,6 +1050,8 @@
         return {ok:true,status:'VERIFIED',execution_id,table,http_status:result.status,total_rows:result.count,sample:result.data||[]};
       } catch (_) { return fail('FAILED','Permintaan tool gagal pada tahap transport API atau database.',{error_code:'TRANSPORT_ERROR'}); }
     }
+
+    async function runWebSearch(query) { return executeAgentTool('web_search',{query}); }
 
     function genExecId() {
       return 'EX-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
