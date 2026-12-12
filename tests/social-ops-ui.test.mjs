@@ -37,3 +37,13 @@ test('Workflow Studio supports draft persistence and local-only validation', () 
   assert.match(html, /Social Action wajib memiliki node Owner Approval/);
   assert.match(html, /Belum aktif dan belum menjalankan node/);
 });
+
+test('chat runtime persists truthful task and tool execution events without tool arguments', () => {
+  assert.match(html, /async function writeAgentExecutionEvent\(/);
+  assert.match(html, /eventType:'TASK_RECEIVED'/);
+  assert.match(html, /eventType:'TOOL_STARTED'/);
+  assert.match(html, /eventType:'TOOL_FINISHED'/);
+  assert.match(html, /eventType:'TASK_COMPLETED'/);
+  assert.match(html, /safe_metadata: \{ tool:/);
+  assert.doesNotMatch(html, /safe_metadata:\s*\{[^}]*args:\s*call\.args/);
+});
