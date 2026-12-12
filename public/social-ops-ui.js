@@ -34,7 +34,7 @@
       "<button data-tab='workflows' class='sops-tab px-3 py-2 rounded-lg panel-inset text-slate-300 text-xs'>Workflow Builder</button></div>" +
       "<div id='sopsChannels' class='grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3'></div>" +
       "<div id='sopsInbox' class='hidden space-y-3'></div><div id='sopsAgents' class='hidden space-y-3'></div><div id='sopsWorkflows' class='hidden space-y-3'></div>" +
-      "<div id='sopsModal' class='hidden fixed inset-0 z-[100] bg-black/70 p-4 overflow-y-auto'><div class='max-w-2xl mx-auto mt-8 panel rounded-2xl p-5 space-y-4'><div class='flex justify-between gap-3'><div><h4 id='sopsModalTitle' class='font-bold text-white'></h4><p id='sopsModalAuth' class='text-xs text-slate-400'></p></div><button id='sopsModalClose' class='text-xl text-slate-400'>×</button></div><div id='sopsModalFields' class='grid grid-cols-1 sm:grid-cols-2 gap-3'></div><p class='text-[11px] text-amber-200'>Credential disimpan terenkripsi. Status Connected hanya setelah tes provider berhasil. OAuth dan izin aplikasi tetap harus diselesaikan.</p><div class='flex justify-end gap-2'><button id='sopsCancel' class='px-3 py-2 rounded-lg panel-inset text-xs'>Batal</button><button id='sopsSave' class='px-4 py-2 rounded-lg bg-cyan-500 text-slate-950 text-xs font-bold'>Simpan terenkripsi</button></div></div></div>";
+      "<div id='sopsModal' class='hidden fixed inset-0 z-[100] bg-black/70 p-4 overflow-y-auto'><div class='max-w-2xl mx-auto mt-8 panel rounded-2xl p-5 space-y-4'><div class='flex justify-between gap-3'><div><h4 id='sopsModalTitle' class='font-bold text-white'></h4><p id='sopsModalAuth' class='text-xs text-slate-400'></p></div><button id='sopsModalClose' class='text-xl text-slate-400'>×</button></div><div id='sopsModalFields' class='grid grid-cols-1 sm:grid-cols-2 gap-3'></div><p id='sopsWebhookInfo' class='text-[10px] text-cyan-200'></p><p class='text-[11px] text-amber-200'>Credential disimpan terenkripsi. Status Connected hanya setelah tes provider berhasil. OAuth dan izin aplikasi tetap harus diselesaikan.</p><div class='flex justify-end gap-2'><button id='sopsCancel' class='px-3 py-2 rounded-lg panel-inset text-xs'>Batal</button><button id='sopsSave' class='px-4 py-2 rounded-lg bg-cyan-500 text-slate-950 text-xs font-bold'>Simpan terenkripsi</button></div></div></div>";
     main.appendChild(root);
     const $ = id => root.querySelector("#" + id);
     let active = null, selectedProvider = "", selectedConversation = "", workflows = [];
@@ -88,6 +88,12 @@
       $("sopsModalFields").innerHTML = active.fields.map(f =>
         "<label class='text-xs text-slate-300 space-y-1'><span>" + esc(f[1]) + "</span><input data-field='" + esc(f[0]) + "' type='" + (/secret|token|key/i.test(f[0]) ? "password" : "text") + "' autocomplete='new-password' placeholder='Masukkan " + esc(f[1]) + "' class='w-full px-3 py-2 rounded-lg panel-inset text-white'></label>"
       ).join("");
+      const webhookInfo = active.id === "TELEGRAM"
+        ? "Webhook URL: https://autonomous-ai-agent-system.vercel.app/api/telegram-webhook · Telegram header secret disimpan sebagai TELEGRAM_WEBHOOK_SECRET di Vault."
+        : active.id === "WHATSAPP"
+          ? "Webhook URL: https://autonomous-ai-agent-system.vercel.app/api/wa-webhook · Meta App Secret dan Verify Token digunakan untuk verifikasi webhook."
+          : "Webhook dan OAuth callback akan ditampilkan setelah adapter provider tersedia.";
+      $("sopsWebhookInfo").textContent = webhookInfo;
       $("sopsModal").classList.remove("hidden");
     }
     async function loadChannels() {
