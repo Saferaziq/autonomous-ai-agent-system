@@ -3815,21 +3815,67 @@ Lanjutkan tool berikutnya jika masih perlu, atau jawab hasil akhirnya ke Owner s
         toast(d.ok ? `Tersimpan terenkripsi: ${d.secret_key}` : (d.reason || 'Gagal simpan'), d.ok ? 'success' : 'error');
         if (d.ok) { document.getElementById('cvVal').value = ''; loadBoth(); }
       };
-      document.getElementById('socialVaultForm').onsubmit = async (ev) => {
+      document.querySelectorAll('[data-social-provider]').forEach(btn => {
+        btn.onclick = () => { state.socialSelectedProvider = btn.dataset.socialProvider; renderConnectorsPage(main); };
+      });
+      const socialForm = document.getElementById('socialProviderForm');
+      if (socialForm) socialForm.onsubmit = async (ev) => {
         ev.preventDefault();
-        const platform = document.getElementById('socialPlatform').value;
-        const key = document.getElementById('socialSecretKey').value.trim();
-        const value = document.getElementById('socialSecretValue').value;
-        const d = await callConnApi({
-          action: 'vault_save',
-          category: 'SOCIAL_MEDIA',
-          label: platform,
-          secret_key: key,
-          value
-        });
-        toast(d.ok ? `Kredensial ${platform} tersimpan terenkripsi. Koneksi belum diuji.` : (d.reason || 'Gagal menyimpan kredensial'), d.ok ? 'success' : 'error');
-        if (d.ok) { document.getElementById('socialSecretValue').value = ''; loadBoth(); }
+        const provider = SOCIAL_PROVIDER_CONFIGS.find(p => p.id === (state.socialSelectedProvider || 'META'));
+        const fields = [...socialForm.querySelectorAll('[data-social-key]')].filter(input => input.value.trim());
+        if (!fields.length) return toast('Isi minimal satu field sebelum menyimpan.', 'error');
+        for (const input of fields) {
+          const key = input.dataset.socialKey;
+          const saved = await callConnApi({ action:'vault_save', category:'SOCIAL_MEDIA', label:provider.name, secret_key:key, value:input.value.trim() });
+          if (!saved?.ok) return toast(`Gagal menyimpan ${key}: ${saved?.reason || 'unknown error'}`, 'error');
+        }
+        socialForm.reset();
+        toast(`Konfigurasi ${provider.name} tersimpan terenkripsi. Status tetap NEEDS_AUTH sampai tes provider berhasil.`, 'success');
+        loadBoth();
       };
+
+      const callSocialInbox = async (action, extra = {}) => {
+        const { data: sd } = await state.supabase.auth.getSession();
+        const token = sd?.session?.access_token;
+        if (!token) throw new Error('Login Owner diperlukan.');
+        const query = new URLSearchParams({ action, ...extra });
+        const response = await fetch('/api/social-inbox?' + query.toString(), {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || !payload.ok) throw new Error(payload.reason || payload.status || `HTTP ${response.status}`);
+        return payload.rows || [];
+      };
+      const inboxList = document.getElementById('socialInboxList');
+      const inboxDetail = document.getElementById('socialInboxDetail');
+      const loadSocialInbox = async () => {
+        if (!inboxList) return;
+        inboxList.textContent = 'Memuat percakapan dari UJANG...';
+        try {
+          const rows = await callSocialInbox('conversations');
+          if (!rows.length) {
+            inboxList.innerHTML = '<p class="text-slate-500 p-3 rounded-lg panel-inset">Belum ada percakapan yang diterima. Setelah webhook provider aktif dan event masuk tersimpan, riwayat akan muncul di sini.</p>';
+            if (inboxDetail) inboxDetail.innerHTML = '<p class="text-slate-500">Belum ada pesan tersimpan.</p>';
+            return;
+          }
+          inboxList.innerHTML = rows.map(row => `<button type="button" data-social-conversation="${escapeHtml(row.id)}" class="w-full text-left rounded-lg panel-inset p-3 hover:border-cyan-400/40 border border-transparent"><div class="flex justify-between gap-2"><strong class="text-white">${escapeHtml(row.contact_name || row.contact_external_id || 'Kontak')}</strong><span class="text-[9px] text-cyan-200">${escapeHtml(row.provider)}</span></div><p class="text-slate-400 mt-1 truncate">${escapeHtml(row.last_message_preview || 'Belum ada pesan')}</p><div class="text-[9px] text-slate-500 mt-1">${escapeHtml(row.status)} · ${Number(row.unread_count || 0)} belum dibaca · ${escapeHtml(row.last_message_at || '')}</div></button>`).join('');
+          inboxList.querySelectorAll('[data-social-conversation]').forEach(button => {
+            button.onclick = async () => {
+              if (!inboxDetail) return;
+              inboxDetail.textContent = 'Memuat riwayat pesan...';
+              try {
+                const messages = await callSocialInbox('messages', { conversation_id: button.dataset.socialConversation });
+                inboxDetail.innerHTML = messages.length ? messages.map(message => `<div class="mb-2 p-2 rounded-lg ${message.direction === 'OUTBOUND' ? 'bg-cyan-500/10 ml-5' : 'bg-slate-800/70 mr-5'}"><div class="flex justify-between gap-2 text-[9px] text-slate-400"><span>${escapeHtml(message.actor_type)} · ${escapeHtml(message.direction)}</span><span>${escapeHtml(message.delivery_status)}</span></div><p class="text-xs text-slate-200 whitespace-pre-wrap mt-1">${escapeHtml(message.body || '[' + message.message_type + ']')}</p><div class="text-[9px] text-slate-500 mt-1">${escapeHtml(message.created_at || '')}</div></div>`).join('') : '<p class="text-slate-500">Tidak ada pesan untuk percakapan ini.</p>';
+              } catch (error) { inboxDetail.textContent = error.message; }
+            };
+          });
+        } catch (error) {
+          inboxList.textContent = error.message + ' — Pastikan migration UJANG Social Ops sudah diterapkan.';
+        }
+      };
+      document.getElementById('btnSocialInboxRefresh')?.addEventListener('click', loadSocialInbox);
+      loadSocialInbox();
+
       document.getElementById('connCustomForm').onsubmit = async (ev) => {
         ev.preventDefault();
         const d = await callConnApi({
