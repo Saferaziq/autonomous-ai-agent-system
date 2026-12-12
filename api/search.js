@@ -1,4 +1,4 @@
-import { applyStrictCors, verifyOwnerSession } from '../lib/ujang/security.js';
+import { applyStrictCors, verifyOwnerSession, checkRuntimeStops } from '../lib/ujang/security.js';
 
 export default async function handler(req, res) {
   const cors = applyStrictCors(req, res, 'GET, POST, OPTIONS');
@@ -8,7 +8,17 @@ export default async function handler(req, res) {
   const auth = await verifyOwnerSession(req);
   if (!auth.ok) return res.status(auth.status).json({ ok: false, status: auth.code, reason: auth.reason });
 
-  const q = String((req.query && req.query.q) || '').trim();
+  if (!['GET','POST'].includes(req.method)) return res.status(405).json({ok:false,status:'METHOD_NOT_ALLOWED'});
+  const guard = await checkRuntimeStops({...auth,ownerId:auth.user.id});
+  if (!guard.ok) return res.status(guard.status).json({ok:false,status:guard.code,reason:guard.reason});
+  const q = String(req.query?.q || req.body?.q || '').trim();
+  if (q.length > 500 || /bearer\s|api[_ -]?key\s*[:=]|password\s*[:=]|\d{7,12}:[\w-]{30,}/i.test(q)) return res.status(400).json({ok:false,status:'INVALID_QUERY'});
+  const deadline = Date.now()+9000;
+  const timedFetch = (url,options) => {
+    const remaining=deadline-Date.now();
+    if (remaining<=0) throw new Error('Search timeout');
+    return fetch(url,{...options,signal:AbortSignal.timeout(Math.min(3000,remaining))});
+  };
   if (!q) return res.status(400).json({ ok: false, status: 'FAILED', reason: 'Query pencarian kosong.' });
 
   const ua = 'Mozilla/5.0 (compatible; UJANGSearch/1.0)';
@@ -24,17 +34,24 @@ export default async function handler(req, res) {
   const results = [];
   const pushUnique = (item) => {
     if (!item.title || !item.url || !isRelevant(item.title, item.snippet || '')) return;
+    try {
+      const u=new URL(item.url);
+      if (!['https:','http:'].includes(u.protocol) || u.username || u.password || results.length>=6) return;
+      u.hash=''; item.url=u.href;
+      item.title=cleanHtml(item.title).slice(0,240);
+      item.snippet=cleanHtml(item.snippet).slice(0,600);
+    } catch { return; }
     if (!results.some(r => r.url === item.url)) results.push(item);
   };
   const recordFailure = (provider, err) => providerDiagnostics.push({
     provider,
     outcome: 'ERROR',
     error_name: err?.name || 'Error',
-    error_message: String(err?.message || err || 'Unknown provider error').slice(0, 240)
+    error_message: 'Provider tidak merespons dengan data yang valid.'
   });
   const fetchText = async (provider, url, headers = {}) => {
     try {
-      const response = await fetch(url, { headers: { 'User-Agent': ua, ...headers } });
+      const response = await timedFetch(url, { headers: { 'User-Agent': ua, ...headers } });
       providerDiagnostics.push({ provider, http_status: response.status, outcome: response.ok ? 'HTTP_OK' : 'HTTP_ERROR' });
       if (!response.ok) return null;
       return await response.text();
@@ -50,7 +67,7 @@ export default async function handler(req, res) {
   if (cseKey && cseCx) {
     try {
       const gUrl = `https://www.googleapis.com/customsearch/v1?key=${encodeURIComponent(cseKey)}&cx=${encodeURIComponent(cseCx)}&q=${encodeURIComponent(q)}&gl=id&hl=id&num=6`;
-      const gRes = await fetch(gUrl, { headers: { 'User-Agent': ua } });
+      const gRes = await timedFetch(gUrl, { headers: { 'User-Agent': ua } });
       providerDiagnostics.push({ provider: 'google_cse', http_status: gRes.status, outcome: gRes.ok ? 'HTTP_OK' : 'HTTP_ERROR' });
       if (gRes.ok) {
         const gData = await gRes.json();
@@ -61,7 +78,7 @@ export default async function handler(req, res) {
     providerDiagnostics.push({ provider: 'google_cse', outcome: 'SKIPPED', reason: 'GOOGLE_CSE_API_KEY atau GOOGLE_CSE_CX tidak tersedia.' });
   }
 
-  const googleNews = await fetchText('google_news_rss', `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=id&gl=ID&ceid=ID:id`);
+  const googleNews = results.length >= 6 ? null : await fetchText('google_news_rss', `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=id&gl=ID&ceid=ID:id`);
   if (googleNews) {
     for (const it of googleNews.split('<item>').slice(1, 8)) {
       const title = cleanHtml((it.match(/<title>([\s\S]*?)<\/title>/i) || [])[1]);
@@ -89,7 +106,7 @@ export default async function handler(req, res) {
 
   if (results.length < 3) {
     try {
-      const ddgRes = await fetch(`https://api.duckduckgo.com/?q=${encodeURIComponent(q)}&format=json&no_html=1&skip_disambig=1`, { headers: { 'User-Agent': ua } });
+      const ddgRes = await timedFetch(`https://api.duckduckgo.com/?q=${encodeURIComponent(q)}&format=json&no_html=1&skip_disambig=1`, { headers: { 'User-Agent': ua } });
       providerDiagnostics.push({ provider: 'duckduckgo_instant_answer', http_status: ddgRes.status, outcome: ddgRes.ok ? 'HTTP_OK' : 'HTTP_ERROR' });
       if (ddgRes.ok) {
         const d = await ddgRes.json();

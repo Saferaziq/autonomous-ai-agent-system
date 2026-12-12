@@ -9,7 +9,8 @@ import {
 
 const HIGH_RISK_TOOLS = new Set([
   'gmail_draft', 'webhook_call', 'run_js_sandbox', 'click_text', 'input_text',
-  'open_app', 'create_repo', 'upsert_file'
+  'open_app', 'create_repo', 'upsert_file', 'create_task', 'update_task', 'drive_create',
+  'github_action', 'manage_skill', 'crm_action', 'handoff_task', 'save_memory', 'request_approval'
 ]);
 
 const CRITICAL_TOOLS = new Set([
@@ -73,11 +74,13 @@ export function computePayloadHash(action, args = {}) {
   return crypto.createHash('sha256').update(canonical).digest('hex');
 }
 
-export function classifyRisk(action) {
+const reads = new Set(['connector_status','supabase_query','web_search','gmail_list','gmail_read','drive_search','drive_read','browse_url']);
+export function classifyRisk(action, args = {}) {
   const a = String(action || '').trim();
   if (CRITICAL_TOOLS.has(a)) return { risk: 'CRITICAL', requireApproval: true };
   if (HIGH_RISK_TOOLS.has(a)) return { risk: 'HIGH', requireApproval: true };
-  return { risk: 'LOW', requireApproval: false };
+  if (reads.has(a) || (a === 'supabase_admin' && ['status','list_tables'].includes(args.action) && Object.keys(args).length===1)) return { risk: 'LOW', requireApproval: false };
+  return { risk: 'UNKNOWN', requireApproval: true };
 }
 
 export default async function handler(req, res) {
@@ -101,6 +104,10 @@ export default async function handler(req, res) {
     return res.status(400).json({ ok: false, status: 'BAD_REQUEST', reason: 'JSON tidak valid.' });
   }
 
+  if (!body || typeof body !== 'object' || Array.isArray(body) ||
+      (body.args !== undefined && (!body.args || typeof body.args !== 'object' || Array.isArray(body.args)))) {
+    return res.status(400).json({ok:false,allowed:false,status:'BAD_REQUEST'});
+  }
   const action = String(body.action || '').trim();
   const args = body.args || {};
   const agentId = String(body.agent_id || '').trim();
@@ -156,6 +163,12 @@ export default async function handler(req, res) {
   }
 
   // 2. Division Role-Based Access Control (Tahap 5 Agent Integration)
+  if (division !== 'MASTER' && !Object.hasOwn(DIVISION_ALLOWED_TOOLS,division)) {
+    return res.status(403).json({ok:false,allowed:false,status:'UNKNOWN_DIVISION'});
+  }
+  if (action === 'supabase_query' && !['ujang_agents','ujang_tasks','ujang_skills','ujang_projects'].includes(args.table)) {
+    return res.status(403).json({ok:false,allowed:false,status:'TABLE_NOT_ALLOWED'});
+  }
   if (division !== 'MASTER' && DIVISION_ALLOWED_TOOLS[division]) {
     if (!DIVISION_ALLOWED_TOOLS[division].has(action)) {
       await fetch(`${sbUrl}/rest/v1/ujang_audit_logs`, {
@@ -193,7 +206,8 @@ export default async function handler(req, res) {
   }
 
   // 4. Risk Evaluation & Bound Single-Use Approval Verification (aligned to live ujang_approvals)
-  const { risk, requireApproval } = classifyRisk(action);
+  const { risk, requireApproval } = classifyRisk(action,args);
+  if (risk === 'UNKNOWN') return res.status(403).json({ok:false,allowed:false,status:'UNSUPPORTED_ACTION',execution_id:executionId});
   if (!requireApproval) {
     return res.status(200).json({ ok: true, allowed: true, risk, division, requireApproval: false, execution_id: executionId, payload_hash: payloadHash });
   }
