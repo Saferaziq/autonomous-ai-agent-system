@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import { verifyMetaSignature } from '../api/social-webhook.js';
 import { readFileSync } from 'node:fs';
 
 const source = readFileSync(new URL('../api/social-webhook.js', import.meta.url), 'utf8');
@@ -33,4 +35,14 @@ test('WhatsApp delivery callbacks update message state and append deduplicated s
   assert.match(source, /WHATSAPP_DELIVERY_STATUS/);
   assert.match(source, /status:\\$\{externalMessageId\}:\\$\{state\}:\\$\{eventStamp\}/);
   assert.match(source, /delivery_status:mapped/);
+});
+
+test('Meta webhook HMAC verifier accepts only the exact signed raw body', () => {
+  const secret = 'test-meta-app-secret';
+  const raw = Buffer.from('{"object":"whatsapp_business_account","entry":[]}', 'utf8');
+  const signature = 'sha256=' + crypto.createHmac('sha256', secret).update(raw).digest('hex');
+  assert.equal(verifyMetaSignature(raw, signature, secret), true);
+  assert.equal(verifyMetaSignature(raw, signature, 'wrong-secret'), false);
+  assert.equal(verifyMetaSignature(Buffer.from(raw.toString() + ' '), signature, secret), false);
+  assert.equal(verifyMetaSignature(null, signature, secret), false);
 });
