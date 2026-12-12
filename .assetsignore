@@ -16,3 +16,9 @@ CLOUDFLARE_UJANG_SETUP.md
 
 # HRD is explicitly outside UJANG scope
 hrd.html
+
+# Server-only implementation; never publish as static assets
+/api/
+/lib/
+**/.env
+**/.env.*
