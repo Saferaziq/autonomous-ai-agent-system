@@ -27,7 +27,7 @@ function containsCredential(value, depth = 0) {
   }
   return false;
 }
-function validateDefinition(definition) {
+export function validateDefinition(definition) {
   if (!definition || typeof definition !== 'object' || Array.isArray(definition)) return 'Workflow definition harus berupa objek.';
   const nodes = definition.nodes;
   const edges = definition.edges;
