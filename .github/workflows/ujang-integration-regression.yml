@@ -326,6 +326,27 @@ jobs:
         env:
           WRANGLER_SEND_METRICS: 'false'
 
+      - name: Smoke test local Cloudflare Workers runtime
+        timeout-minutes: 5
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -eu
+          npx --yes wrangler@4.54.0 dev --local --ip 127.0.0.1 --port 8791 --var UJANG_NATIVE_AI_ENABLED:true --var UJANG_NATIVE_RUNTIME_ENABLED:true --var UJANG_NATIVE_CONNECTORS_ENABLED:true > /tmp/ujang-worker-runtime.log 2>&1 &
+          worker_pid=$!
+          trap 'kill "$worker_pid" 2>/dev/null || true; tail -n 60 /tmp/ujang-worker-runtime.log' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8791/ujang.html -o /tmp/ujang-runtime-page.html; then break; fi
+            sleep 2
+          done
+          test -s /tmp/ujang-runtime-page.html
+          for endpoint in ai agent-runtime connectors; do
+            code=$(curl -sS -o /tmp/ujang-runtime-response.json -w '%{http_code}' "http://127.0.0.1:8791/api/$endpoint")
+            test "$code" = 503
+            node -e "require('node:assert/strict').equal(JSON.parse(require('node:fs').readFileSync('/tmp/ujang-runtime-response.json','utf8')).status,'SAFE_MODE')"
+          done
+          echo 'PASS local Workers assets and native fail-closed routing'
+
   browser:
     runs-on: ubuntu-24.04
     steps:
