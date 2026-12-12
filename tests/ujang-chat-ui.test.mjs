@@ -106,9 +106,11 @@ test('conversation history restores server messages and sanitizes assistant outp
   assert.match(rootHtml, /await flushChatOutbox\(\)/);
 });
 
-test('chat cache is cleared when a different authenticated user signs in', () => {
-  assert.match(rootHtml, /if \(previousUserId !== user\.id\)/);
-  assert.match(rootHtml, /safeStorageSet\('ujang_chat_history', '\[\]'\)/);
+test('chat history loads from an owner-scoped cache after authentication', () => {
+  assert.match(rootHtml, /function chatHistoryStorageKey\(\)/);
+  assert.match(rootHtml, /safeStorageGet\(chatHistoryStorageKey\(\), '\[\]'\)/);
+  assert.match(rootHtml, /state\.chatHistory = Array\.isArray\(parsed\) \? parsed : \[\]/);
+  assert.doesNotMatch(rootHtml, /safeStorageGet\('ujang_chat_history'\)/);
 });
 
 
