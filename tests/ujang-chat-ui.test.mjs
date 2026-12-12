@@ -89,3 +89,24 @@ test('assistant persistence and bubble rendering sanitize tool-shaped output', (
   assert.match(rootHtml, /const displayText = safeAssistantChatText\(m\.text\)/);
   assert.match(rootHtml, /function safeAssistantChatText\(value\)/);
 });
+
+
+test('conversation persistence uses owner-scoped outbox and idempotent server upsert', () => {
+  assert.match(rootHtml, /function chatOutboxStorageKey\(\)/);
+  assert.match(rootHtml, /ujang_chat_outbox_\$\{state\.user\.id\}/);
+  assert.match(rootHtml, /idempotency_key: item\.id/);
+  assert.match(rootHtml, /onConflict: 'owner_id,idempotency_key', ignoreDuplicates: true/);
+  assert.match(rootHtml, /for \(let attempt = 1; attempt <= 3; attempt\+\+\)/);
+});
+
+test('conversation history restores server messages and sanitizes assistant output', () => {
+  assert.match(rootHtml, /async function loadLatestUjangConversation\(\)/);
+  assert.match(rootHtml, /safeAssistantChatText\(m\.content\)/);
+  assert.match(rootHtml, /await loadLatestUjangConversation\(\)/);
+  assert.match(rootHtml, /await flushChatOutbox\(\)/);
+});
+
+test('chat cache is cleared when a different authenticated user signs in', () => {
+  assert.match(rootHtml, /if \(previousUserId !== user\.id\)/);
+  assert.match(rootHtml, /safeStorageSet\('ujang_chat_history', '\[\]'\)/);
+});
