@@ -106,17 +106,45 @@
           const account = connected.get(p.id), hasCred = p.fields.some(f => saved.has("SOCIAL_" + p.id + "_" + f[0].toUpperCase()));
           const status = account ? account.connection_status : (hasCred ? "SAVED — NOT TESTED" : "NOT_CONFIGURED");
           const statusColor = status === "CONNECTED" ? "text-emerald-300" : "text-amber-300";
-          return "<article class='panel-inset rounded-xl p-3 space-y-2'><div class='flex justify-between gap-2'><div><div class='font-bold text-white text-sm'>" + esc(p.name) + "</div><div class='text-[10px] text-slate-400 mt-1'>" + esc(p.auth) + "</div></div><span class='text-[9px] font-bold " + statusColor + "'>" + esc(status) + "</span></div><div class='text-[10px] text-slate-500'>" + (account ? "Account: " + esc(account.account_name || account.external_account_id) : "Belum ada akun terverifikasi") + "</div><div class='flex gap-2'><button data-config='" + p.id + "' class='flex-1 px-2 py-2 rounded-lg bg-cyan-500/10 border border-cyan-500/20 text-cyan-200 text-[10px] font-bold'>Configure</button><button data-inbox='" + p.id + "' class='flex-1 px-2 py-2 rounded-lg panel-inset text-slate-300 text-[10px]'>Inbox</button></div></article>";
+          return "<article class='panel-inset rounded-xl p-3 space-y-2'><div class='flex justify-between gap-2'><div><div class='font-bold text-white text-sm'>" + esc(p.name) + "</div><div class='text-[10px] text-slate-400 mt-1'>" + esc(p.auth) + "</div></div><span class='text-[9px] font-bold " + statusColor + "'>" + esc(status) + "</span></div><div class='text-[10px] text-slate-500'>" + (account ? "Account: " + esc(account.account_name || account.external_account_id) : "Belum ada akun terverifikasi") + "</div><div class='grid grid-cols-3 gap-1.5'><button data-config='" + p.id + "' class='px-2 py-2 rounded-lg bg-cyan-500/10 border border-cyan-500/20 text-cyan-200 text-[10px] font-bold'>Configure</button><button data-test='" + p.id + "' class='px-2 py-2 rounded-lg panel-inset text-emerald-300 text-[10px]'>Test</button><button data-inbox='" + p.id + "' class='px-2 py-2 rounded-lg panel-inset text-slate-300 text-[10px]'>Inbox</button></div></article>";
         }).join("");
         root.querySelectorAll("[data-config]").forEach(b => b.onclick = () => openConfig(b.dataset.config));
+        root.querySelectorAll("[data-test]").forEach(b => b.onclick = () => testProvider(b.dataset.test));
         root.querySelectorAll("[data-inbox]").forEach(b => b.onclick = () => { selectedProvider = b.dataset.inbox; tab("inbox"); });
       } catch (e) { $("sopsChannels").innerHTML = "<p class='text-xs text-rose-300'>" + esc(e.message) + "</p>"; }
+    }
+    async function testProvider(id) {
+      const bearer = await token();
+      if (!bearer) return toast("Login Owner diperlukan.", "error");
+      const button = root.querySelector("[data-test='" + id + "']");
+      if (button) { button.disabled = true; button.textContent = "Testing..."; }
+      try {
+        const response = await fetch("/api/connectors", {
+          method:"POST", headers:{"Content-Type":"application/json","Authorization":"Bearer " + bearer},
+          body:JSON.stringify({action:"social_test",provider:id})
+        });
+        const result = await response.json().catch(() => ({}));
+        if (result.status === "CONNECTED") toast(id + " terhubung: " + (result.account?.account_name || "akun terverifikasi"), "success");
+        else toast(id + ": " + (result.reason || result.status || "belum terverifikasi"), "error");
+        await loadChannels();
+      } catch (e) { toast(e.message, "error"); }
+      finally { if (button) { button.disabled = false; button.textContent = "Test"; } }
     }
     async function saveConfig() {
       if (!active) return;
       const inputs = Array.from($("sopsModalFields").querySelectorAll("[data-field]"));
       const values = inputs.map(i => ({key:i.dataset.field,value:i.value.trim()})).filter(x => x.value);
-      if (!values.length) return toast("Isi minimal satu credential.", "error");
+      const required = {
+        FACEBOOK:["page_access_token","page_id"], INSTAGRAM:["page_access_token","business_account_id"],
+        WHATSAPP:["access_token","phone_number_id"], TIKTOK:["client_key","client_secret"],
+        LINKEDIN:["client_id","client_secret"], YOUTUBE:["client_id","client_secret"],
+        TELEGRAM:["bot_token"], X:["api_key","api_secret","access_token","access_token_secret"],
+        GOOGLE_BUSINESS_PROFILE:["client_id","client_secret"], PINTEREST:["app_id","app_secret"]
+      }[active.id] || [];
+      const present = new Set(values.map(x => x.key));
+      const missing = required.filter(key => !present.has(key));
+      if (missing.length) return toast("Field wajib belum diisi: " + missing.join(", "), "error");
+      if (!values.length) return toast("Isi credential terlebih dahulu.", "error");
       const button = $("sopsSave"); button.disabled = true; button.textContent = "Menyimpan...";
       try {
         for (const item of values) await vaultSave({label:active.id,secret_key:"SOCIAL_" + active.id + "_" + item.key.toUpperCase(),value:item.value});
