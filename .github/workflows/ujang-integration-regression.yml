@@ -125,6 +125,9 @@ jobs:
           }
           const base={action:'analyze_photo',mime:'image/png',data:Buffer.from([137,80,78,71,13,10,26,10]).toString('base64'),prompt:'Analisis'};
           assert.deepEqual(await run(base),{code:200,calls:1});
+          assert.deepEqual(await run({...base,mime:'audio/wav',data:Buffer.from('RIFF0000WAVE').toString('base64')}),{code:200,calls:1});
+          assert.deepEqual(await run({...base,mime:'audio/mpeg',data:Buffer.from('ID3fixture').toString('base64')}),{code:200,calls:1});
+          for(const mime of ['audio/wav','audio/mpeg']) assert.deepEqual(await run({...base,mime}),{code:400,calls:0});
           assert.deepEqual(await run({...base,mime:'application/pdf',data:Buffer.from('%PDF-1.7').toString('base64')}),{code:200,calls:1});
           assert.deepEqual(await run({...base,mime:'application/pdf'}),{code:400,calls:0});
           assert.deepEqual(await run({...base,mime:'image/jpeg'}),{code:400,calls:0});
