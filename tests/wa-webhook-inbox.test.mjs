@@ -28,10 +28,11 @@ const payload = {
 
 test("WhatsApp webhook rejects invalid signatures before database access", async () => {
   const originalFetch=globalThis.fetch;
-  const old={META_APP_SECRET:process.env.META_APP_SECRET,SUPABASE_URL:process.env.SUPABASE_URL,SUPABASE_PROJECT_REF:process.env.SUPABASE_PROJECT_REF};
+  const keys=["META_APP_SECRET","SUPABASE_URL","SUPABASE_PROJECT_REF","SUPABASE_SERVICE_ROLE_KEY","UJANG_OWNER_USER_ID"]; const old=Object.fromEntries(keys.map(k=>[k,process.env[k]]));
   process.env.META_APP_SECRET="meta-test-secret";
   process.env.SUPABASE_URL="https://lhqinxxgwsrduzdcxpox.supabase.co";
   process.env.SUPABASE_PROJECT_REF="lhqinxxgwsrduzdcxpox";
+  process.env.SUPABASE_SERVICE_ROLE_KEY="service-test"; process.env.UJANG_OWNER_USER_ID=owner;
   let calls=0; globalThis.fetch=async()=>{calls++;throw new Error("database must not be called");};
   try {
     const raw=Buffer.from(JSON.stringify(payload)); const res=resStub();
