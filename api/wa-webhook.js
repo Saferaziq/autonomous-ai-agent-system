@@ -131,12 +131,17 @@ async function updateDeliveryStatus({ sbUrl, serviceKey, ownerId, accountId, sta
 }
 
 export default async function handler(req, res) {
-  const verifyToken = String(process.env.WA_VERIFY_TOKEN || '').trim();
   if (req.method === 'GET') {
+    if (!validTarget()) return json(res, 503, { ok:false, status:'DATABASE_TARGET_NOT_ALLOWED' });
+    const serviceKey = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    const ownerId = String(process.env.UJANG_OWNER_USER_ID || '').trim();
+    const sbUrl = String(process.env.SUPABASE_URL || '').trim();
+    if (!serviceKey || !ownerId) return json(res, 503, { ok:false, status:'MISSING_CONFIG' });
+    const verifyToken = String(process.env.WA_VERIFY_TOKEN || await vaultSecret(sbUrl,serviceKey,ownerId,'SOCIAL_WHATSAPP_VERIFY_TOKEN')).trim();
     const mode = req.query?.['hub.mode'];
     const token = req.query?.['hub.verify_token'];
     const challenge = req.query?.['hub.challenge'];
-    if (!verifyToken) return json(res, 503, { ok:false, status:'MISSING_CONFIG', reason:'WA_VERIFY_TOKEN belum dikonfigurasi.' });
+    if (!verifyToken) return json(res, 503, { ok:false, status:'MISSING_CONFIG', reason:'Webhook Verify Token belum disimpan di Vault.' });
     if (mode === 'subscribe' && token === verifyToken) return res.status(200).send(String(challenge || ''));
     return json(res, 403, { ok:false, status:'FORBIDDEN' });
   }
