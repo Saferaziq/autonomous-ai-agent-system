@@ -75,6 +75,7 @@ test("worker reclaims an expired lease and stores AI output as UNVERIFIED", asyn
       if (table === "ujang_connector_runtime_controls") return json([{ master_stop: false }]);
       if (table === "ujang_agents") return json([]);
       if (table === "ujang_worker_heartbeats") return new Response(null, { status: 201 });
+      if (table === "ujang_agent_events" && method === "POST") return new Response(null, { status: 201 });
       if (table === "ujang_tasks" && method === "GET") return json([{
         id: "task-test-001", title: "Test lease recovery",
         objective: "Verify stale task can be reclaimed", owner_id: "owner-test",
@@ -114,6 +115,9 @@ test("worker reclaims an expired lease and stores AI output as UNVERIFIED", asyn
     assert.equal(save.body.completed_at, null);
     assert.equal(save.body.locked_by, null);
     assert.equal(save.body.lease_expires_at, null);
+    const traceEvents = calls.filter(call => call.url.pathname.endsWith("/ujang_agent_events") && call.method === "POST").map(call => call.body);
+    assert.deepEqual(traceEvents.map(event => event.event_type), ["TASK_RECEIVED", "AGENT_STARTED", "TASK_BLOCKED"]);
+    assert.ok(traceEvents.every(event => event.correlation_id && event.task_id === "task-test-001"));
   } finally {
     globalThis.fetch = originalFetch;
   }
