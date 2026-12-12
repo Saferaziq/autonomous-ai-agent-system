@@ -1395,6 +1395,7 @@
       conversationId: null,
       conversationPromise: null,
       chatPersistencePromise: null,
+      thinkingRoad: null,
       chatStyle: 'santai',
       opMode: 'agent',
       voiceReply: true,
@@ -1411,6 +1412,56 @@
         backupModel: 'llama-3.3-70b-versatile'
       }
     };
+
+    const THINKING_ROAD_STEPS = [
+      { id: 'received', label: 'Instruksi diterima', description: 'Permintaan Owner masuk ke antrean UJANG.' },
+      { id: 'processing', label: 'Memproses permintaan', description: 'UJANG sedang memproses konteks dan instruksi.' },
+      { id: 'tool', label: 'Menjalankan proses', description: 'Tool atau layanan dijalankan bila memang diperlukan.' },
+      { id: 'synthesis', label: 'Menyiapkan jawaban', description: 'Hasil dirapikan sebelum ditampilkan.' }
+    ];
+
+    function renderThinkingRoadHtml() {
+      const road = state.thinkingRoad;
+      if (!road?.active) return '';
+      const currentIndex = Math.max(0, THINKING_ROAD_STEPS.findIndex(step => step.id === road.stage));
+      return `
+        <section id="ujangThinkingRoad" class="mx-auto w-full max-w-2xl rounded-xl border border-cyan-400/20 bg-cyan-400/[0.045] p-3" role="status" aria-live="polite" aria-label="Status proses UJANG">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="relative flex h-2.5 w-2.5 shrink-0"><span class="absolute inline-flex h-full w-full rounded-full bg-cyan-300 opacity-60 animate-ping"></span><span class="relative inline-flex h-2.5 w-2.5 rounded-full bg-cyan-300"></span></span>
+              <span class="text-[11px] font-semibold text-cyan-200">UJANG sedang bekerja</span>
+            </div>
+            <span class="text-[9px] font-mono text-slate-400">PROGRESS</span>
+          </div>
+          <div class="grid grid-cols-4 gap-1.5">
+            ${THINKING_ROAD_STEPS.map((step, index) => {
+              const done = index < currentIndex;
+              const active = index === currentIndex;
+              const color = done ? 'bg-emerald-400' : active ? 'bg-cyan-300' : 'bg-slate-700';
+              const labelColor = done ? 'text-emerald-300' : active ? 'text-cyan-200' : 'text-slate-500';
+              return `<div class="min-w-0"><div class="h-1 rounded-full ${color} mb-1.5"></div><div class="text-[9px] leading-tight ${labelColor}">${step.label}</div></div>`;
+            }).join('')}
+          </div>
+          <p class="mt-2 text-[10px] leading-relaxed text-slate-400">${escapeHtml(road.detail || THINKING_ROAD_STEPS[currentIndex].description)}</p>
+        </section>`;
+    }
+
+    function setThinkingRoad(stage, detail = '') {
+      state.thinkingRoad = { active: true, stage, detail: String(detail || '') };
+      const existing = document.getElementById('ujangThinkingRoad');
+      if (existing) existing.outerHTML = renderThinkingRoadHtml();
+      else {
+        const messages = document.getElementById('chatMessages');
+        if (messages) messages.insertAdjacentHTML('beforeend', renderThinkingRoadHtml());
+      }
+      const messages = document.getElementById('chatMessages');
+      if (messages) messages.scrollTop = messages.scrollHeight;
+    }
+
+    function finishThinkingRoad() {
+      state.thinkingRoad = null;
+      document.getElementById('ujangThinkingRoad')?.remove();
+    }
 
     function ujangConfirm(title, message, confirmLabel = 'Ya, Lanjutkan', danger = true) {
       return new Promise((resolve) => {
@@ -2594,6 +2645,7 @@
                 <p>Berikan instruksi untuk strategi bisnis, pemasaran, prospek, proyek klien, operasional agen, dan evaluasi perusahaan.</p>
               </div>` :
               state.chatHistory.map(formatBubbleHtml).join('')}
+            ${renderThinkingRoadHtml()}
           </div>
           <div class="p-3 bg-[#080a0f]/90 border-t border-white/[0.07] space-y-2.5">
             <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
@@ -2677,11 +2729,14 @@
         const inp = document.getElementById('chatInput');
         const prompt = inp.value.trim();
         if (!prompt) return;
+        if (state.thinkingRoad?.active) { toast('UJANG masih memproses permintaan sebelumnya.', 'info'); return; }
         inp.value = '';
         pushChat('user', prompt);
+        setThinkingRoad('received', 'Instruksi diterima. UJANG sedang menyiapkan proses.');
         renderChat(main);
 
         const intent = detectCommandIntent(prompt);
+        setThinkingRoad('processing', intent.type === 'AI_CHAT' ? 'Memproses konteks dan menyiapkan langkah kerja.' : 'Menjalankan perintah internal yang diminta.');
         if (intent.type === 'MEMORY_ADD') {
           if (!state.schemaReady) {
             pushChat('assistant', '[BLOCKED] Database UJANG belum siap.' );
@@ -2696,6 +2751,7 @@
               pushChat('assistant', `[VERIFIED] Memori tersimpan atau sudah ada: "${intent.raw}"` );
             }
           }
+          finishThinkingRoad();
           renderChat(main);
           return;
         }
@@ -2731,6 +2787,7 @@
               }
             }
           }
+          finishThinkingRoad();
           renderChat(main);
           return;
         }
@@ -2750,6 +2807,7 @@
             await refreshAllData();
             pushChat('assistant', `[WAITING APPROVAL] Permintaan persetujuan dicatat di Approval Center (tab Tasks → Approvals): "${intent.raw}"` );
           }
+          finishThinkingRoad();
           renderChat(main);
           return;
         }
@@ -2775,17 +2833,22 @@
               pushChat('assistant', `[VERIFIED] Agen baru berhasil dibuat & aktif: ${code} — ${intent.raw}. Cek di tab Registry.` );
             }
           }
+          finishThinkingRoad();
           renderChat(main);
           return;
         }
 
         try {
+          setThinkingRoad('processing', 'UJANG sedang memproses permintaan dengan AI.');
           const reply = await callAiProvider(prompt);
+          setThinkingRoad('synthesis', 'Pemrosesan selesai. UJANG sedang menyiapkan jawaban.');
           pushChat('assistant', reply );
           await logAudit('COMMAND', prompt.slice(0, 120), 'VERIFIED');
+          finishThinkingRoad();
           renderChat(main);
         } catch (err) {
           pushChat('assistant', `FAILED: ${err.message}` );
+          finishThinkingRoad();
           renderChat(main);
         }
       };
@@ -2937,9 +3000,11 @@ Jika sudah selesai atau cukup menjawab langsung, balas langsung dengan teks bias
         if (upd.ok) taskUpdated = true;
         return upd;
       };
+      setThinkingRoad('processing', 'Menganalisis konteks permintaan dan memilih jalur kerja.');
       setAgentLiveStatus('ujang', true, 'Memproses: ' + prompt.slice(0, 60));
       try {
       for (let step = 0; step < 8; step++) {
+        setThinkingRoad('processing', step === 0 ? 'Memproses instruksi dan konteks percakapan.' : 'Melanjutkan proses berdasarkan hasil langkah sebelumnya.');
         const raw = (await runRawAiOnce(agentSys, convoPrompt, state.chatHistory)).trim();
         const parsedResponse = parseAgentToolResponse(raw);
         if (parsedResponse.kind === 'invalid_tool') {
@@ -2949,6 +3014,7 @@ Jika sudah selesai atau cukup menjawab langsung, balas langsung dengan teks bias
           return safeMessage;
         }
         if (parsedResponse.kind !== 'tool') {
+          setThinkingRoad('synthesis', 'Memeriksa hasil dan menyusun jawaban akhir.');
           let finalOut = trace.length ? `${trace.join('\n')}\n\n${raw}` : raw;
           if (trace.length > 0 && !drivePdfCreated && state.autoPdfDrive) {
             const autoPdf = await autoExportTaskPdfToDrive(prompt, raw, trace);
@@ -2972,6 +3038,7 @@ Jika sudah selesai atau cukup menjawab langsung, balas langsung dengan teks bias
         try {
           const call = parsedResponse.call;
           const agHint = mapToolToAgentHint(call.tool);
+          setThinkingRoad('tool', 'Menjalankan layanan: ' + call.tool);
           setAgentLiveStatus(agHint, true, 'Menjalankan ' + call.tool);
           const toolRes = await executeAgentTool(call.tool, call.args || {});
           setAgentLiveStatus(agHint, false, 'Selesai ' + call.tool);
