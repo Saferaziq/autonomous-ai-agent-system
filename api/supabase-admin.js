@@ -1,6 +1,6 @@
-import { applyStrictCors, verifyOwnerSession, checkRuntimeStops, safeHashEqual } from './_security.js';
+import { applyStrictCors, verifyOwnerSession, checkRuntimeStops, safeHashEqual } from '../lib/ujang/security.js';
 import crypto from 'node:crypto';
-import { normalizeProviderError } from './provider-error.js';
+import { normalizeProviderError } from '../lib/ujang/provider-error.js';
 
 const ALLOWED_READ_TABLES = new Set([
   'ujang_settings', 'ujang_tasks', 'ujang_memory', 'ujang_agents', 'ujang_skills',

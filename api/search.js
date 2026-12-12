@@ -1,4 +1,4 @@
-import { applyStrictCors, verifyOwnerSession } from './_security.js';
+import { applyStrictCors, verifyOwnerSession } from '../lib/ujang/security.js';
 
 export default async function handler(req, res) {
   const cors = applyStrictCors(req, res, 'GET, POST, OPTIONS');

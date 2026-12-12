@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { send, authenticate, adminFetch, audit } from './_ujang-auth.js';
+import { send, authenticate, adminFetch, audit } from '../lib/ujang/auth.js';
 
 function decryptVaultSecret(secretRow) {
   const masterKey = process.env.UJANG_VAULT_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
