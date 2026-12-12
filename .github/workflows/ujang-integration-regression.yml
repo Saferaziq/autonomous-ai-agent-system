@@ -244,6 +244,11 @@ jobs:
               const run=(name,bytes)=>page.evaluate(async({name,bytes})=>extractOfficeText(new File([new Uint8Array(bytes)],name)),{name,bytes:[...bytes]});
               assert.equal(await run('test.docx',fs.readFileSync('/tmp/test.docx')),'UJANG test');
               assert.match(await run('test.xlsx',fs.readFileSync('/tmp/test.xlsx')),/A1: 42/);
+              const inventory=JSON.parse(await run('test.zip',fs.readFileSync('/tmp/test.docx')));
+              assert.equal(inventory.name,'word/document.xml');
+              assert(inventory.declared_bytes>0);
+              assert.equal(inventory.encrypted,false);
+              await assert.rejects(run('bad.zip',Buffer.from('bad')),/tidak valid/);
               await assert.rejects(run('macro.docx',fs.readFileSync('/tmp/macro.docx')),/tidak didukung/);
               await assert.rejects(run('bad.docx',Buffer.from('bad')),/tidak valid/);
               console.log('PASS Office ZIP/XML extraction and rejection fixtures');
