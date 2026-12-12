@@ -101,6 +101,38 @@ jobs:
           assert((await run([file('a.txt','a'.repeat(7000)),file('b.txt','b'.repeat(7000))])).error);
           console.log('PASS text attachment validation fixtures');
           JS
+      - name: Verify multimodal backend route
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import vm from 'node:vm';
+          import assert from 'node:assert/strict';
+          const src=fs.readFileSync('api/ai.js','utf8');
+          const start=src.indexOf("  if (body.action === 'analyze_photo')");
+          const end=src.indexOf('  if (body.prompt',start);
+          assert(start>=0 && end>start);
+          async function run(body,key='fixture',providerOk=true){
+            let calls=0;
+            const ctx=vm.createContext({body,Buffer,c:{},user:{id:'fixture'},res:{},send:(_,code,data)=>({code,...data}),resolveProviderKey:async()=>key,fetch:async(url,opts)=>{
+              calls++;
+              assert(url.startsWith('https://generativelanguage.googleapis.com/'));
+              const payload=JSON.parse(opts.body);
+              assert.equal(payload.contents[0].parts[1].inlineData.data,body.data);
+              return {ok:providerOk,json:async()=>({candidates:[{content:{parts:[{text:'fixture answer'}]}}]})};
+            }});
+            const result=await vm.runInContext('(async()=>{'+src.slice(start,end)+'})()',ctx);
+            return {code:result.code,calls};
+          }
+          const base={action:'analyze_photo',mime:'image/png',data:Buffer.from([137,80,78,71,13,10,26,10]).toString('base64'),prompt:'Analisis'};
+          assert.deepEqual(await run(base),{code:200,calls:1});
+          assert.deepEqual(await run({...base,mime:'image/jpeg'}),{code:400,calls:0});
+          assert.deepEqual(await run({...base,data:'!!!'}),{code:400,calls:0});
+          assert.deepEqual(await run({...base,prompt:''}),{code:400,calls:0});
+          assert.deepEqual(await run({...base,data:'A'.repeat(2800001)}),{code:400,calls:0});
+          assert.deepEqual(await run(base,''),{code:503,calls:0});
+          assert.deepEqual(await run(base,'fixture',false),{code:502,calls:1});
+          console.log('PASS seven isolated photo route scenarios');
+          JS
       - name: Check inline JavaScript syntax
         run: |
           python3 - <<'PY'
