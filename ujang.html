@@ -1429,8 +1429,7 @@ body[data-nf-theme="light"] #mainContent .ujang-assistant-bubble :is(p,li,strong
             return fail('FAILED','Riwayat Telegram belum dapat diverifikasi.',{http_status:response.status});
           return {ok:true,status:'VERIFIED',execution_id,http_status:response.status,scope:data.scope,
             latest_inbound_at:data.latest_inbound_at,latest_dashboard_reply_at:data.latest_dashboard_reply_at,
-            latest_dashboard_reply_status:data.latest_dashboard_reply_status,
-            latest_replyable_message:data.latest_replyable_message};
+            latest_dashboard_reply_status:data.latest_dashboard_reply_status};
         }
         if (tool === 'supabase_admin') {
           const response = await fetch('/api/supabase-admin',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+sessionData.session.access_token},body:JSON.stringify({action:args.action})});
@@ -3195,8 +3194,7 @@ async function loadDashboardData(client, ownerId, doc = document) {
               reply='Aktivitas Telegram UJANG\nPesan masuk terakhir: '+localTime(result.latest_inbound_at)
                 +'\nBalasan dashboard terakhir: '+localTime(result.latest_dashboard_reply_at)
                 +'\nStatus balasan dashboard: '+(result.latest_dashboard_reply_status || 'Belum tercatat')
-                +(result.latest_replyable_message ? '\nPesan yang dapat dibalas: '+result.latest_replyable_message.update_id
-                  +' · Bot '+result.latest_replyable_message.bot_id : '')
+                
                 +'\nID '+result.execution_id;
             }
             if (tool==='connector_status' && result.ok) reply='Sesi Owner dan Policy Gate merespons. Koneksi eksternal belum diuji. ID '+result.execution_id;

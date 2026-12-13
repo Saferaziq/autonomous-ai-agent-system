@@ -17,7 +17,7 @@ test('Telegram status is read-only, Owner scoped, and discloses no message bodie
     assert.equal(u.searchParams.get('owner_id'),'eq.'+id);
     requested.push(u.pathname);
     const isReply=u.pathname.endsWith('ujang_telegram_replies');
-    assert.equal(u.searchParams.get('select'),isReply?'created_at,status':'created_at,bot_id,update_id,private_chat_id');
+    assert.equal(u.searchParams.get('select'),isReply?'created_at,status':'created_at');
     return Response.json([{created_at:'2026-12-13T10:00:00Z',status:'SENT',text:'private'}]);
   });
   const response={setHeader(){},status(code){this.code=code;return this;},json(body){this.body=body;}};
