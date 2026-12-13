@@ -35,14 +35,15 @@ test('Telegram registration validates the Owner session through the existing own
     const url = String(input);
     seen.push(url);
     if (url === 'https://lhqinxxgwsrduzdcxpox.supabase.co/rest/v1/ujang_settings?select=owner_id&owner_id=eq.'+owner) {
+      assert.equal(init.headers.apikey, 'fixture-service-key');
       assert.equal(init.headers.Authorization, 'Bearer fixture-owner-session');
       return new Response(null, { status: 308, headers: { Location: '/rest/v1/ujang_settings/?select=owner_id&owner_id=eq.'+owner } });
     }
     if (url === 'https://lhqinxxgwsrduzdcxpox.supabase.co/rest/v1/ujang_settings/?select=owner_id&owner_id=eq.'+owner)
       return response(200, [{ owner_id: owner }]);
-    if (url.includes('/rest/v1/ujang_settings?select=emergency_stopped')) return response(200, [{ emergency_stopped: false }]);
-    if (url.includes('/rest/v1/ujang_connector_runtime_controls?')) return response(200, [{ master_stop: false }]);
-    if (url.includes('/rest/v1/ujang_secrets_vault?')) return response(200, [row]);
+    if (url.includes('/rest/v1/ujang_settings?select=emergency_stopped')) { assert.deepEqual(init.headers, { apikey:'fixture-service-key', 'Content-Type':'application/json' }); return response(200, [{ emergency_stopped: false }]); }
+    if (url.includes('/rest/v1/ujang_connector_runtime_controls?')) { assert.deepEqual(init.headers, { apikey:'fixture-service-key', 'Content-Type':'application/json' }); return response(200, [{ master_stop: false }]); }
+    if (url.includes('/rest/v1/ujang_secrets_vault?')) { assert.deepEqual(init.headers, { apikey:'fixture-service-key', 'Content-Type':'application/json' }); return response(200, [row]); }
     if (url.startsWith('https://api.telegram.org/')) {
       telegramCalls.push(url);
       return response(401, { ok: false, description: 'Unauthorized' });

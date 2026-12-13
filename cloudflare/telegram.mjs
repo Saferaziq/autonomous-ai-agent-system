@@ -23,7 +23,8 @@ export async function telegram(request, env, fetcher = fetch) {
     const {redirect = 'error', signal = AbortSignal.timeout(10000), ...options} = init;
     return fetcher(url, {...options, redirect, signal});
   };
-  const headers = {apikey:key, Authorization:'Bearer '+key, 'Content-Type':'application/json'};
+  // Supabase sb_secret_ API keys are not JWTs: send them only as apikey. Owner RLS checks use the Owner JWT separately.
+  const headers = {apikey:key, 'Content-Type':'application/json'};
   const read = async path => {
     const response = await upstream(database+'/rest/v1/'+path, {headers});
     if (!response.ok) throw Error('DATABASE_UNAVAILABLE');
