@@ -6,7 +6,7 @@ const html = readFileSync(new URL('../ujang.html', import.meta.url), 'utf8');
 const api = readFileSync(new URL('../api/social-inbox.js', import.meta.url), 'utf8');
 
 test('social integration UI exposes platform-specific credential schemas', () => {
-  for (const provider of ['META','WHATSAPP','TIKTOK','LINKEDIN','YOUTUBE','TELEGRAM','X','GOOGLE_BUSINESS_PROFILE','PINTEREST']) {
+  for (const provider of ['META','FACEBOOK','INSTAGRAM','WHATSAPP','TIKTOK','LINKEDIN','YOUTUBE','TELEGRAM','X','THREADS','DISCORD','GMAIL','GOOGLE_BUSINESS_PROFILE','PINTEREST']) {
     assert.match(html, new RegExp(`id:'${provider}'`));
   }
   assert.match(html, /data-social-key/);
