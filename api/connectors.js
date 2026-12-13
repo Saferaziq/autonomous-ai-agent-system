@@ -1,6 +1,4 @@
 import crypto from 'node:crypto';
-import { TELEGRAM_SEND_ACTION, telegramReplyArgs, telegramReplyHash } from '../lib/ujang/telegram-reply.js';
-import { registerTelegram } from '../lib/ujang/telegram-registration.js';
 import { applyStrictCors, verifyOwnerSession, checkRuntimeStops } from '../lib/ujang/security.js';
 
 function getVaultCipherKey() {
@@ -93,65 +91,21 @@ export default async function handler(req, res) {
   const headers = { apikey: sbAnon, Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' };
 
   try {
-    if (action === 'telegram_prepare_reply') {
-      if (req.method !== 'POST') return res.status(405).json({ok:false,status:'POST_REQUIRED'});
-      const args = telegramReplyArgs(body);
-      if (!args) return res.status(400).json({ok:false,status:'INVALID_REPLY'});
-      const params = new URLSearchParams({select:'private_chat_id',owner_id:'eq.'+user.id,
-        bot_id:'eq.'+args.bot_id,update_id:'eq.'+args.update_id,limit:'1'});
-      const target = await fetch(`${sbUrl}/rest/v1/ujang_telegram_events?${params}`, {headers,redirect:'error'});
-      if (!target.ok) return res.status(503).json({ok:false,status:'REPLY_TARGET_READ_FAILED'});
-      const [incoming] = await target.json();
-      if (!incoming?.private_chat_id) return res.status(404).json({ok:false,status:'REPLY_TARGET_UNAVAILABLE'});
-      const saved = await fetch(`${sbUrl}/rest/v1/ujang_approvals?select=id`, {
-        method:'POST', headers:{...headers,Prefer:'return=representation'}, redirect:'error',
-        body:JSON.stringify({owner_id:user.id,requester:'UJANG TELEGRAM',action_summary:JSON.stringify(args),
-          action_type:TELEGRAM_SEND_ACTION,payload_hash:telegramReplyHash(args),risk_level:'HIGH',
-          status:'WAITING APPROVAL',expires_at:new Date(Date.now()+15*60*1000).toISOString()})
-      });
-      const rows = await saved.json().catch(()=>[]);
-      if (!saved.ok || !Array.isArray(rows) || !rows[0]?.id)
-        return res.status(503).json({ok:false,status:'APPROVAL_SAVE_FAILED'});
-      return res.status(200).json({ok:true,status:'WAITING_APPROVAL',approval_id:rows[0].id});
-    }
-
-    if (action === 'telegram_pair_vps') {
-      if (req.method !== 'POST') return res.status(405).json({ok:false, status:'POST_REQUIRED'});
-      const pair = /^(\d{5,16})\.([a-f0-9]{64})$/.exec(String(body.pairing_code || '').trim());
-      if (!pair) return res.status(400).json({ok:false, status:'INVALID_PAIRING_CODE'});
-      const response = await fetch(`${sbUrl}/rest/v1/ujang_telegram_webhook_config?on_conflict=owner_id`, {
-        method:'POST',
-        headers:{...headers, Prefer:'resolution=merge-duplicates,return=minimal'},
-        redirect:'error',
-        body:JSON.stringify({owner_id:user.id, bot_id:pair[1],
-          secret_sha256:crypto.createHash('sha256').update(pair[2]).digest('hex')})
-      });
-      if (!response.ok) return res.status(502).json({ok:false, status:'PAIRING_WRITE_FAILED'});
-      return res.status(200).json({ok:true, status:'VPS_PAIRED'});
-    }
-
-    if (action === 'telegram_register') {
-      if (req.method !== 'POST') return res.status(405).json({ok:false, status:'POST_REQUIRED'});
-      const result = await registerTelegram({
-        sbUrl, ownerId:user.id, ownerHeaders:headers,
-        vaultKey:getVaultCipherKey(), decrypt:row => decryptSecretWithKey(row, getVaultCipherKey())
-      });
-      return res.status(result.http).json(result.body);
-    }
-
     if (action === 'vault_list') {
       const r = await fetch(
         `${sbUrl}/rest/v1/ujang_secrets_vault?select=id,secret_key,category,label,masked_hint,updated_at&owner_id=eq.${encodeURIComponent(user.id)}&order=updated_at.desc`,
         { headers }
       );
       const rows = await r.json().catch(() => []);
-      if (!r.ok) return res.status(503).json({ ok: false, status: 'FAILED', reason: rows.message || 'Tabel ujang_secrets_vault belum siap.' });
-      return res.status(200).json({ ok: true, status: 'VERIFIED', secrets: rows });
+      if (!r.ok || !Array.isArray(rows)) return res.status(503).json({ok:false,status:'FAILED',reason:'Vault tidak dapat dibaca.'});
+      return res.status(200).json({ok:true,status:'VERIFIED',secrets:rows.filter(row=>row.secret_key!=='TELEGRAM_USER_ACCOUNT')});
     }
 
     if (action === 'vault_save') {
       const secretKey = String(body.secret_key || '').trim().toUpperCase().replace(/[^A-Z0-9_]/g, '_');
       const plain = String(body.value || '').trim();
+      if (['TELEGRAM_USER_ACCOUNT','TELEGRAM_BOT_TOKEN','TELEGRAM_CHANNEL_ID','TELEGRAM_WEBHOOK_SECRET'].includes(secretKey))
+        return res.status(403).json({ok:false,status:'USE_TELEGRAM_ACCOUNT_PANEL'});
       if (!secretKey || !plain) return res.status(400).json({ ok: false, status: 'FAILED', reason: 'secret_key dan value wajib diisi.' });
       const enc = encryptSecret(plain);
       const r = await fetch(`${sbUrl}/rest/v1/ujang_secrets_vault?on_conflict=owner_id,secret_key`, {

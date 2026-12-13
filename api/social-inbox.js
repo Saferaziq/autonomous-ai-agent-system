@@ -59,9 +59,13 @@ function addFilter(params, key, value) {
 }
 
 export default async function handler(req, res) {
-  const cors = applyStrictCors(req, res, 'GET, OPTIONS');
+  const cors = applyStrictCors(req, res, 'GET, POST, OPTIONS');
   if (!cors.ok) return res.status(403).json({ ok: false, status: 'CORS_FORBIDDEN' });
   if (req.method === 'OPTIONS') return res.status(200).end();
+  if (req.method === 'POST' && req.query?.action === 'telegram_account') {
+    const {telegramAccountApi}=await import('../lib/ujang/telegram-account-api.js');
+    return telegramAccountApi(req,res);
+  }
   if (req.method !== 'GET') return res.status(405).json({ ok: false, status: 'METHOD_NOT_ALLOWED' });
 
   const auth = await verifyOwnerSession(req);
