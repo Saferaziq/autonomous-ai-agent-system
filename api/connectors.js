@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { sendTelegramReply } from '../lib/ujang/telegram-reply.js';
+import { TELEGRAM_SEND_ACTION, telegramReplyArgs, telegramReplyHash } from '../lib/ujang/telegram-reply.js';
 import { registerTelegram } from '../lib/ujang/telegram-registration.js';
 import { applyStrictCors, verifyOwnerSession, checkRuntimeStops } from '../lib/ujang/security.js';
 
@@ -93,13 +93,26 @@ export default async function handler(req, res) {
   const headers = { apikey: sbAnon, Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' };
 
   try {
-    if (action === 'telegram_send_reply') {
+    if (action === 'telegram_prepare_reply') {
       if (req.method !== 'POST') return res.status(405).json({ok:false,status:'POST_REQUIRED'});
-      const outcome = await sendTelegramReply({
-        sbUrl, ownerId:user.id, headers, body, decrypt:decryptSecret,
-        checkStops:() => checkRuntimeStops({sbUrl,sbAnon,bearer,ownerId:user.id})
+      const args = telegramReplyArgs(body);
+      if (!args) return res.status(400).json({ok:false,status:'INVALID_REPLY'});
+      const params = new URLSearchParams({select:'private_chat_id',owner_id:'eq.'+user.id,
+        bot_id:'eq.'+args.bot_id,update_id:'eq.'+args.update_id,limit:'1'});
+      const target = await fetch(`${sbUrl}/rest/v1/ujang_telegram_events?${params}`, {headers,redirect:'error'});
+      if (!target.ok) return res.status(503).json({ok:false,status:'REPLY_TARGET_READ_FAILED'});
+      const [incoming] = await target.json();
+      if (!incoming?.private_chat_id) return res.status(404).json({ok:false,status:'REPLY_TARGET_UNAVAILABLE'});
+      const saved = await fetch(`${sbUrl}/rest/v1/ujang_approvals?select=id`, {
+        method:'POST', headers:{...headers,Prefer:'return=representation'}, redirect:'error',
+        body:JSON.stringify({owner_id:user.id,requester:'UJANG TELEGRAM',action_summary:JSON.stringify(args),
+          action_type:TELEGRAM_SEND_ACTION,payload_hash:telegramReplyHash(args),risk_level:'HIGH',
+          status:'WAITING APPROVAL',expires_at:new Date(Date.now()+15*60*1000).toISOString()})
       });
-      return res.status(outcome.http).json(outcome.body);
+      const rows = await saved.json().catch(()=>[]);
+      if (!saved.ok || !Array.isArray(rows) || !rows[0]?.id)
+        return res.status(503).json({ok:false,status:'APPROVAL_SAVE_FAILED'});
+      return res.status(200).json({ok:true,status:'WAITING_APPROVAL',approval_id:rows[0].id});
     }
 
     if (action === 'telegram_pair_vps') {

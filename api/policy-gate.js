@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import { decryptSecret } from './connectors.js';
+import { TELEGRAM_SEND_ACTION, telegramReplyArgs, telegramReplyHash, sendTelegramReply } from '../lib/ujang/telegram-reply.js';
 import {
   applyStrictCors,
   verifyOwnerSession,
@@ -8,7 +10,7 @@ import {
 } from '../lib/ujang/security.js';
 
 const HIGH_RISK_TOOLS = new Set([
-  'gmail_draft', 'webhook_call', 'run_js_sandbox', 'click_text', 'input_text',
+  TELEGRAM_SEND_ACTION, 'gmail_draft', 'webhook_call', 'run_js_sandbox', 'click_text', 'input_text',
   'open_app', 'create_repo', 'upsert_file', 'create_task', 'update_task', 'drive_create',
   'github_action', 'manage_skill', 'crm_action', 'handoff_task', 'save_memory', 'request_approval'
 ]);
@@ -79,6 +81,7 @@ export function classifyRisk(action, args = {}) {
   const a = String(action || '').trim();
   if (CRITICAL_TOOLS.has(a)) return { risk: 'CRITICAL', requireApproval: true };
   if (HIGH_RISK_TOOLS.has(a)) return { risk: 'HIGH', requireApproval: true };
+  if (a === 'telegram_prepare_reply') return {risk:'LOW',requireApproval:false};
   if (reads.has(a) || (a === 'supabase_admin' && ['status','list_tables'].includes(args.action) && Object.keys(args).length===1)) return { risk: 'LOW', requireApproval: false };
   return { risk: 'UNKNOWN', requireApproval: true };
 }
@@ -115,7 +118,13 @@ export default async function handler(req, res) {
   const executionId = String(body.execution_id || ('EX-' + Date.now().toString(36).toUpperCase()));
   const approvalId = String(body.approval_id || '').trim();
   const payloadStr = JSON.stringify({ action, args });
-  const payloadHash = computePayloadHash(action, args);
+  const telegramArgs = action === TELEGRAM_SEND_ACTION || action === 'telegram_prepare_reply'
+    ? telegramReplyArgs(args) : null;
+  if ((action === TELEGRAM_SEND_ACTION || action === 'telegram_prepare_reply') &&
+      (!telegramArgs || Object.keys(args).length !== 3 || agentId || division !== 'MASTER')) {
+    return res.status(400).json({ok:false,allowed:false,status:'INVALID_TELEGRAM_TOOL_ARGUMENTS'});
+  }
+  const payloadHash = action === TELEGRAM_SEND_ACTION ? telegramReplyHash(telegramArgs) : computePayloadHash(action, args);
 
   if (FORBIDDEN_DEVICE_TOOLS.has(action.toLowerCase())) {
     await fetch(`${sbUrl}/rest/v1/ujang_security_events`, {
@@ -274,6 +283,8 @@ export default async function handler(req, res) {
       return res.status(403).json({ ok: false, allowed: false, status: 'APPROVAL_EXPIRED', reason: 'Approval sudah kedaluwarsa.' });
     }
 
+    if (action === TELEGRAM_SEND_ACTION && rec.action_type !== TELEGRAM_SEND_ACTION)
+      return res.status(403).json({ok:false,allowed:false,status:'APPROVAL_ACTION_MISMATCH'});
     if (!safeHashEqual(rec.payload_hash, payloadHash)) {
       return res.status(403).json({
         ok: false,
@@ -285,7 +296,7 @@ export default async function handler(req, res) {
 
     // Atomic single-use consume on live ujang_approvals (using action_type='CONSUMED')
     const consumeRes = await fetch(
-      `${sbUrl}/rest/v1/ujang_approvals?id=eq.${encodeURIComponent(approvalId)}&owner_id=eq.${encodeURIComponent(user.id)}&status=eq.APPROVED&action_type=neq.CONSUMED`,
+      `${sbUrl}/rest/v1/ujang_approvals?id=eq.${encodeURIComponent(approvalId)}&owner_id=eq.${encodeURIComponent(user.id)}&status=eq.APPROVED&action_type=${action === TELEGRAM_SEND_ACTION ? 'eq.'+TELEGRAM_SEND_ACTION : 'neq.CONSUMED'}${action === TELEGRAM_SEND_ACTION ? '&payload_hash=eq.'+payloadHash : ''}`,
       {
         method: 'PATCH',
         headers: {
@@ -305,6 +316,15 @@ export default async function handler(req, res) {
     const consumedRows = await consumeRes.json().catch(() => []);
     if (!Array.isArray(consumedRows) || consumedRows.length !== 1) {
       return res.status(403).json({ ok: false, allowed: false, status: 'APPROVAL_REPLAY', reason: 'Approval sudah dikonsumsi oleh permintaan lain.' });
+    }
+
+    if (action === TELEGRAM_SEND_ACTION) {
+      const outcome = await sendTelegramReply({sbUrl,ownerId:user.id,
+        headers:{apikey:sbAnon,Authorization:'Bearer '+bearer,'Content-Type':'application/json'},
+        body:{...telegramArgs,confirmed:true},decrypt:decryptSecret,
+        checkStops:() => checkRuntimeStops({sbUrl,sbAnon,bearer,ownerId:user.id})
+      });
+      return res.status(outcome.http).json({...outcome.body,execution_id:executionId,approval_id:approvalId,consumed:true});
     }
 
     return res.status(200).json({

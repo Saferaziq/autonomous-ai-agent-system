@@ -82,11 +82,12 @@ export default async function handler(req, res) {
     };
     try {
       const [incoming,reply] = await Promise.all([
-        latest('ujang_telegram_events','created_at'),
+        latest('ujang_telegram_events','created_at,bot_id,update_id,private_chat_id'),
         latest('ujang_telegram_replies','created_at,status')
       ]);
       return res.status(200).json({ok:true,status:'READ_ONLY',scope:'UJANG_TELEGRAM_ACTIVITY',
         latest_inbound_at:incoming?.created_at ?? null,
+        latest_replyable_message:incoming?.private_chat_id ? {bot_id:incoming.bot_id,update_id:incoming.update_id} : null,
         latest_dashboard_reply_at:reply?.created_at ?? null,
         latest_dashboard_reply_status:reply?.status ?? null
       });

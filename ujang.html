@@ -1407,7 +1407,7 @@ body[data-nf-theme="light"] #mainContent .ujang-assistant-bubble :is(p,li,strong
       if (state.previewMode || !state.user || !state.supabase) return fail('BLOCKED','Sesi Owner tidak tersedia.');
       const policy = evaluateActionPolicy(tool,args);
       if (!policy.allowed) return fail('BLOCKED',policy.reason);
-      if (!['supabase_query','supabase_admin','connector_status','web_search','gmail_list','gmail_read','drive_search','drive_read','telegram_inbox_status'].includes(tool) || policy.requireApproval) return fail('NOT_IMPLEMENTED','Executor tool ini belum dipulihkan; tidak ada aksi dijalankan.');
+      if (!['supabase_query','supabase_admin','connector_status','web_search','gmail_list','gmail_read','drive_search','drive_read','telegram_inbox_status','telegram_prepare_reply'].includes(tool) || policy.requireApproval) return fail('NOT_IMPLEMENTED','Executor tool ini belum dipulihkan; tidak ada aksi dijalankan.');
       const columns = {ujang_agents:'id,name,status',ujang_tasks:'id,title,status',ujang_skills:'id,name,status',ujang_projects:'id,title,status,progress'};
       const table = String(args.table || '');
       if (tool === 'supabase_query' && !Object.prototype.hasOwnProperty.call(columns,table)) return fail('BLOCKED','Tabel tidak diizinkan pada executor read-only.');
@@ -1420,6 +1420,15 @@ body[data-nf-theme="light"] #mainContent .ujang-assistant-bubble :is(p,li,strong
         const decision = await gate.json().catch(()=>null);
         if (state.user?.id!==gateOwner || state.stopStateUnknown || state.emergencyStopped || !gate.ok || decision?.allowed !== true || decision.requireApproval===true || decision.ok===false || (decision.execution_id && decision.execution_id!==execution_id)) return fail('BLOCKED','Backend policy gate tidak mengizinkan eksekusi.',{http_status:gate.status,error_code:String(decision?.status||'POLICY_DENIED').replace(/[^A-Z0-9_]/gi,'').slice(0,40)});
         if (tool === 'connector_status') return {ok:true,status:'VERIFIED',execution_id,http_status:gate.status,scope:'Owner session and backend policy gate only; external connectors not tested'};
+        if (tool === 'telegram_prepare_reply') {
+          const response = await fetch('/api/connectors',{method:'POST',
+            headers:{'Content-Type':'application/json',Authorization:'Bearer '+sessionData.session.access_token},
+            body:JSON.stringify({action:'telegram_prepare_reply',bot_id:args.bot_id,update_id:args.update_id,reply:args.reply})});
+          const data = await response.json().catch(()=>null);
+          if (!response.ok || !data?.ok || !data.approval_id)
+            return fail('FAILED','Draf Telegram belum diajukan.',{http_status:response.status,error_code:data?.status||'APPROVAL_SAVE_FAILED'});
+          return {ok:true,status:'WAITING_APPROVAL',execution_id,http_status:response.status,approval_id:data.approval_id};
+        }
         if (tool === 'telegram_inbox_status') {
           const response = await fetch('/api/social-inbox?action=telegram_inbox_status', {
             headers:{Authorization:'Bearer ' + sessionData.session.access_token}
@@ -1429,7 +1438,8 @@ body[data-nf-theme="light"] #mainContent .ujang-assistant-bubble :is(p,li,strong
             return fail('FAILED','Riwayat Telegram belum dapat diverifikasi.',{http_status:response.status});
           return {ok:true,status:'VERIFIED',execution_id,http_status:response.status,scope:data.scope,
             latest_inbound_at:data.latest_inbound_at,latest_dashboard_reply_at:data.latest_dashboard_reply_at,
-            latest_dashboard_reply_status:data.latest_dashboard_reply_status};
+            latest_dashboard_reply_status:data.latest_dashboard_reply_status,
+            latest_replyable_message:data.latest_replyable_message};
         }
         if (tool === 'supabase_admin') {
           const response = await fetch('/api/supabase-admin',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+sessionData.session.access_token},body:JSON.stringify({action:args.action})});
@@ -3194,6 +3204,8 @@ async function loadDashboardData(client, ownerId, doc = document) {
               reply='Aktivitas Telegram UJANG\nPesan masuk terakhir: '+localTime(result.latest_inbound_at)
                 +'\nBalasan dashboard terakhir: '+localTime(result.latest_dashboard_reply_at)
                 +'\nStatus balasan dashboard: '+(result.latest_dashboard_reply_status || 'Belum tercatat')
+                +(result.latest_replyable_message ? '\nPesan yang dapat dibalas: '+result.latest_replyable_message.update_id
+                  +' · Bot '+result.latest_replyable_message.bot_id : '')
                 +'\nID '+result.execution_id;
             }
             if (tool==='connector_status' && result.ok) reply='Sesi Owner dan Policy Gate merespons. Koneksi eksternal belum diuji. ID '+result.execution_id;
@@ -3388,7 +3400,8 @@ Memori Owner:\n${memCtx}${state.lastGoogleContext ? '\nKonteks Google Terakhir: 
 DAFTAR TOOL AKTIF (hanya satu JSON valid):
 - {"tool":"supabase_query","args":{"table":"ujang_agents|ujang_tasks|ujang_skills|ujang_projects","limit":3}}
 - {"tool":"connector_status","args":{}} (hanya menguji sesi Owner dan backend policy gate, bukan koneksi eksternal)
-- {"tool":"telegram_inbox_status","args":{}} (membaca waktu pesan Telegram masuk dan status balasan dari dashboard; tidak mengirim pesan atau memeriksa webhook secara langsung)
+- {"tool":"telegram_inbox_status","args":{}} (membaca aktivitas Telegram dan identitas pesan pribadi terbaru yang bisa dibalas)
+- {"tool":"telegram_prepare_reply","args":{"bot_id":"ID bot yang terverifikasi","update_id":"ID pesan yang terverifikasi","reply":"teks balasan"}} (hanya mengajukan draf. Owner mengesahkan dan mengirim dari Approval Center. Jangan menebak ID.)
 - {"tool":"web_search","args":{"query":"kata kunci dan lokasi jika relevan"}}
 Untuk pencarian terdekat, gunakan lokasi yang diberikan Owner; jika tidak diketahui, tanyakan kota atau kecamatan. Jangan mengarang jarak atau lokasi. Tool lainnya belum tersedia. Jangan mengklaim eksekusi tanpa hasil tool. Status VERIFIED hanya boleh berdasarkan hasil tool pada giliran ini. Jangan menyimpulkan CORS, rate limit atau Engine Lock tanpa kode aktual.
 
@@ -3519,6 +3532,9 @@ Jika sudah selesai atau cukup menjawab langsung, balas langsung dengan teks bias
         }
         await observe(() => writeAgentExecutionEvent({eventType:'TOOL_FINISHED',correlationId:executionCorrelationId,status:toolRes.ok?'EXECUTED':'FAILED',summary:evidence,tool:safeTool,agentHint:agHint}));
         await observe(() => logAudit('AGENT_TOOL',evidence,toolRes.ok?'EXECUTED':'FAILED'));
+        if (safeTool==='telegram_prepare_reply' && toolRes.ok) {
+          return evidence+'\nDraf menunggu persetujuan Owner di Ops → Approvals. ID persetujuan: '+toolRes.approval_id;
+        }
         if (!toolRes.ok) {
           const message = evidence+'\n'+(toolRes.reason || 'Operasi belum terverifikasi.');
           await observe(() => speakUjang(message));
@@ -3824,7 +3840,7 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
                   <div class="p-3.5 rounded-xl panel-inset space-y-2 text-xs">
                     <div class="flex items-start justify-between gap-2">
                       <div>
-                        <div class="font-bold text-white">${escapeHtml(a.action_summary)}</div>
+                        <div class="font-bold text-white whitespace-pre-wrap break-words">${escapeHtml(a.action_summary)}</div>
                         <div class="text-[11px] text-slate-400">Requester: ${escapeHtml(a.requester)} · Risk: ${escapeHtml(a.risk_level)}</div>
                       </div>
                       ${statusBadge(a.status, a.status === 'APPROVED' ? true : a.status === 'REJECTED' ? false : null)}
@@ -3833,6 +3849,7 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
                       ${a.status === 'WAITING APPROVAL' ? `
                         <button data-app-ok="${a.id}" class="px-3 py-1.5 rounded-lg bg-emerald-500 text-[#090A0C] font-bold text-[11px]">Setujui</button>
                         <button data-app-no="${a.id}" class="px-3 py-1.5 rounded-lg bg-amber-500 text-[#090A0C] font-bold text-[11px]">Tolak</button>` : ''}
+                      ${a.status === 'APPROVED' && a.action_type === 'telegram_send_reply' ? `<button data-telegram-approved="${escapeHtml(a.id)}" class="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-bold text-xs">Kirim balasan Telegram</button>` : ''}
                       <button data-app-del="${a.id}" class="px-3 py-1.5 rounded-lg bg-rose-500/15 border border-rose-500/35 text-rose-300 font-bold text-[11px]">Hapus</button>
                     </div>
                   </div>
@@ -3858,6 +3875,29 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
             await refreshAllData();
             renderView();
             toast('Disetujui Owner', 'success');
+          };
+        });
+        main.querySelectorAll('[data-telegram-approved]').forEach(btn => {
+          btn.onclick = async () => {
+            const record = state.approvals.find(item => item.id === btn.dataset.telegramApproved);
+            if (!record) return;
+            btn.disabled = true;
+            try {
+              const args = JSON.parse(record.action_summary);
+              const {data} = await state.supabase.auth.getSession();
+              if (!data.session?.access_token) throw Error('Login Owner diperlukan.');
+              const response = await fetch('/api/policy-gate',{method:'POST',
+                headers:{'Content-Type':'application/json',Authorization:'Bearer '+data.session.access_token},
+                body:JSON.stringify({action:'telegram_send_reply',args,approval_id:record.id,execution_id:genExecId()})});
+              const result = await response.json();
+              if (!response.ok || !result.ok) throw Error(result.status || 'REPLY_UNAVAILABLE');
+              toast('Telegram mengonfirmasi balasan.','success');
+            } catch (error) {
+              toast('Status balasan Telegram: '+error.message,'error');
+            } finally {
+              await refreshAllData();
+              renderView();
+            }
           };
         });
         document.querySelectorAll('[data-app-no]').forEach(btn => {
@@ -4381,7 +4421,7 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
                   inboxDetail.textContent = 'Balasan tersedia untuk pesan chat pribadi yang baru diterima.';
                   return;
                 }
-                inboxDetail.innerHTML = '<label class="block">Balasan bisnis<textarea aria-label="Balasan bisnis" maxlength="4000" rows="5" class="w-full mt-2 p-2 panel-inset"></textarea></label><div class="flex flex-wrap gap-2 mt-2"><button type="button" data-draft class="p-2 panel-inset rounded">Buat draf UJANG</button><button type="button" data-send class="p-2 bg-emerald-700 rounded">Setujui dan kirim</button></div><p role="status" class="mt-2"></p>';
+                inboxDetail.innerHTML = '<label class="block">Balasan bisnis<textarea aria-label="Balasan bisnis" maxlength="4000" rows="5" class="w-full mt-2 p-2 panel-inset"></textarea></label><div class="flex flex-wrap gap-2 mt-2"><button type="button" data-draft class="p-2 panel-inset rounded">Buat draf UJANG</button><button type="button" data-send class="p-2 bg-emerald-700 rounded">Ajukan persetujuan</button></div><p role="status" class="mt-2"></p>';
                 const field = inboxDetail.querySelector('textarea');
                 const status = inboxDetail.querySelector('[role=status]');
                 const draft = inboxDetail.querySelector('[data-draft]');
@@ -4413,14 +4453,16 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
                   if (!reply) { status.textContent = 'Isi balasan terlebih dahulu.'; return; }
                   draft.disabled = send.disabled = true;
                   try {
-                    const outcome = await callConnApi({action:'telegram_send_reply',bot_id:message.bot_id,
-                      update_id:message.update_id,reply,confirmed:true});
-                    if (!outcome?.ok) throw Error(outcome?.status || 'REPLY_UNAVAILABLE');
-                    status.textContent = 'Telegram mengonfirmasi balasan.';
+                    const outcome = await callConnApi({action:'telegram_prepare_reply',bot_id:message.bot_id,
+                      update_id:message.update_id,reply});
+                    if (!outcome?.ok) throw Error(outcome?.status || 'APPROVAL_SAVE_FAILED');
+                    status.textContent = 'Draf diajukan. Buka Ops → Approvals untuk menyetujui dan mengirim.';
                     field.disabled = true;
-                    toast('Telegram mengonfirmasi balasan.','success');
+                    toast('Draf Telegram menunggu persetujuan.','success');
+                    await refreshAllData();
                   } catch (error) {
-                    status.textContent = 'Status pengiriman: ' + error.message + '. Periksa riwayat sebelum mengulang.';
+                    status.textContent = 'Draf belum diajukan: ' + error.message;
+                    draft.disabled = send.disabled = false;
                   }
                 };
               };
