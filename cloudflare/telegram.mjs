@@ -24,18 +24,31 @@ export async function telegram(request, env, fetcher = fetch) {
     return fetcher(url, {...options, redirect, signal});
   };
   // Supabase sb_secret_ API keys are not JWTs: send them only as apikey. Owner RLS checks use the Owner JWT separately.
-  const restUrl = path => {
-    const separator = path.indexOf('?');
-    const table = separator < 0 ? path : path.slice(0, separator);
-    const query = separator < 0 ? '' : path.slice(separator);
-    return database+'/rest/v1/'+table.replace(/\/+$/,'')+'/'+query;
+  const restUrl = path => database + '/rest/v1/' + path;
+  const readTable = async (path, headers) => {
+    const original = new URL(restUrl(path));
+    const initial = await upstream(original.href, {headers, redirect:'manual'});
+    if (initial.status !== 307 && initial.status !== 308) return initial;
+
+    const location = initial.headers.get('Location');
+    const target = location ? new URL(location, original) : null;
+    if (!target || target.origin !== original.origin ||
+        target.pathname !== original.pathname + '/' ||
+        target.search !== original.search || target.hash ||
+        target.username || target.password) return initial;
+
+    return upstream(target.href, {headers, redirect:'error'});
   };
   const headers = {apikey:key, 'Content-Type':'application/json'};
   let ownerAuthorization;
   const read = async path => {
     const readHeaders = ownerAuthorization ? {...headers, Authorization:ownerAuthorization} : headers;
-    const response = await upstream(restUrl(path), {headers:readHeaders});
-    if (!response.ok) throw Error('DATABASE_UNAVAILABLE');
+    const response = await readTable(path, readHeaders);
+    if (!response.ok) {
+      const error = Error('DATABASE_UNAVAILABLE');
+      error.providerStatus = response.status;
+      throw error;
+    }
     return response.json();
   };
   const register = new URL(request.url).pathname === '/api/telegram-register';
