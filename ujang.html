@@ -992,6 +992,68 @@ body[data-nf-theme="light"] #emergencyStopMobile{color:white!important}
 @media(max-width:375px){#mainContent .nf-business-grid{grid-template-columns:1fr}}
 body[data-nf-theme="light"] #ujangThinkingRoad .text-cyan-200{color:#07545e!important}
 #chatForm button:disabled,#clearChatBtn:disabled{opacity:.6;cursor:wait}
+
+    /* Chat layout: keep the transcript dominant and compact the composer. */
+    #mainContent .ujang-chat-shell {
+      height: calc(100dvh - 14rem) !important;
+      min-height: min(420px, calc(100dvh - 10rem)) !important;
+      max-height: calc(100dvh - 8rem) !important;
+    }
+    #mainContent .ujang-chat-composer {
+      padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+      background: var(--os-panel) !important;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    #mainContent .ujang-chat-quick-actions { flex: 0 0 auto; }
+    #mainContent .ujang-chat-quick-actions summary {
+      width: fit-content;
+      cursor: pointer;
+      list-style: none;
+      color: var(--os-muted);
+      font-size: 11px;
+      line-height: 20px;
+      user-select: none;
+    }
+    #mainContent .ujang-chat-quick-actions summary::-webkit-details-marker { display: none; }
+    #mainContent .ujang-chat-quick-actions summary::before { content: "＋ "; color: var(--os-teal); }
+    #mainContent .ujang-chat-quick-actions[open] summary::before { content: "− "; }
+    #mainContent .ujang-chat-quick-actions > div { padding-top: 4px; }
+    #mainContent .ujang-chat-attachment-tools {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      column-gap: 12px;
+      row-gap: 2px;
+      font-size: 11px;
+      line-height: 18px;
+    }
+    #mainContent #chatAttachmentStatus { margin: 0; }
+    #mainContent #chatForm { min-height: 46px; }
+    #mainContent #chatInput {
+      min-height: 36px !important;
+      max-height: 96px;
+      padding: 6px 8px !important;
+      resize: none;
+      line-height: 1.4;
+    }
+    @media (max-width: 1023px) {
+      #mainContent .ujang-chat-shell {
+        height: calc(100dvh - 17rem) !important;
+        min-height: min(330px, calc(100dvh - 11rem)) !important;
+        max-height: calc(100dvh - 10rem) !important;
+      }
+    }
+    @media (max-height: 540px) {
+      #mainContent .ujang-chat-shell {
+        height: calc(100dvh - 148px) !important;
+        min-height: 180px !important;
+        max-height: calc(100dvh - 130px) !important;
+      }
+      #mainContent .ujang-chat-composer { gap: 3px; padding-top: 4px; padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
+      #mainContent .ujang-chat-quick-actions summary { line-height: 17px; }
+    }
 </style>
 
   
@@ -2811,7 +2873,7 @@ async function loadDashboardData(client, ownerId, doc = document) {
 
     function renderChat(main) {
       main.innerHTML = `
-        <div class="panel rounded-2xl flex flex-col h-[calc(100dvh-18rem)] min-h-[340px] md:h-[calc(100dvh-14rem)] md:min-h-[480px] overflow-hidden">
+        <div class="panel rounded-2xl flex flex-col ujang-chat-shell overflow-hidden">
           <div class="px-3 py-2 md:px-4 md:py-2.5 border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-1.5 bg-white/[0.015] shrink-0">
             <div class="flex items-center gap-2 min-w-0">
               <span class="w-2 h-2 rounded-full bg-[#22D3EE]"></span>
@@ -2835,15 +2897,20 @@ async function loadDashboardData(client, ownerId, doc = document) {
               state.chatHistory.map(formatBubbleHtml).join('')}
             ${renderThinkingRoadHtml()}
           </div>
-          <div class="p-2 md:p-3 bg-[#080a0f]/95 border-t border-white/[0.07] space-y-1.5 shrink-0">
-            <div class="flex gap-1 overflow-x-auto no-scrollbar pb-0.5">
-              ${state.playbooks.map(pb => `<button type="button" data-quick="${escapeHtml(pb.cmd)}" class="px-2 py-0.5 rounded-full bg-emerald-400/10 border border-emerald-400/25 text-[10px] md:text-[11px] font-medium text-[#22D3EE] shrink-0">${escapeHtml(pb.title)}</button>`).join('')}
-              ${['Riset prospek pelanggan', 'Buat rencana kampanye pemasaran', 'Audit progres proyek aktif'].map(q => `<button type="button" data-quick="${q}" class="px-2 py-0.5 rounded-full bg-white/[0.04] border border-white/[0.08] text-[10px] md:text-[11px] text-zinc-300 shrink-0">${q}</button>`).join('')}
-              
+          <div class="ujang-chat-composer border-t border-white/[0.07] shrink-0">
+            <details class="ujang-chat-quick-actions">
+            <summary>Perintah cepat</summary>
+                        <div class="flex gap-1 overflow-x-auto no-scrollbar pb-0.5">
+                ${state.playbooks.map(pb => `<button type="button" data-quick="${escapeHtml(pb.cmd)}" class="px-2 py-0.5 rounded-full bg-emerald-400/10 border border-emerald-400/25 text-[10px] md:text-[11px] font-medium text-[#22D3EE] shrink-0">${escapeHtml(pb.title)}</button>`).join('')}
+                ${['Riset prospek pelanggan', 'Buat rencana kampanye pemasaran', 'Audit progres proyek aktif'].map(q => `<button type="button" data-quick="${q}" class="px-2 py-0.5 rounded-full bg-white/[0.04] border border-white/[0.08] text-[10px] md:text-[11px] text-zinc-300 shrink-0">${q}</button>`).join('')}
+                
+              </div>
+          </details>
+            <div id="chatAttachmentList" class="max-h-8 overflow-y-auto space-y-1" aria-live="polite"></div>
+            <div class="ujang-chat-attachment-tools">
+              <div class="flex shrink-0 gap-2"><button type="button" id="chatAttachFile" class="hover:text-cyan-300">＋ File</button><button type="button" id="chatAttachPhoto" class="hover:text-cyan-300">＋ Foto</button><input type="file" id="chatFilePicker" multiple hidden><input type="file" id="chatPhotoPicker" accept="image/png,image/jpeg,image/webp" multiple hidden></div>
+              <span id="chatAttachmentStatus" class="text-[10px] leading-4 text-slate-400" title="ASK mendukung teks atau satu foto/PDF maksimal 2 MB.">0 lampiran lokal</span>
             </div>
-            <div id="chatAttachmentList" class="max-h-12 overflow-y-auto space-y-1" aria-live="polite"></div>
-            <div class="flex gap-2 text-[11px] leading-4"><button type="button" id="chatAttachFile" class="hover:text-cyan-300">＋ File</button><button type="button" id="chatAttachPhoto" class="hover:text-cyan-300">＋ Foto</button><input type="file" id="chatFilePicker" multiple hidden><input type="file" id="chatPhotoPicker" accept="image/png,image/jpeg,image/webp" multiple hidden></div>
-            <p id="chatAttachmentStatus" class="text-[10px] leading-4 text-slate-400">Lampiran lokal; ASK mendukung teks atau satu foto/PDF maksimal 2 MB.</p>
             <form id="chatForm" class="flex items-center gap-2 bg-[#10131c] border border-white/[0.10] rounded-2xl p-1.5 focus-within:border-emerald-400/45 transition">
               <button id="voiceBtn" type="button" class="w-9 h-9 rounded-xl bg-emerald-400/10 border border-emerald-400/25 text-[#22D3EE] flex items-center justify-center shrink-0" aria-label="Suara">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z"/></svg>

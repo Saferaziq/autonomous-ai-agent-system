@@ -13,25 +13,30 @@ jobs:
           persist-credentials: false
       - name: Test Cloudflare Workers adapter endpoint and sanitized errors
         run: node --test tests/platform-adapters.test.mjs
-      - name: Verify unified diagnostics and readable chat layout
+      - name: Verify unified diagnostics, unique markup, and spacious chat layout
         run: |
           node --input-type=module <<'JS'
           import fs from 'node:fs';
           import assert from 'node:assert/strict';
           const html=fs.readFileSync('ujang.html','utf8');
+          const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
+          assert.equal(new Set(ids).size, ids.length, 'Duplicate static/template IDs found');
           assert.equal((html.match(/id="btnDiagConnectors"/g)||[]).length,1);
           assert.equal((html.match(/id="connDiagOut"/g)||[]).length,1);
+          assert.equal((html.match(/id="chatForm"/g)||[]).length,1);
           assert(!html.includes('id="btnPlatformRunChecks"'));
           assert(!html.includes('id="platformAdapterOutput"'));
-          assert(!html.includes('</div>>'), 'Found a duplicated closing angle bracket');
-          assert(!html.includes('</div>\n>\n'), 'Found a stray text node after settings panel');
+          assert(!html.includes('</div>>'));
+          assert(!html.split('\n').some(line=>line.trim()==='>'), 'Found a stray HTML text node');
+          assert(html.includes('ujang-chat-shell'));
+          assert(html.includes('ujang-chat-quick-actions'));
+          assert(html.includes('ujang-chat-attachment-tools'));
+          assert(!html.includes('bg-[#080a0f]/95'));
           for (const label of ['Gmail API','Google Drive','OWNER SESSION / BACKEND','EMERGENCY STOP','MASTER STOP','STOP GATE','Cloudflare','Supabase Owner DB','Supabase Admin']) {
             assert(html.includes(label), 'Missing combined diagnostic label: '+label);
           }
           assert(html.includes('Platform provider checks: SKIPPED (STOP gate is not clear)'));
-          assert(html.includes('h-[calc(100dvh-18rem)]'));
-          assert(html.includes('min-h-10 max-h-24 resize-none'));
-          console.log('PASS unified connection checks and compact responsive chat layout');
+          console.log('PASS unique dashboard markup, combined diagnostics, compact composer, and responsive chat shell');
           JS
       - name: Verify Vercel public dashboard matches canonical UJANG source
         run: |
