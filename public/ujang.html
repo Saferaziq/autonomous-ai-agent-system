@@ -5337,26 +5337,69 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
     }
 
     async function renderV2BackupPage(main) {
-      document.getElementById('pageTitle').textContent = 'Backup & Recovery Snapshot (MOD-25)';
+      document.getElementById('pageTitle').textContent = 'Backup & Recovery Snapshot';
       main.innerHTML = `
-        <div class="panel rounded-2xl p-4 space-y-3">
-          <h2 class="text-sm font-bold text-white">Backup JSON Snapshot (Database UJANG)</h2>
-          <p class="text-xs text-[#9CA3AF]">Mengekspor seluruh tugas, agen, skill, memori, approval, dan klien Anda menjadi file JSON lokal + mencatatnya ke ujang_backup_jobs.</p>
-          <button id="btnRunJsonBackup" type="button" class="px-4 py-2 rounded-xl bg-[#34D399] text-[#0B0C0F] text-xs font-bold">Buat &amp; Unduh Backup Snapshot Sekarang</button>
-        </div>
-      `;
-      document.getElementById('btnRunJsonBackup').onclick = async () => {
-        const payload = { exported_at: new Date().toISOString(), owner: state.user?.email, agents: state.agents, skills: state.skills, tasks: state.tasks, memory: state.memory, approvals: state.approvals };
-        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = `ujang_backup_${Date.now()}.json`;
-        a.click();
-        if (state.schemaReady && state.user) {
-          await state.supabase.from('ujang_backup_jobs').insert({ owner_id: state.user.id, node_name: 'BROWSER_SNAPSHOT', backup_type: 'FULL_JSON', encrypted: false, restore_verified: false, status: 'VERIFIED' });
-          await logAudit('BACKUP_SNAPSHOT', 'Snapshot JSON diunduh Owner', 'VERIFIED');
+        <section class="panel rounded-2xl p-4 space-y-3">
+          <h2 class="text-sm font-bold text-white">Snapshot JSON UJANG</h2>
+          <p class="text-xs text-slate-400">Mengekspor agen, skill, tugas, memori, dan persetujuan yang sudah dimuat di dashboard. File JSON ini tidak terenkripsi. Simpan di lokasi privat.</p>
+          <button id="btnRunJsonBackup" type="button" class="px-4 py-2 rounded-xl bg-emerald-400 text-slate-950 text-xs font-bold">Buat dan unduh snapshot</button>
+          <label class="block text-xs">Periksa integritas file snapshot<input id="verifyBackupFile" type="file" accept=".json,application/json" class="block max-w-full mt-2"></label>
+          <p id="backupResult" class="text-xs break-words" aria-live="polite"></p>
+        </section>`;
+      const owner = state.user?.id;
+      const result = main.querySelector('#backupResult');
+      const encoder = new TextEncoder();
+      const digest = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),
+        value => value.toString(16).padStart(2,'0')).join('');
+      const requireOwner = () => {
+        if (!owner || owner !== state.user?.id || state.previewMode || !state.schemaReady)
+          throw Error('Sesi Owner dengan database UJANG diperlukan.');
+      };
+      main.querySelector('#btnRunJsonBackup').onclick = async event => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        try {
+          requireOwner();
+          const payload = {format:'ujang.snapshot.v1', owner_id:owner, scope:'loaded_dashboard', exported_at:new Date().toISOString(),
+            agents:state.agents, skills:state.skills, tasks:state.tasks, memory:state.memory, approvals:state.approvals};
+          const bytes = encoder.encode(JSON.stringify(payload,null,2));
+          const checksum = await digest(bytes);
+          requireOwner();
+          const {data,error} = await state.supabase.from('ujang_backup_jobs').insert({
+            owner_id:owner,node_name:'BROWSER_SNAPSHOT',backup_type:'FULL_JSON',checksum_sha256:checksum,
+            encrypted:false,restore_verified:false,status:'VERIFIED'
+          }).select('id,checksum_sha256,restore_verified').single();
+          if(error || data?.checksum_sha256!==checksum || data.restore_verified!==false)
+            throw Error('Gagal memverifikasi catatan snapshot di Supabase.');
+          requireOwner();
+          const url = URL.createObjectURL(new Blob([bytes],{type:'application/json'}));
+          const link = Object.assign(document.createElement('a'),{href:url,download:'ujang_snapshot_'+Date.now()+'.json'});
+          link.click();
+          setTimeout(()=>URL.revokeObjectURL(url),30000);
+          result.textContent = 'Unduhan dimulai. Checksum tercatat. Pemulihan belum diuji.';
+        } catch(error) {
+          result.textContent = error.message;
+        } finally {
+          button.disabled = false;
         }
-        toast('Backup snapshot berhasil diunduh.');
+      };
+      main.querySelector('#verifyBackupFile').onchange = async event => {
+        const file=event.currentTarget.files?.[0];
+        if(!file)return;
+        try{
+          requireOwner();
+          if(file.size>20*1024*1024)throw Error('File melebihi 20 MB.');
+          const bytes=await file.arrayBuffer();
+          const content=JSON.parse(new TextDecoder().decode(bytes));
+          if(content?.format!=='ujang.snapshot.v1'||content.owner_id!==owner||content.scope!=='loaded_dashboard')
+            throw Error('Format atau Owner snapshot tidak cocok.');
+          const hash=await digest(bytes);
+          requireOwner();
+          const {data,error}=await state.supabase.from('ujang_backup_jobs').select('id').eq('owner_id',owner).eq('checksum_sha256',hash).limit(1);
+          requireOwner();
+          if(error||!data?.length)throw Error('Checksum file tidak cocok dengan catatan snapshot Owner.');
+          result.textContent='Integritas file terverifikasi. Pemeriksaan ini tidak memulihkan database.';
+        }catch(error){result.textContent=error.message;}
       };
     }
 
