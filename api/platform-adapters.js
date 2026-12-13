@@ -290,8 +290,8 @@ export default async function handler(req, res) {
         headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN.trim()}` }
       }, 'Cloudflare');
       if (data?.success !== true || !Array.isArray(data.result)) return send(res, 502,{ok:false,status:'CLOUDFLARE_INVALID_RESPONSE'});
-      const workers = data.result.filter(worker => worker.id === 'autonomous-ai-agent-system')
-        .map(({id, modified_on}) => ({id, modified_on}));
+      const workers = data.result.filter(worker => worker.name === 'autonomous-ai-agent-system')
+        .map(({id, name, modified_on}) => ({id: name, worker_id: id, modified_on}));
       return send(res, workers.length ? 200 : 404, {ok:workers.length>0,status:workers.length?'VERIFIED':'UJANG_WORKER_NOT_VISIBLE',workers});
     }
 

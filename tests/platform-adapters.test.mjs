@@ -39,8 +39,8 @@ test("Cloudflare adapter lists workers on the current endpoint and reports safe 
   let cloudflareBody = {
     success: true,
     result: [
-      { id: "autonomous-ai-agent-system", modified_on: "2026-12-13T00:00:00Z" },
-      { id: "unrelated-worker", modified_on: "2026-12-12T00:00:00Z" }
+      { id: "worker-id-ujang-1", name: "autonomous-ai-agent-system", modified_on: "2026-12-13T00:00:00Z" },
+      { id: "worker-id-other-1", name: "unrelated-worker", modified_on: "2026-12-12T00:00:00Z" }
     ]
   };
 
@@ -90,6 +90,7 @@ test("Cloudflare adapter lists workers on the current endpoint and reports safe 
     assert.equal(ok.code, 200);
     assert.equal(ok.body.status, "VERIFIED");
     assert.deepEqual(ok.body.workers.map(worker => worker.id), ["autonomous-ai-agent-system"]);
+    assert.equal(ok.body.workers[0].worker_id, "worker-id-ujang-1");
     const cfRequest = requests.find(item => item.url.startsWith("https://api.cloudflare.com/"));
     assert.equal(cfRequest.url, expectedUrl);
     assert.equal(cfRequest.init.headers.Authorization, "Bearer fixture-cloudflare-token");
