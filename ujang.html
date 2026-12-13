@@ -1573,7 +1573,11 @@ body[data-nf-theme="light"] #ujangThinkingRoad .text-cyan-200{color:#07545e!impo
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || payload?.ok === false) {
-        const reason = payload?.reason || payload?.status || `HTTP ${response.status}`;
+        const cloudflareErrors = payload?.provider_diagnostic?.errors;
+        const details = action === 'cloudflare_list_workers' && Array.isArray(cloudflareErrors)
+          ? cloudflareErrors.map(({code,message}) => [code,message].filter(Boolean).join(' ')).filter(Boolean).join(' | ')
+          : '';
+        const reason = details || payload?.reason || payload?.status || `HTTP ${response.status}`;
         throw new Error(`${payload?.status || 'API_ERROR'}: ${reason}`);
       }
       return payload;
