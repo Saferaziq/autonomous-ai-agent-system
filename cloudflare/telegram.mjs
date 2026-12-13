@@ -31,8 +31,10 @@ export async function telegram(request, env, fetcher = fetch) {
     return database+'/rest/v1/'+table.replace(/\/+$/,'')+'/'+query;
   };
   const headers = {apikey:key, 'Content-Type':'application/json'};
+  let ownerAuthorization;
   const read = async path => {
-    const response = await upstream(restUrl(path), {headers});
+    const readHeaders = ownerAuthorization ? {...headers, Authorization:ownerAuthorization} : headers;
+    const response = await upstream(restUrl(path), {headers:readHeaders});
     if (!response.ok) throw Error('DATABASE_UNAVAILABLE');
     return response.json();
   };
@@ -75,6 +77,7 @@ export async function telegram(request, env, fetcher = fetch) {
       catch { phase = 'OWNER_AUTH_RLS_INVALID_RESPONSE'; throw Error('OWNER_AUTH_RLS_INVALID_RESPONSE'); }
       if (!Array.isArray(owners) || !owners.some(row => row?.owner_id === owner))
         return json(403, 'OWNER_REQUIRED');
+      ownerAuthorization = authorization;
     }
     phase = 'STOP_CHECK';
     const [settings, controls] = await Promise.all([
