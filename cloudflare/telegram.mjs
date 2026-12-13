@@ -37,9 +37,30 @@ export async function telegram(request, env, fetcher = fetch) {
       let auth;
       phase = 'OWNER_AUTH_FETCH';
       try {
-        auth = await upstream(database+'/auth/v1/user', {headers:{apikey:key, Authorization:authorization}});
+        const authHeaders = {apikey:key, Authorization:authorization};
+        const authPath = '/auth/v1/user';
+        auth = await upstream(database+authPath, {headers:authHeaders, redirect:'manual'});
+        if (auth.status >= 300 && auth.status < 400) {
+          const location = auth.headers.get('Location');
+          if (!location) {
+            phase = 'OWNER_AUTH_REDIRECT_BLOCKED';
+            throw Error('OWNER_AUTH_REDIRECT_BLOCKED');
+          }
+          const target = new URL(location, database);
+          if (target.origin !== new URL(database).origin ||
+              ![authPath, authPath+'/'].includes(target.pathname) || target.search || target.hash) {
+            phase = 'OWNER_AUTH_REDIRECT_BLOCKED';
+            throw Error('OWNER_AUTH_REDIRECT_BLOCKED');
+          }
+          auth = await upstream(target.href, {headers:authHeaders, redirect:'manual'});
+          if (auth.status >= 300 && auth.status < 400) {
+            phase = 'OWNER_AUTH_REDIRECT_BLOCKED';
+            throw Error('OWNER_AUTH_REDIRECT_BLOCKED');
+          }
+        }
       } catch (error) {
-        phase = error?.name === 'TimeoutError' ? 'OWNER_AUTH_TIMEOUT' : 'OWNER_AUTH_UNREACHABLE';
+        if (phase !== 'OWNER_AUTH_REDIRECT_BLOCKED')
+          phase = error?.name === 'TimeoutError' ? 'OWNER_AUTH_TIMEOUT' : 'OWNER_AUTH_UNREACHABLE';
         throw error;
       }
       if (!auth.ok) return json(403, 'OWNER_REQUIRED');

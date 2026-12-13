@@ -88,3 +88,49 @@ test('Telegram registration returns safe phase and HTTP status without exposing 
   assert.equal(JSON.stringify(body).includes(token), false);
   assert.equal(JSON.stringify(body).includes(vaultSecret), false);
 });
+
+test('Telegram owner verification follows only the same-origin Supabase auth redirect', async () => {
+  const vaultSecret = 'test-vault-secret-material-at-least-32-bytes';
+  const seen = [];
+  const fetcher = async (input) => {
+    const url = String(input);
+    seen.push(url);
+    if (url === 'https://lhqinxxgwsrduzdcxpox.supabase.co/auth/v1/user')
+      return new Response(null, { status: 302, headers: { Location: '/auth/v1/user/' } });
+    if (url === 'https://lhqinxxgwsrduzdcxpox.supabase.co/auth/v1/user/')
+      return response(200, { id: owner });
+    if (url.includes('/rest/v1/ujang_settings?')) return response(200, [{ emergency_stopped: true }]);
+    if (url.includes('/rest/v1/ujang_connector_runtime_controls?')) return response(200, [{ master_stop: false }]);
+    throw new Error('Unexpected test request');
+  };
+  const request = new Request('https://worker.example/api/telegram-register', {
+    method: 'POST', headers: { Authorization: 'Bearer fixture-owner-session' }
+  });
+  const result = await telegram(request, {
+    SUPABASE_SERVICE_ROLE_KEY: 'fixture-service-key',
+    SUPABASE_URL: 'https://lhqinxxgwsrduzdcxpox.supabase.co',
+    UJANG_OWNER_USER_ID: owner,
+    UJANG_VAULT_KEY: vaultSecret
+  }, fetcher);
+  assert.equal((await result.json()).status, 'STOP_OR_UNKNOWN');
+  assert.ok(seen.includes('https://lhqinxxgwsrduzdcxpox.supabase.co/auth/v1/user/'));
+  assert.ok(seen.every(url => !url.includes('fixture-owner-session')));
+});
+
+test('Telegram owner verification blocks cross-origin auth redirects', async () => {
+  const fetcher = async (input) => {
+    if (String(input).endsWith('/auth/v1/user'))
+      return new Response(null, { status: 302, headers: { Location: 'https://attacker.example/collect' } });
+    throw new Error('Unexpected request');
+  };
+  const request = new Request('https://worker.example/api/telegram-register', {
+    method: 'POST', headers: { Authorization: 'Bearer fixture-owner-session' }
+  });
+  const result = await telegram(request, {
+    SUPABASE_SERVICE_ROLE_KEY: 'fixture-service-key',
+    SUPABASE_URL: 'https://lhqinxxgwsrduzdcxpox.supabase.co',
+    UJANG_OWNER_USER_ID: owner,
+    UJANG_VAULT_KEY: 'test-vault-secret-material-at-least-32-bytes'
+  }, fetcher);
+  assert.equal((await result.json()).status, 'TELEGRAM_OWNER_AUTH_REDIRECT_BLOCKED_FAILED');
+});
