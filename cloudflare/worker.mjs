@@ -1,3 +1,4 @@
+import { telegram } from "./telegram.mjs";
 const VERCEL_ORIGIN = "https://autonomous-ai-agent-system.vercel.app";
 const MAX_TASK_ATTEMPTS = 3;
 // This shared Supabase project contains UJANG tables alongside isolated apps.
@@ -282,6 +283,7 @@ async function scheduledRun(env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (["/api/telegram-webhook", "/api/telegram-register"].includes(url.pathname)) return telegram(request, env);
     if (url.pathname.startsWith("/api/")) {
       const target = new URL(url.pathname + url.search, env.VERCEL_ORIGIN || VERCEL_ORIGIN);
       const requestHeaders = new Headers(request.headers);
