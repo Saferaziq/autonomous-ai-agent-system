@@ -1,4 +1,4 @@
-import { createHash, createDecipheriv, createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 
 const owner = 'fa2c2a90-46b7-4633-bd89-6571aa6f9e37';
 const database = 'https://lhqinxxgwsrduzdcxpox.supabase.co';
@@ -103,9 +103,18 @@ export async function telegram(request, env, fetcher = fetch) {
     const [row] = await read('ujang_secrets_vault?select=encrypted_value,iv_hex,auth_tag_hex&owner_id=eq.'+owner+'&secret_key=eq.TELEGRAM_BOT_TOKEN');
     if (!row) return json(503, 'TELEGRAM_TOKEN_REQUIRED');
     phase = 'VAULT_DECRYPT';
-    const decipher = createDecipheriv('aes-256-gcm',createHash('sha256').update(cipherKey).digest(),Buffer.from(row.iv_hex,'hex'));
-    decipher.setAuthTag(Buffer.from(row.auth_tag_hex,'hex'));
-    const token = Buffer.concat([decipher.update(Buffer.from(row.encrypted_value,'base64')),decipher.final()]).toString();
+    const keyBytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(cipherKey));
+    const vaultKey = await crypto.subtle.importKey('raw', keyBytes, 'AES-GCM', false, ['decrypt']);
+    const ciphertext = Buffer.concat([
+      Buffer.from(row.encrypted_value, 'base64'),
+      Buffer.from(row.auth_tag_hex, 'hex')
+    ]);
+    const plaintext = await crypto.subtle.decrypt(
+      {name:'AES-GCM', iv:Buffer.from(row.iv_hex,'hex'), tagLength:128},
+      vaultKey,
+      ciphertext
+    );
+    const token = new TextDecoder().decode(plaintext);
     if (!/^\d{5,16}:[A-Za-z0-9_-]{25,100}$/.test(token)) return json(503, 'INVALID_BOT_CONFIG');
     const secret = createHmac('sha256',cipherKey).update('ujang-telegram:'+token).digest('hex');
     if (register) {
