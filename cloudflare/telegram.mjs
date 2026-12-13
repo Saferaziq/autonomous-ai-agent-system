@@ -29,6 +29,7 @@ export async function telegram(request, env, fetcher = fetch) {
     return response.json();
   };
   const register = new URL(request.url).pathname === '/api/telegram-register';
+  let stage = 'OWNER_AUTH';
   try {
     if (register) {
       const authorization = request.headers.get('Authorization');
@@ -36,12 +37,14 @@ export async function telegram(request, env, fetcher = fetch) {
       const auth = await upstream(database+'/auth/v1/user', {headers:{apikey:key, Authorization:authorization}});
       if (!auth.ok || (await auth.json()).id !== owner) return json(403, 'OWNER_REQUIRED');
     }
+    stage = 'DATABASE_CONTROLS';
     const [settings, controls] = await Promise.all([
       read('ujang_settings?select=emergency_stopped&owner_id=eq.'+owner),
       read('ujang_connector_runtime_controls?select=master_stop&owner_id=eq.'+owner)
     ]);
     if (settings[0]?.emergency_stopped !== false || controls[0]?.master_stop !== false)
       return json(503, 'STOP_OR_UNKNOWN');
+    stage = 'VAULT_READ';
     const [row] = await read('ujang_secrets_vault?select=encrypted_value,iv_hex,auth_tag_hex&owner_id=eq.'+owner+'&secret_key=eq.TELEGRAM_BOT_TOKEN');
     if (!row) return json(503, 'TELEGRAM_TOKEN_REQUIRED');
     let token;
@@ -56,6 +59,7 @@ export async function telegram(request, env, fetcher = fetch) {
     const secret = createHmac('sha256',cipherKey).update('ujang-telegram:'+token).digest('hex');
     if (register) {
       const call = async (method, body = {}) => {
+        stage = 'TELEGRAM_' + method.toUpperCase() + '_TRANSPORT';
         const response = await upstream('https://api.telegram.org/bot'+token+'/'+method, {
           method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
         });
@@ -92,7 +96,7 @@ export async function telegram(request, env, fetcher = fetch) {
   } catch (error) {
     const code = ['DATABASE_UNAVAILABLE','BOT_TOKEN_REJECTED','TELEGRAM_GETME_FAILED',
       'TELEGRAM_GETWEBHOOKINFO_FAILED','TELEGRAM_SETWEBHOOK_FAILED'].includes(error.message)
-      ? error.message : 'TELEGRAM_UNAVAILABLE';
+      ? error.message : stage + '_FAILED';
     return json(503,code);
   }
 }
