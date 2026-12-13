@@ -24,9 +24,15 @@ export async function telegram(request, env, fetcher = fetch) {
     return fetcher(url, {...options, redirect, signal});
   };
   // Supabase sb_secret_ API keys are not JWTs: send them only as apikey. Owner RLS checks use the Owner JWT separately.
+  const restUrl = path => {
+    const separator = path.indexOf('?');
+    const table = separator < 0 ? path : path.slice(0, separator);
+    const query = separator < 0 ? '' : path.slice(separator);
+    return database+'/rest/v1/'+table.replace(/\/+$/,'')+'/'+query;
+  };
   const headers = {apikey:key, 'Content-Type':'application/json'};
   const read = async path => {
-    const response = await upstream(database+'/rest/v1/'+path, {headers});
+    const response = await upstream(restUrl(path), {headers});
     if (!response.ok) throw Error('DATABASE_UNAVAILABLE');
     return response.json();
   };
@@ -127,7 +133,7 @@ export async function telegram(request, env, fetcher = fetch) {
     if (!Number.isSafeInteger(update?.update_id) || update.update_id < 0) return json(400,'INVALID_UPDATE');
     if (typeof update.message?.text !== 'string') return json(200,'IGNORED');
     const bot = token.split(':')[0];
-    const result = await upstream(database+'/rest/v1/ujang_telegram_events?on_conflict=owner_id,bot_id,update_id',{
+    const result = await upstream(restUrl('ujang_telegram_events?on_conflict=owner_id,bot_id,update_id'),{
       method:'POST', headers:{...headers,Prefer:'resolution=ignore-duplicates,return=representation'},
       body:JSON.stringify({owner_id:owner,bot_id:bot,update_id:update.update_id,text:update.message.text.slice(0,4096)})
     });
