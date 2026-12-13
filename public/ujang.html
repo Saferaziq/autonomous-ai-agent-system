@@ -4271,10 +4271,7 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
         toast(d.ok ? `Konektor ${d.connector?.name || ''} terdaftar!` : (d.reason || 'Gagal daftar'), d.ok ? 'success' : 'error');
         if (d.ok) loadBoth();
       };
-      document.getElementById('btnConnWs').onclick = () => {
-        state.tab = 'settings'; renderNav(); renderView();
-        setTimeout(() => document.getElementById('btnConnectGoogleWs')?.click(), 150);
-      };
+      document.getElementById('btnConnWs').onclick = () => connectGoogleWorkspace(true);
       document.getElementById('btnConnTestAll').onclick = async () => {
         const out = document.getElementById('ccDiagOut');
         out.classList.remove('hidden');
@@ -4485,7 +4482,7 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
         }
       };
 
-      document.getElementById('btnConnectGoogleWs').onclick = connectGoogleWorkspace;
+      document.getElementById('btnConnectGoogleWs').onclick = () => connectGoogleWorkspace(true);
       const chkAutoPdf = document.getElementById('chkAutoPdfDrive');
       if (chkAutoPdf) {
         chkAutoPdf.onchange = (ev) => {
@@ -4666,7 +4663,7 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
       if (error) toast(error.message, 'error');
     };
 
-    async function connectGoogleWorkspace() {
+    async function connectGoogleWorkspace(workspace = false) {
       if (!state.supabase) {
         toast('Layanan login belum siap. Muat ulang halaman dan coba lagi.', 'error');
         return;
@@ -4679,8 +4676,8 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
           redirectTo,
           // Login requests identity scopes only. Gmail/Drive permissions belong
           // to the separate Integration Center connection flow, not Owner login.
-          scopes: 'openid email profile',
-          queryParams: { prompt: 'select_account' }
+          scopes: workspace ? 'openid email profile https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/drive.readonly' : 'openid email profile',
+          queryParams: { prompt: workspace ? 'consent' : 'select_account' }
         }
       });
       if (error) toast('Login Google gagal: ' + error.message, 'error');
