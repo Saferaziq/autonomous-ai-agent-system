@@ -4277,13 +4277,8 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
       const socialForm = document.getElementById('socialProviderForm');
       async function activateTelegram(){
           try {
-            const {data}=await state.supabase.auth.getSession();
-            if (!data.session?.access_token) throw Error('Sesi Owner diperlukan.');
-            const response=await fetch('https://autonomous-ai-agent-system.dinamis-id-shop.workers.dev/api/telegram-register',{
-              method:'POST',headers:{Authorization:'Bearer '+data.session.access_token}
-            });
-            const result=await response.json();
-            if(!response.ok || result.status!=='WEBHOOK_REGISTERED')throw Error(result.status||'Gagal memverifikasi webhook.');
+            const result=await callConnApi({action:'telegram_register'});
+            if(!result?.ok || result.status!=='WEBHOOK_REGISTERED')throw Error(result?.status||'Gagal memverifikasi webhook.');
             toast('Webhook Telegram terdaftar dan terverifikasi. Uji pesan masuk masih diperlukan.','success');
           } catch (error) {
             toast('Token tersimpan. Webhook Telegram belum aktif: '+error.message,'error');

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { registerTelegram } from '../lib/ujang/telegram-registration.js';
 import { applyStrictCors, verifyOwnerSession, checkRuntimeStops } from '../lib/ujang/security.js';
 
 function getVaultCipherKey() {
@@ -91,6 +92,16 @@ export default async function handler(req, res) {
   const headers = { apikey: sbAnon, Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' };
 
   try {
+    if (action === 'telegram_register') {
+      if (req.method !== 'POST') return res.status(405).json({ok:false, status:'POST_REQUIRED'});
+      const result = await registerTelegram({
+        sbUrl, ownerId:user.id, ownerHeaders:headers,
+        serviceKey:String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim(),
+        vaultKey:getVaultCipherKey(), decrypt:row => decryptSecretWithKey(row, getVaultCipherKey())
+      });
+      return res.status(result.http).json(result.body);
+    }
+
     if (action === 'vault_list') {
       const r = await fetch(
         `${sbUrl}/rest/v1/ujang_secrets_vault?select=id,secret_key,category,label,masked_hint,updated_at&owner_id=eq.${encodeURIComponent(user.id)}&order=updated_at.desc`,
