@@ -80,7 +80,18 @@ export async function telegram(request, env, fetcher = fetch) {
       body:JSON.stringify({owner_id:owner,bot_id:config.bot_id,update_id:update.update_id,text:update.message.text.slice(0,4096)})
     });
     if (!result.ok) return json(503,'TELEGRAM_DATABASE_INSERT_FAILED_' + result.status);
-    return json(200,(await result.json()).length ? 'STORED' : 'DUPLICATE');
+    const stored = (await result.json()).length > 0;
+    const { chat, text } = update.message;
+    if (stored && text === '/start' && chat?.type === 'private' &&
+        Number.isSafeInteger(chat.id) && chat.id > 0) {
+      // Telegram executes this Bot API method from the webhook response.
+      return Response.json({
+        method: 'sendMessage',
+        chat_id: chat.id,
+        text: 'Halo, saya bot UJANG. Pesan Anda sudah masuk ke UJANG.'
+      }, {headers:cors});
+    }
+    return json(200, stored ? 'STORED' : 'DUPLICATE');
   } catch (error) {
     const failedPhase = String(error?.telegramPhase || phase).replace(/[^A-Z0-9_]/g,'').slice(0,40);
     const providerStatus = Number(error?.providerStatus);

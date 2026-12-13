@@ -78,3 +78,28 @@ test('Cloudflare only stores authenticated updates when both STOP gates are clea
   assert.equal((await telegram(inbound(),env,fetcher)).status,503);
   assert.equal(writes,1);
 });
+
+test('Cloudflare requests one welcome reply for a newly stored private /start', async () => {
+  let stored = false;
+  const fetcher = async (url) => {
+    if (url.includes('ujang_telegram_webhook_config'))
+      return Response.json([{bot_id:'123456789',secret_sha256:digest(secret)}]);
+    if (url.includes('ujang_settings')) return Response.json([{emergency_stopped:false}]);
+    if (url.includes('ujang_connector_runtime_controls')) return Response.json([{master_stop:false}]);
+    assert.ok(url.includes('ujang_telegram_events'));
+    const rows = stored ? [] : [{update_id:42}];
+    stored = true;
+    return Response.json(rows);
+  };
+  const request = (type) => new Request(webhook, {
+    method:'POST',
+    headers:{'X-Telegram-Bot-Api-Secret-Token':secret},
+    body:JSON.stringify({update_id:42,message:{text:'/start',chat:{type,id:12345}}})
+  });
+  const first = await (await telegram(request('private'),env,fetcher)).json();
+  assert.equal(first.method,'sendMessage');
+  assert.equal(first.chat_id,12345);
+  assert.equal((await (await telegram(request('private'),env,fetcher)).json()).status,'DUPLICATE');
+  stored = false;
+  assert.equal((await (await telegram(request('group'),env,fetcher)).json()).status,'STORED');
+});
