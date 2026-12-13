@@ -34,10 +34,12 @@ test('Telegram registration validates the Owner session through the existing own
   const fetcher = async (input, init = {}) => {
     const url = String(input);
     seen.push(url);
-    if (url.includes('/rest/v1/ujang_settings?select=owner_id&owner_id=eq.')) {
+    if (url === 'https://lhqinxxgwsrduzdcxpox.supabase.co/rest/v1/ujang_settings?select=owner_id&owner_id=eq.'+owner) {
       assert.equal(init.headers.Authorization, 'Bearer fixture-owner-session');
-      return response(200, [{ owner_id: owner }]);
+      return new Response(null, { status: 308, headers: { Location: '/rest/v1/ujang_settings/?select=owner_id&owner_id=eq.'+owner } });
     }
+    if (url === 'https://lhqinxxgwsrduzdcxpox.supabase.co/rest/v1/ujang_settings/?select=owner_id&owner_id=eq.'+owner)
+      return response(200, [{ owner_id: owner }]);
     if (url.includes('/rest/v1/ujang_settings?select=emergency_stopped')) return response(200, [{ emergency_stopped: false }]);
     if (url.includes('/rest/v1/ujang_connector_runtime_controls?')) return response(200, [{ master_stop: false }]);
     if (url.includes('/rest/v1/ujang_secrets_vault?')) return response(200, [row]);
@@ -60,6 +62,7 @@ test('Telegram registration validates the Owner session through the existing own
   const safeBody = JSON.stringify(body);
   assert.equal(body.status, 'TELEGRAM_GETME_FAILED_401');
   assert.ok(seen.some(url => url.includes('/rest/v1/ujang_settings?select=owner_id')));
+  assert.ok(seen.some(url => url.includes('/rest/v1/ujang_settings/?select=owner_id')));
   assert.equal(seen.some(url => url.includes('/auth/v1/user')), false);
   assert.equal(telegramCalls.length, 1);
   assert.equal(safeBody.includes('fixture-owner-session'), false);
@@ -105,3 +108,25 @@ test('Telegram registration returns safe phase and HTTP status without exposing 
   assert.equal(JSON.stringify(body).includes(vaultSecret), false);
 });
 
+
+test('Telegram owner auth refuses cross-origin redirects without forwarding the Owner session', async () => {
+  const seen = [];
+  const fetcher = async (input, init = {}) => {
+    const url = String(input);
+    seen.push(url);
+    if (url.includes('/rest/v1/ujang_settings?select=owner_id&owner_id=eq.'))
+      return new Response(null, { status: 302, headers: { Location: 'https://attacker.example/collect' } });
+    throw new Error('Unexpected test request');
+  };
+  const request = new Request('https://worker.test/api/telegram-register', {
+    method: 'POST', headers: { Authorization: 'Bearer fixture-owner-session' }
+  });
+  const result = await telegram(request, {
+    SUPABASE_SERVICE_ROLE_KEY: 'fixture-service-key',
+    UJANG_VAULT_KEY: 'test-vault-secret-material-at-least-32-bytes',
+    SUPABASE_URL: 'https://lhqinxxgwsrduzdcxpox.supabase.co',
+    UJANG_OWNER_USER_ID: owner
+  }, fetcher);
+  assert.equal((await result.json()).status, 'TELEGRAM_OWNER_AUTH_REDIRECT_BLOCKED_FAILED');
+  assert.equal(seen.some(url => url.startsWith('https://attacker.example/')), false);
+});

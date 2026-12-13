@@ -19,9 +19,10 @@ export async function telegram(request, env, fetcher = fetch) {
     return json(503, 'TELEGRAM_CONFIG_REQUIRED');
 
   let phase = 'DATABASE_CHECK';
-  const upstream = (url, init = {}) => fetcher(url, {
-    ...init, redirect: 'error', signal: AbortSignal.timeout(10000)
-  });
+  const upstream = (url, init = {}) => {
+    const {redirect = 'error', signal = AbortSignal.timeout(10000), ...options} = init;
+    return fetcher(url, {...options, redirect, signal});
+  };
   const headers = {apikey:key, Authorization:'Bearer '+key, 'Content-Type':'application/json'};
   const read = async path => {
     const response = await upstream(database+'/rest/v1/'+path, {headers});
@@ -35,10 +36,25 @@ export async function telegram(request, env, fetcher = fetch) {
       const authorization = request.headers.get('Authorization');
       if (!authorization?.startsWith('Bearer ')) return json(401, 'OWNER_REQUIRED');
       phase = 'OWNER_AUTH_RLS_QUERY';
-      const identity = await upstream(
-        database+'/rest/v1/ujang_settings?select=owner_id&owner_id=eq.'+owner,
-        {headers:{apikey:key, Authorization:authorization}}
-      );
+      const identityUrl = database+'/rest/v1/ujang_settings?select=owner_id&owner_id=eq.'+owner;
+      const identityHeaders = {apikey:key, Authorization:authorization};
+      let identity = await upstream(identityUrl, {headers:identityHeaders, redirect:'manual'});
+      if (identity.status >= 300 && identity.status < 400) {
+        const location = identity.headers.get('Location');
+        const target = location ? new URL(location, database) : null;
+        const expectedSearch = new URL(identityUrl).search;
+        if (!target || target.origin !== new URL(database).origin ||
+            !['/rest/v1/ujang_settings','/rest/v1/ujang_settings/'].includes(target.pathname) ||
+            target.search !== expectedSearch || target.hash) {
+          phase = 'OWNER_AUTH_REDIRECT_BLOCKED';
+          throw Error('OWNER_AUTH_REDIRECT_BLOCKED');
+        }
+        identity = await upstream(target.href, {headers:identityHeaders, redirect:'manual'});
+        if (identity.status >= 300 && identity.status < 400) {
+          phase = 'OWNER_AUTH_REDIRECT_BLOCKED';
+          throw Error('OWNER_AUTH_REDIRECT_BLOCKED');
+        }
+      }
       if (!identity.ok) {
         if (identity.status >= 500) {
           phase = 'OWNER_AUTH_RLS_UNAVAILABLE';
