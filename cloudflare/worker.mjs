@@ -1,3 +1,4 @@
+import {safeDraft} from "../lib/ujang/flow-text.mjs";
 import { telegram } from "./telegram.mjs";
 const VERCEL_ORIGIN = "https://autonomous-ai-agent-system.vercel.app";
 const MAX_TASK_ATTEMPTS = 3;
@@ -252,6 +253,53 @@ async function executeOneTask(env) {
   }
 }
 
+// Separate from the legacy task executor. Only Owner-enqueued text jobs may run.
+async function flowTick(env) {
+  if (env.UJANG_FLOW_CRON_ENABLED !== 'true') return;
+  if (!isAllowedUjangSupabaseProject(env.SUPABASE_PROJECT_REF) ||
+      !isMatchingSupabaseProjectUrl(env.SUPABASE_URL,env.SUPABASE_PROJECT_REF) ||
+      env.UJANG_OWNER_USER_ID !== 'fa2c2a90-46b7-4633-bd89-6571aa6f9e37' ||
+      !env.SUPABASE_SERVICE_ROLE_KEY || !env.GEMINI_API_KEY) {
+    console.error('UJANG_FLOW_CONFIG_MISSING');
+    return;
+  }
+  async function rpc(p_op,p_data={}) {
+    const response=await fetch(new URL('/rest/v1/rpc/ujang_flow',env.SUPABASE_URL),{
+      method:'POST',headers:headers(env),redirect:'error',signal:AbortSignal.timeout(10000),
+      body:JSON.stringify({p_op,p_data})
+    });
+    if(!response.ok)throw Error('FLOW_RPC_FAILED');
+    return response.json();
+  }
+  try {
+    const deadline=Date.now()+210000;
+    for(let n=0;n<8 && Date.now()<deadline;n++){
+      await checkSafety(env);
+      const job=await rpc('claim');
+      if(!job)return;
+      const {id,lease,role,text}=job;
+      let result;
+      if(safeDraft(role)&&safeDraft(text)){
+        if(await rpc('check',{id,lease})!==true)return;
+        try {
+          result=await generateText({GEMINI_API_KEY:env.GEMINI_API_KEY,GEMINI_MODEL:'gemini-2.5-flash'},
+            'Tulis draf teks saja, maksimal 6000 karakter. Jangan jalankan alat atau tindakan eksternal. Peran: '+role+'\nMasukan: '+text);
+        } catch {
+          await rpc('retry',{id,lease});
+          return;
+        }
+      }
+      const outcome=await rpc('finish',{id,lease,text:safeDraft(result?.text)?result.text:'',
+        provider:result?.provider,model:result?.model});
+      console.log('UJANG_FLOW_STEP',id,outcome);
+      if(outcome!=='QUEUED')return;
+    }
+  } catch {
+    console.error('UJANG_FLOW_HALTED');
+  }
+}
+
+
 async function scheduledRun(env) {
   if (env.CLOUDFLARE_CRON_ENABLED !== "true") {
     console.log("CRON_GATED_OFF: GitHub Actions remains the active scheduler.");
@@ -314,6 +362,6 @@ export default {
   },
 
   async scheduled(_event, env, ctx) {
-    ctx.waitUntil(scheduledRun(env));
+    ctx.waitUntil(Promise.all([scheduledRun(env),flowTick(env)]));
   }
 };
