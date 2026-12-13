@@ -96,7 +96,6 @@ export default async function handler(req, res) {
       if (req.method !== 'POST') return res.status(405).json({ok:false, status:'POST_REQUIRED'});
       const result = await registerTelegram({
         sbUrl, ownerId:user.id, ownerHeaders:headers,
-        serviceKey:String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim(),
         vaultKey:getVaultCipherKey(), decrypt:row => decryptSecretWithKey(row, getVaultCipherKey())
       });
       return res.status(result.http).json(result.body);

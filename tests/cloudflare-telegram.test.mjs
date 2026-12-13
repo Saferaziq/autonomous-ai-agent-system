@@ -22,14 +22,14 @@ test('Vercel registers Telegram with a digest in the database and verifies the U
   let telegramSecret;
   let observed = '';
   const out = await registerTelegram({sbUrl:database, ownerId:owner, ownerHeaders:{Authorization:'Bearer fixture'},
-    serviceKey:'fixture-key', vaultKey:Buffer.alloc(32, 3), decrypt:() => token,
+    vaultKey:Buffer.alloc(32, 3), decrypt:() => token,
     fetcher:async (url, init) => {
       if (url.includes('ujang_secrets_vault')) {
         assert.equal(init.headers.Authorization, 'Bearer fixture');
         return Response.json([{}]);
       }
       if (url.includes('ujang_telegram_webhook_config')) {
-        assert.equal(init.headers.apikey, 'fixture-key');
+        assert.equal(init.headers.Authorization, 'Bearer fixture');
         saved = JSON.parse(init.body);
         return new Response(null, {status:201});
       }
