@@ -74,7 +74,7 @@ export function computePayloadHash(action, args = {}) {
   return crypto.createHash('sha256').update(canonical).digest('hex');
 }
 
-const reads = new Set(['connector_status','supabase_query','web_search','gmail_list','gmail_read','drive_search','drive_read','browse_url']);
+const reads = new Set(['connector_status','telegram_inbox_status','supabase_query','web_search','gmail_list','gmail_read','drive_search','drive_read','browse_url']);
 export function classifyRisk(action, args = {}) {
   const a = String(action || '').trim();
   if (CRITICAL_TOOLS.has(a)) return { risk: 'CRITICAL', requireApproval: true };
@@ -165,6 +165,9 @@ export default async function handler(req, res) {
   // 2. Division Role-Based Access Control (Tahap 5 Agent Integration)
   if (division !== 'MASTER' && !Object.hasOwn(DIVISION_ALLOWED_TOOLS,division)) {
     return res.status(403).json({ok:false,allowed:false,status:'UNKNOWN_DIVISION'});
+  }
+  if (action === 'telegram_inbox_status' && Object.keys(args).length !== 0) {
+    return res.status(400).json({ok:false,allowed:false,status:'INVALID_TELEGRAM_STATUS_ARGUMENTS'});
   }
   if (action === 'supabase_query' && !['ujang_agents','ujang_tasks','ujang_skills','ujang_projects'].includes(args.table)) {
     return res.status(403).json({ok:false,allowed:false,status:'TABLE_NOT_ALLOWED'});

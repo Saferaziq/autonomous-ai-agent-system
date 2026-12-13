@@ -68,6 +68,32 @@ export default async function handler(req, res) {
   if (!auth.ok) return res.status(auth.status).json({ ok: false, status: auth.code, reason: auth.reason });
   const { user, bearer, sbUrl, sbAnon } = auth;
   const action = String(req.query?.action || 'conversations');
+  if (action === 'telegram_inbox_status') {
+    const headers = {apikey:sbAnon, Authorization:'Bearer ' + bearer};
+    const latest = async (table, select) => {
+      const params = new URLSearchParams({select,owner_id:'eq.' + user.id,order:'created_at.desc',limit:'1'});
+      const response = await fetch(`${sbUrl}/rest/v1/${table}?${params}`, {
+        headers, redirect:'error', signal:AbortSignal.timeout(8000)
+      });
+      if (!response.ok) throw new Error('STATUS_READ_FAILED');
+      const rows = await response.json();
+      if (!Array.isArray(rows)) throw new Error('STATUS_READ_FAILED');
+      return rows[0] ?? null;
+    };
+    try {
+      const [incoming,reply] = await Promise.all([
+        latest('ujang_telegram_events','created_at'),
+        latest('ujang_telegram_replies','created_at,status')
+      ]);
+      return res.status(200).json({ok:true,status:'READ_ONLY',scope:'UJANG_TELEGRAM_ACTIVITY',
+        latest_inbound_at:incoming?.created_at ?? null,
+        latest_dashboard_reply_at:reply?.created_at ?? null,
+        latest_dashboard_reply_status:reply?.status ?? null
+      });
+    } catch {
+      return res.status(503).json({ok:false,status:'TELEGRAM_STATUS_READ_FAILED'});
+    }
+  }
   const spec = ACTIONS[action];
   if (!spec) return res.status(400).json({ ok: false, status: 'UNKNOWN_ACTION' });
 

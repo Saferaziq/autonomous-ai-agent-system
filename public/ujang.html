@@ -1407,7 +1407,7 @@ body[data-nf-theme="light"] #mainContent .ujang-assistant-bubble :is(p,li,strong
       if (state.previewMode || !state.user || !state.supabase) return fail('BLOCKED','Sesi Owner tidak tersedia.');
       const policy = evaluateActionPolicy(tool,args);
       if (!policy.allowed) return fail('BLOCKED',policy.reason);
-      if (!['supabase_query','supabase_admin','connector_status','web_search','gmail_list','gmail_read','drive_search','drive_read'].includes(tool) || policy.requireApproval) return fail('NOT_IMPLEMENTED','Executor tool ini belum dipulihkan; tidak ada aksi dijalankan.');
+      if (!['supabase_query','supabase_admin','connector_status','web_search','gmail_list','gmail_read','drive_search','drive_read','telegram_inbox_status'].includes(tool) || policy.requireApproval) return fail('NOT_IMPLEMENTED','Executor tool ini belum dipulihkan; tidak ada aksi dijalankan.');
       const columns = {ujang_agents:'id,name,status',ujang_tasks:'id,title,status',ujang_skills:'id,name,status',ujang_projects:'id,title,status,progress'};
       const table = String(args.table || '');
       if (tool === 'supabase_query' && !Object.prototype.hasOwnProperty.call(columns,table)) return fail('BLOCKED','Tabel tidak diizinkan pada executor read-only.');
@@ -1420,6 +1420,17 @@ body[data-nf-theme="light"] #mainContent .ujang-assistant-bubble :is(p,li,strong
         const decision = await gate.json().catch(()=>null);
         if (state.user?.id!==gateOwner || state.stopStateUnknown || state.emergencyStopped || !gate.ok || decision?.allowed !== true || decision.requireApproval===true || decision.ok===false || (decision.execution_id && decision.execution_id!==execution_id)) return fail('BLOCKED','Backend policy gate tidak mengizinkan eksekusi.',{http_status:gate.status,error_code:String(decision?.status||'POLICY_DENIED').replace(/[^A-Z0-9_]/gi,'').slice(0,40)});
         if (tool === 'connector_status') return {ok:true,status:'VERIFIED',execution_id,http_status:gate.status,scope:'Owner session and backend policy gate only; external connectors not tested'};
+        if (tool === 'telegram_inbox_status') {
+          const response = await fetch('/api/social-inbox?action=telegram_inbox_status', {
+            headers:{Authorization:'Bearer ' + sessionData.session.access_token}
+          });
+          const data = await response.json().catch(()=>null);
+          if (!response.ok || data?.ok!==true || data.scope!=='UJANG_TELEGRAM_ACTIVITY')
+            return fail('FAILED','Riwayat Telegram belum dapat diverifikasi.',{http_status:response.status});
+          return {ok:true,status:'VERIFIED',execution_id,http_status:response.status,scope:data.scope,
+            latest_inbound_at:data.latest_inbound_at,latest_dashboard_reply_at:data.latest_dashboard_reply_at,
+            latest_dashboard_reply_status:data.latest_dashboard_reply_status};
+        }
         if (tool === 'supabase_admin') {
           const response = await fetch('/api/supabase-admin',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+sessionData.session.access_token},body:JSON.stringify({action:args.action})});
           const data = await response.json().catch(()=>null);
@@ -3155,7 +3166,7 @@ async function loadDashboardData(client, ownerId, doc = document) {
 
         try {
           setThinkingRoad('processing', 'UJANG sedang memproses permintaan dengan AI.');
-          const explicit = prompt.trim().match(/^Jalankan\s+(connector_status|supabase_query|web_search|supabase_admin)\b/i);
+          const explicit = prompt.trim().match(/^Jalankan\s+(connector_status|supabase_query|web_search|supabase_admin|telegram_inbox_status)\b/i);
           let reply;
           if (skillRequest && state.opMode !== 'friend') {
             setThinkingRoad('tool','UJANG AI CORE · Memeriksa registri skill lokal.');
@@ -3178,6 +3189,13 @@ async function loadDashboardData(client, ownerId, doc = document) {
             if (!sameSession()) return;
             reply = 'Tool '+tool+' | '+result.status+' | ID '+result.execution_id+' | HTTP '+(result.http_status??'N/A')+'\n'+(result.ok ? (Array.isArray(result.sample) ? 'Total data: '+result.total_rows+'\n'+result.sample.map(row=>[row.title||row.name||row.id,row.status,row.progress==null?'':String(row.progress)+'%'].filter(Boolean).join(' — ')).join('\n') : 'Permintaan berhasil diverifikasi sesuai cakupan tool.') : String(result.reason||'Eksekusi gagal.'));
             if (tool==='web_search' && result.ok) reply='Sumber yang ditemukan untuk “'+args.query+'”\n\n'+result.results.map((r,i)=>(i+1)+'. '+r.title+'\n'+(r.snippet||'')+'\n'+r.url).join('\n\n')+'\n\nID '+result.execution_id;
+            if (tool==='telegram_inbox_status' && result.ok) {
+              const localTime = value => value ? new Date(value).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}) + ' WIB' : 'Belum tercatat';
+              reply='Aktivitas Telegram UJANG\nPesan masuk terakhir: '+localTime(result.latest_inbound_at)
+                +'\nBalasan dashboard terakhir: '+localTime(result.latest_dashboard_reply_at)
+                +'\nStatus balasan dashboard: '+(result.latest_dashboard_reply_status || 'Belum tercatat')
+                +'\nID '+result.execution_id;
+            }
             if (tool==='connector_status' && result.ok) reply='Sesi Owner dan Policy Gate merespons. Koneksi eksternal belum diuji. ID '+result.execution_id;
             setThinkingRoad('tool',tool+' · '+result.status+' · '+result.execution_id);
             const recorded=await writeAgentExecutionEvent({eventType:'TOOL_FINISHED',correlationId,status:result.status,summary:tool+' HTTP '+(result.http_status||'-')+' · '+result.execution_id,tool,agentHint:'UJANG'});
@@ -3370,6 +3388,7 @@ Memori Owner:\n${memCtx}${state.lastGoogleContext ? '\nKonteks Google Terakhir: 
 DAFTAR TOOL AKTIF (hanya satu JSON valid):
 - {"tool":"supabase_query","args":{"table":"ujang_agents|ujang_tasks|ujang_skills|ujang_projects","limit":3}}
 - {"tool":"connector_status","args":{}} (hanya menguji sesi Owner dan backend policy gate, bukan koneksi eksternal)
+- {"tool":"telegram_inbox_status","args":{}} (membaca waktu pesan Telegram masuk dan status balasan dari dashboard; tidak mengirim pesan atau memeriksa webhook secara langsung)
 - {"tool":"web_search","args":{"query":"kata kunci dan lokasi jika relevan"}}
 Untuk pencarian terdekat, gunakan lokasi yang diberikan Owner; jika tidak diketahui, tanyakan kota atau kecamatan. Jangan mengarang jarak atau lokasi. Tool lainnya belum tersedia. Jangan mengklaim eksekusi tanpa hasil tool. Status VERIFIED hanya boleh berdasarkan hasil tool pada giliran ini. Jangan menyimpulkan CORS, rate limit atau Engine Lock tanpa kode aktual.
 
