@@ -18,6 +18,7 @@ export async function telegram(request, env, fetcher = fetch) {
       env.SUPABASE_URL?.replace(/\/$/, '') !== database || env.UJANG_OWNER_USER_ID !== owner)
     return json(503, 'TELEGRAM_CONFIG_REQUIRED');
 
+  let phase = 'DATABASE_CHECK';
   const upstream = (url, init = {}) => fetcher(url, {
     ...init, redirect: 'error', signal: AbortSignal.timeout(10000)
   });
@@ -30,19 +31,23 @@ export async function telegram(request, env, fetcher = fetch) {
   const register = new URL(request.url).pathname === '/api/telegram-register';
   try {
     if (register) {
+      phase = 'OWNER_AUTH';
       const authorization = request.headers.get('Authorization');
       if (!authorization?.startsWith('Bearer ')) return json(401, 'OWNER_REQUIRED');
       const auth = await upstream(database+'/auth/v1/user', {headers:{apikey:key, Authorization:authorization}});
       if (!auth.ok || (await auth.json()).id !== owner) return json(403, 'OWNER_REQUIRED');
     }
+    phase = 'STOP_CHECK';
     const [settings, controls] = await Promise.all([
       read('ujang_settings?select=emergency_stopped&owner_id=eq.'+owner),
       read('ujang_connector_runtime_controls?select=master_stop&owner_id=eq.'+owner)
     ]);
     if (settings[0]?.emergency_stopped !== false || controls[0]?.master_stop !== false)
       return json(503, 'STOP_OR_UNKNOWN');
+    phase = 'VAULT_READ';
     const [row] = await read('ujang_secrets_vault?select=encrypted_value,iv_hex,auth_tag_hex&owner_id=eq.'+owner+'&secret_key=eq.TELEGRAM_BOT_TOKEN');
     if (!row) return json(503, 'TELEGRAM_TOKEN_REQUIRED');
+    phase = 'VAULT_DECRYPT';
     const decipher = createDecipheriv('aes-256-gcm',createHash('sha256').update(cipherKey).digest(),Buffer.from(row.iv_hex,'hex'));
     decipher.setAuthTag(Buffer.from(row.auth_tag_hex,'hex'));
     const token = Buffer.concat([decipher.update(Buffer.from(row.encrypted_value,'base64')),decipher.final()]).toString();
@@ -50,17 +55,33 @@ export async function telegram(request, env, fetcher = fetch) {
     const secret = createHmac('sha256',cipherKey).update('ujang-telegram:'+token).digest('hex');
     if (register) {
       const call = async (method, body = {}) => {
-        const response = await upstream('https://api.telegram.org/bot'+token+'/'+method, {
-          method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
-        });
-        const result = await response.json();
-        if (!response.ok || result.ok !== true) throw Error('TELEGRAM_UNAVAILABLE');
+        let response;
+        try {
+          response = await upstream('https://api.telegram.org/bot'+token+'/'+method, {
+            method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
+          });
+        } catch {
+          const error = Error('TELEGRAM_API_UNREACHABLE');
+          error.telegramPhase = method.toUpperCase();
+          throw error;
+        }
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || result.ok !== true) {
+          const error = Error('TELEGRAM_API_REJECTED');
+          error.telegramPhase = method.toUpperCase();
+          error.providerStatus = response.status;
+          throw error;
+        }
         return result.result;
       };
+      phase = 'TELEGRAM_GETME';
       await call('getMe');
+      phase = 'TELEGRAM_GETWEBHOOKINFO';
       const prior = await call('getWebhookInfo');
       if (prior.url && prior.url !== webhook) return json(409, 'OTHER_WEBHOOK_ACTIVE');
+      phase = 'TELEGRAM_SETWEBHOOK';
       await call('setWebhook', {url:webhook, secret_token:secret, allowed_updates:['message']});
+      phase = 'TELEGRAM_VERIFYWEBHOOK';
       return (await call('getWebhookInfo')).url === webhook ? json(200,'WEBHOOK_REGISTERED') : json(502,'VERIFICATION_FAILED');
     }
     const supplied = request.headers.get('X-Telegram-Bot-Api-Secret-Token') || '';
@@ -79,7 +100,11 @@ export async function telegram(request, env, fetcher = fetch) {
     });
     if (!result.ok) return json(503,'SAVE_FAILED');
     return json(200,(await result.json()).length ? 'STORED' : 'DUPLICATE');
-  } catch {
-    return json(503,'TELEGRAM_UNAVAILABLE');
+  } catch (error) {
+    const failedPhase = String(error?.telegramPhase || phase).replace(/[^A-Z0-9_]/g,'').slice(0,40);
+    const providerStatus = Number(error?.providerStatus);
+    const suffix = Number.isInteger(providerStatus) && providerStatus >= 100 && providerStatus <= 599
+      ? '_'+providerStatus : '';
+    return json(502,'TELEGRAM_'+failedPhase+'_FAILED'+suffix);
   }
 }
