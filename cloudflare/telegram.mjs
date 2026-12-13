@@ -1,10 +1,11 @@
 import { createHash, createDecipheriv, createHmac, timingSafeEqual } from 'node:crypto';
 
 const owner = 'fa2c2a90-46b7-4633-bd89-6571aa6f9e37';
+const publicAuthKey = "sb_publishable_hqxBef6Zkxng685gxbZuDg_4FBcSo_r";
 const database = 'https://lhqinxxgwsrduzdcxpox.supabase.co';
 const webhook = 'https://autonomous-ai-agent-system.dinamis-id-shop.workers.dev/api/telegram-webhook';
 
-export async function telegram(request, env, fetcher = fetch) {
+export async function telegram(request, env, fetcher = (url, init) => globalThis.fetch(url, init)) {
   const allowedOrigin = 'https://autonomous-ai-agent-system.vercel.app';
   const cors = request.headers.get('Origin') === allowedOrigin
     ? {'Access-Control-Allow-Origin':allowedOrigin, Vary:'Origin'} : {};
@@ -34,7 +35,7 @@ export async function telegram(request, env, fetcher = fetch) {
     if (register) {
       const authorization = request.headers.get('Authorization');
       if (!authorization?.startsWith('Bearer ')) return json(401, 'OWNER_REQUIRED');
-      const auth = await upstream(database+'/auth/v1/user', {headers:{apikey:key, Authorization:authorization}});
+      const auth = await upstream(database+'/auth/v1/user', {headers:{apikey:publicAuthKey, Authorization:authorization}});
       if (!auth.ok || (await auth.json()).id !== owner) return json(403, 'OWNER_REQUIRED');
     }
     stage = 'DATABASE_CONTROLS';
