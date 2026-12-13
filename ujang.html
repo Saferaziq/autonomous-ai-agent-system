@@ -2924,7 +2924,7 @@ async function loadDashboardData(client, ownerId, doc = document) {
             <div id="chatAttachmentList" class="max-h-8 overflow-y-auto space-y-1" aria-live="polite"></div>
             <div class="ujang-chat-attachment-tools">
               <div class="flex shrink-0 gap-2"><button type="button" id="chatAttachFile" class="hover:text-cyan-300">＋ File</button><button type="button" id="chatAttachPhoto" class="hover:text-cyan-300">＋ Foto</button><input type="file" id="chatFilePicker" multiple hidden><input type="file" id="chatPhotoPicker" accept="image/png,image/jpeg,image/webp" multiple hidden></div>
-              <span id="chatAttachmentStatus" class="text-[10px] leading-4 text-slate-400" title="ASK mendukung teks atau satu foto/PDF maksimal 2 MB.">0 lampiran lokal</span>
+              
             </div>
             <form id="chatForm" class="flex items-center gap-2 bg-[#10131c] border border-white/[0.10] rounded-2xl p-1.5 focus-within:border-emerald-400/45 transition">
               <button id="voiceBtn" type="button" class="w-9 h-9 rounded-xl bg-emerald-400/10 border border-emerald-400/25 text-[#22D3EE] flex items-center justify-center shrink-0" aria-label="Suara">
@@ -2988,7 +2988,6 @@ async function loadDashboardData(client, ownerId, doc = document) {
       syncComposer();
       const attachments = state.chatAttachments || (state.chatAttachments = []);
       const attachmentList = document.getElementById('chatAttachmentList');
-      const attachmentStatus = document.getElementById('chatAttachmentStatus');
       function drawAttachments() {
         attachmentList.replaceChildren();
         for (const entry of attachments) {
@@ -3000,7 +2999,6 @@ async function loadDashboardData(client, ownerId, doc = document) {
           remove.onclick = () => { if(entry.url) URL.revokeObjectURL(entry.url); attachments.splice(attachments.indexOf(entry),1); drawAttachments(); };
           row.append(remove); attachmentList.append(row);
         }
-        attachmentStatus.textContent = attachments.length + ' lampiran lokal; ASK mendukung teks atau satu foto/PDF maksimal 2 MB.';
       }
       function addAttachments(files) {
         let rejected = false;
@@ -3009,7 +3007,7 @@ async function loadDashboardData(client, ownerId, doc = document) {
           attachments.push({file,url:/^image\/(png|jpeg|webp)$/.test(file.type)?URL.createObjectURL(file):null});
         }
         drawAttachments();
-        if(rejected) attachmentStatus.textContent += ' Sebagian file ditolak: maksimal 10 file, 20 MB per file, tidak kosong.';
+        if(rejected) toast('Sebagian file ditolak. Maksimal 10 file, 20 MB per file, dan file tidak boleh kosong.','error');
       }
       for(const [button,picker] of [['chatAttachFile','chatFilePicker'],['chatAttachPhoto','chatPhotoPicker']]){
         const p=document.getElementById(picker);
