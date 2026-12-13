@@ -1054,6 +1054,21 @@ body[data-nf-theme="light"] #ujangThinkingRoad .text-cyan-200{color:#07545e!impo
       #mainContent .ujang-chat-composer { gap: 3px; padding-top: 4px; padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
       #mainContent .ujang-chat-quick-actions summary { line-height: 17px; }
     }
+
+/* UJANG reading area: use available viewport, keep composer low-profile */
+#mainContent .ujang-chat-shell{height:calc(100dvh - 10.5rem)!important;min-height:520px!important;max-height:calc(100dvh - 8rem)!important}
+#mainContent .ujang-chat-messages{padding:clamp(18px,3vw,36px)!important;scrollbar-gutter:stable;overscroll-behavior:contain}
+#mainContent .ujang-assistant-reply{width:min(100%,1120px)!important;max-width:100%!important;min-width:0}
+#mainContent .ujang-assistant-bubble{padding:20px 24px!important;font-size:15px!important;line-height:1.75!important;overflow-wrap:anywhere}
+#mainContent .ujang-chat-composer{background:var(--os-panel)!important;padding:8px clamp(12px,2vw,24px) 12px!important;flex:none}
+#mainContent .ujang-chat-input{background:var(--os-bg)!important;border-color:var(--os-line)!important;min-height:54px}
+#mainContent #chatInput{font-size:15px!important;line-height:1.5!important;min-height:40px!important;max-height:160px}
+#mainContent #chatMessages>div:has(.ujang-assistant-reply){width:100%}
+body[data-nf-theme="light"] #mainContent .ujang-assistant-bubble{background:#fff!important;color:#17243a!important;border:1px solid #d5dfeb!important;box-shadow:0 2px 8px rgba(15,35,60,.06)}
+body[data-nf-theme="dark"] #mainContent .ujang-assistant-bubble{background:#172944!important;color:#f3f7fc!important;border:1px solid #304766!important}
+body[data-nf-theme="light"] #mainContent .ujang-assistant-bubble :is(p,li,strong,h1,h2,h3,code),body[data-nf-theme="dark"] #mainContent .ujang-assistant-bubble :is(p,li,strong,h1,h2,h3,code){color:inherit}
+@media(max-width:700px){#mainContent .ujang-chat-shell{height:calc(100dvh - 10rem)!important;min-height:420px!important;max-height:calc(100dvh - 7rem)!important}#mainContent .ujang-chat-messages{padding:14px!important}#mainContent .ujang-assistant-bubble{padding:15px!important;font-size:14px!important;line-height:1.65!important}}
+@media(max-height:620px){#mainContent .ujang-chat-shell{height:calc(100dvh - 8rem)!important;min-height:360px!important}}
 </style>
 
   
@@ -2859,9 +2874,9 @@ async function loadDashboardData(client, ownerId, doc = document) {
       const toolBadges = tools.map(t => `<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-white/[0.05] border border-white/10 font-mono text-[10px] text-[#22D3EE]">${escapeHtml(t.replace(/[\[\]]/g, ''))}</span>`).join(' ');
       return `<div class="flex items-start gap-2.5">
         <div class="w-7 h-7 rounded-xl bg-emerald-400/10 border border-emerald-400/35 flex items-center justify-center font-mono text-xs font-bold text-[#22D3EE] shrink-0 mt-0.5">U</div>
-        <div class="max-w-[85%] space-y-1.5">
+        <div class="ujang-assistant-reply space-y-1.5">
           ${toolBadges ? `<div class="flex flex-wrap gap-1">${toolBadges}</div>` : ''}
-          <div class="rounded-2xl rounded-tl-sm px-4 py-3 panel-inset text-zinc-200 text-[13px] leading-relaxed whitespace-pre-wrap">${formatChatText(body || displayText)}</div>
+          <div class="ujang-assistant-bubble rounded-2xl rounded-tl-sm px-4 py-3 panel-inset text-zinc-200 text-[13px] leading-relaxed whitespace-pre-wrap">${formatChatText(body || displayText)}</div>
           <div class="flex items-center gap-2 pl-1">
             <button type="button" data-copy-chat="${idx}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#111318] border border-[#1F222A] hover:border-emerald-500/40 text-[10px] font-medium text-[#9CA3AF] hover:text-emerald-300 transition">
               <span>Copy</span>
@@ -2888,7 +2903,7 @@ async function loadDashboardData(client, ownerId, doc = document) {
             </div>
           </div>
           <section hidden id="archiveBox" class="panel-inset rounded-xl p-3 max-h-60 overflow-y-auto text-xs" aria-label="Riwayat percakapan"></section>
-          <div id="chatMessages"  class="flex-1 min-h-0 p-3 md:p-5 overflow-y-auto space-y-4">
+          <div id="chatMessages" class="ujang-chat-messages flex-1 min-h-0 p-3 md:p-5 overflow-y-auto space-y-4">
             ${state.chatHistory.length === 0 ? `
               <div class="panel-inset rounded-2xl p-4 text-xs text-zinc-300 space-y-1.5">
                 <div class="font-mono font-bold text-[#22D3EE]">UJANG OS V1.8 SIAP</div>
