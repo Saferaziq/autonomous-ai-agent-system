@@ -34,8 +34,20 @@ export async function telegram(request, env, fetcher = fetch) {
       phase = 'OWNER_AUTH';
       const authorization = request.headers.get('Authorization');
       if (!authorization?.startsWith('Bearer ')) return json(401, 'OWNER_REQUIRED');
-      const auth = await upstream(database+'/auth/v1/user', {headers:{apikey:key, Authorization:authorization}});
-      if (!auth.ok || (await auth.json()).id !== owner) return json(403, 'OWNER_REQUIRED');
+      let auth;
+      phase = 'OWNER_AUTH_FETCH';
+      try {
+        auth = await upstream(database+'/auth/v1/user', {headers:{apikey:key, Authorization:authorization}});
+      } catch (error) {
+        phase = error?.name === 'TimeoutError' ? 'OWNER_AUTH_TIMEOUT' : 'OWNER_AUTH_UNREACHABLE';
+        throw error;
+      }
+      if (!auth.ok) return json(403, 'OWNER_REQUIRED');
+      phase = 'OWNER_AUTH_RESPONSE';
+      let user;
+      try { user = await auth.json(); }
+      catch { phase = 'OWNER_AUTH_INVALID_RESPONSE'; throw Error('OWNER_AUTH_INVALID_RESPONSE'); }
+      if (user?.id !== owner) return json(403, 'OWNER_REQUIRED');
     }
     phase = 'STOP_CHECK';
     const [settings, controls] = await Promise.all([
