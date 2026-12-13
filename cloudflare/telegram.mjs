@@ -44,9 +44,14 @@ export async function telegram(request, env, fetcher = fetch) {
       return json(503, 'STOP_OR_UNKNOWN');
     const [row] = await read('ujang_secrets_vault?select=encrypted_value,iv_hex,auth_tag_hex&owner_id=eq.'+owner+'&secret_key=eq.TELEGRAM_BOT_TOKEN');
     if (!row) return json(503, 'TELEGRAM_TOKEN_REQUIRED');
-    const decipher = createDecipheriv('aes-256-gcm',createHash('sha256').update(cipherKey).digest(),Buffer.from(row.iv_hex,'hex'));
-    decipher.setAuthTag(Buffer.from(row.auth_tag_hex,'hex'));
-    const token = Buffer.concat([decipher.update(Buffer.from(row.encrypted_value,'base64')),decipher.final()]).toString();
+    let token;
+    try {
+      const decipher = createDecipheriv('aes-256-gcm',createHash('sha256').update(cipherKey).digest(),Buffer.from(row.iv_hex,'hex'));
+      decipher.setAuthTag(Buffer.from(row.auth_tag_hex,'hex'));
+      token = Buffer.concat([decipher.update(Buffer.from(row.encrypted_value,'base64')),decipher.final()]).toString();
+    } catch {
+      return json(503, 'VAULT_DECRYPT_FAILED');
+    }
     if (!/^\d{5,16}:[A-Za-z0-9_-]{25,100}$/.test(token)) return json(503, 'INVALID_BOT_CONFIG');
     const secret = createHmac('sha256',cipherKey).update('ujang-telegram:'+token).digest('hex');
     if (register) {
@@ -55,7 +60,11 @@ export async function telegram(request, env, fetcher = fetch) {
           method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
         });
         const result = await response.json();
-        if (!response.ok || result.ok !== true) throw Error('TELEGRAM_UNAVAILABLE');
+        if (!response.ok || result.ok !== true) {
+          const error = response.status === 401 || response.status === 404
+            ? 'BOT_TOKEN_REJECTED' : 'TELEGRAM_' + method.toUpperCase() + '_FAILED';
+          throw Error(error);
+        }
         return result.result;
       };
       await call('getMe');
@@ -80,7 +89,10 @@ export async function telegram(request, env, fetcher = fetch) {
     });
     if (!result.ok) return json(503,'SAVE_FAILED');
     return json(200,(await result.json()).length ? 'STORED' : 'DUPLICATE');
-  } catch {
-    return json(503,'TELEGRAM_UNAVAILABLE');
+  } catch (error) {
+    const code = ['DATABASE_UNAVAILABLE','BOT_TOKEN_REJECTED','TELEGRAM_GETME_FAILED',
+      'TELEGRAM_GETWEBHOOKINFO_FAILED','TELEGRAM_SETWEBHOOK_FAILED'].includes(error.message)
+      ? error.message : 'TELEGRAM_UNAVAILABLE';
+    return json(503,code);
   }
 }
