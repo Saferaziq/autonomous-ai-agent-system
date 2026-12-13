@@ -23,6 +23,7 @@ jobs:
           assert.equal((html.match(/id="connDiagOut"/g)||[]).length,1);
           assert(!html.includes('id="btnPlatformRunChecks"'));
           assert(!html.includes('id="platformAdapterOutput"'));
+          assert(!html.includes('</div>>'), 'Found a duplicated closing angle bracket');
           for (const label of ['Gmail API','Google Drive','OWNER SESSION / BACKEND','EMERGENCY STOP','MASTER STOP','STOP GATE','Cloudflare','Supabase Owner DB','Supabase Admin']) {
             assert(html.includes(label), 'Missing combined diagnostic label: '+label);
           }
