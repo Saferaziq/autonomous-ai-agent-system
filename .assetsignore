@@ -22,3 +22,7 @@ hrd.html
 /lib/
 **/.env
 **/.env.*
+
+# CI test source is not a public Worker asset
+tests/
+tests/**
