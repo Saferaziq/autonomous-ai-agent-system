@@ -1,3 +1,4 @@
+import { telegram } from "./telegram.mjs";
 import {safeDraft} from "../lib/ujang/flow-text.mjs";
 const VERCEL_ORIGIN = "https://autonomous-ai-agent-system.vercel.app";
 const MAX_TASK_ATTEMPTS = 3;
@@ -385,6 +386,7 @@ export async function invokeNodeHandler(request, handler) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (["/api/telegram-webhook", "/api/telegram-register"].includes(url.pathname)) return telegram(request, env);
     const nativeAI = url.pathname === "/api/ai" && env.UJANG_NATIVE_AI_ENABLED === "true";
     const nativeRuntime = url.pathname === "/api/agent-runtime" && env.UJANG_NATIVE_RUNTIME_ENABLED === "true";
     const nativeConnectors = url.pathname === "/api/connectors" && env.UJANG_NATIVE_CONNECTORS_ENABLED === "true";
