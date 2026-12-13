@@ -13,6 +13,24 @@ jobs:
           persist-credentials: false
       - name: Test Cloudflare Workers adapter endpoint and sanitized errors
         run: node --test tests/platform-adapters.test.mjs
+      - name: Verify unified diagnostics and readable chat layout
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const html=fs.readFileSync('ujang.html','utf8');
+          assert.equal((html.match(/id="btnDiagConnectors"/g)||[]).length,1);
+          assert.equal((html.match(/id="connDiagOut"/g)||[]).length,1);
+          assert(!html.includes('id="btnPlatformRunChecks"'));
+          assert(!html.includes('id="platformAdapterOutput"'));
+          for (const label of ['Gmail API','Google Drive','OWNER SESSION / BACKEND','EMERGENCY STOP','MASTER STOP','STOP GATE','Cloudflare','Supabase Owner DB','Supabase Admin']) {
+            assert(html.includes(label), 'Missing combined diagnostic label: '+label);
+          }
+          assert(html.includes('Platform provider checks: SKIPPED (STOP gate is not clear)'));
+          assert(html.includes('h-[calc(100dvh-18rem)]'));
+          assert(html.includes('min-h-10 max-h-24 resize-none'));
+          console.log('PASS unified connection checks and compact responsive chat layout');
+          JS
       - name: Verify Vercel public dashboard matches canonical UJANG source
         run: |
           cmp ujang.html public/ujang.html

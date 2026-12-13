@@ -2811,13 +2811,13 @@ async function loadDashboardData(client, ownerId, doc = document) {
 
     function renderChat(main) {
       main.innerHTML = `
-        <div class="panel rounded-2xl flex flex-col h-[calc(100vh-11.5rem)] min-h-[460px] overflow-hidden">
-          <div class="px-4 py-2.5 border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-2 bg-white/[0.015]">
+        <div class="panel rounded-2xl flex flex-col h-[calc(100dvh-18rem)] min-h-[340px] md:h-[calc(100dvh-14rem)] md:min-h-[480px] overflow-hidden">
+          <div class="px-3 py-2 md:px-4 md:py-2.5 border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-1.5 bg-white/[0.015] shrink-0">
             <div class="flex items-center gap-2 min-w-0">
               <span class="w-2 h-2 rounded-full bg-[#22D3EE]"></span>
               <span class="font-mono text-[11px] text-zinc-300 truncate">${state.aiConfig.provider}/${state.aiConfig.model}</span>
             </div>
-            <div class="flex flex-wrap max-w-full items-center gap-1 p-0.5 rounded-xl bg-black/40 border border-white/[0.07]">
+            <div class="flex flex-wrap max-w-full items-center gap-0.5 p-0.5 rounded-xl bg-black/40 border border-white/[0.07]">
               <button id="chatArchiveBtn" type="button" class="px-2 py-1 text-xs">Riwayat</button>
               <button id="clearChatBtn"  type="button" class="px-2 py-1 rounded-lg font-mono text-[10px] text-zinc-400 hover:text-white">Reset</button>
               <select id="toggleOpModeBtn" aria-label="Mode Chat UJANG" class="bg-transparent text-xs text-white"><option value="agent" ${state.opMode !== 'friend' ? 'selected' : ''}>AUTO</option><option value="friend" ${state.opMode === 'friend' ? 'selected' : ''}>ASK</option><option value="exec" disabled>EXEC — belum tersedia</option></select>
@@ -2826,7 +2826,7 @@ async function loadDashboardData(client, ownerId, doc = document) {
             </div>
           </div>
           <section hidden id="archiveBox" class="panel-inset rounded-xl p-3 max-h-60 overflow-y-auto text-xs" aria-label="Riwayat percakapan"></section>
-          <div id="chatMessages"  class="flex-1 p-4 md:p-5 overflow-y-auto space-y-4">
+          <div id="chatMessages"  class="flex-1 min-h-0 p-3 md:p-5 overflow-y-auto space-y-4">
             ${state.chatHistory.length === 0 ? `
               <div class="panel-inset rounded-2xl p-4 text-xs text-zinc-300 space-y-1.5">
                 <div class="font-mono font-bold text-[#22D3EE]">UJANG OS V1.8 SIAP</div>
@@ -2835,20 +2835,20 @@ async function loadDashboardData(client, ownerId, doc = document) {
               state.chatHistory.map(formatBubbleHtml).join('')}
             ${renderThinkingRoadHtml()}
           </div>
-          <div class="p-3 bg-[#080a0f]/90 border-t border-white/[0.07] space-y-2.5">
-            <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
-              ${state.playbooks.map(pb => `<button type="button" data-quick="${escapeHtml(pb.cmd)}" class="px-2.5 py-1 rounded-full bg-emerald-400/10 border border-emerald-400/25 text-[11px] font-medium text-[#22D3EE] shrink-0">${escapeHtml(pb.title)}</button>`).join('')}
-              ${['Riset prospek pelanggan', 'Buat rencana kampanye pemasaran', 'Audit progres proyek aktif'].map(q => `<button type="button" data-quick="${q}" class="px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] text-[11px] text-zinc-300 shrink-0">${q}</button>`).join('')}
+          <div class="p-2 md:p-3 bg-[#080a0f]/95 border-t border-white/[0.07] space-y-1.5 shrink-0">
+            <div class="flex gap-1 overflow-x-auto no-scrollbar pb-0.5">
+              ${state.playbooks.map(pb => `<button type="button" data-quick="${escapeHtml(pb.cmd)}" class="px-2 py-0.5 rounded-full bg-emerald-400/10 border border-emerald-400/25 text-[10px] md:text-[11px] font-medium text-[#22D3EE] shrink-0">${escapeHtml(pb.title)}</button>`).join('')}
+              ${['Riset prospek pelanggan', 'Buat rencana kampanye pemasaran', 'Audit progres proyek aktif'].map(q => `<button type="button" data-quick="${q}" class="px-2 py-0.5 rounded-full bg-white/[0.04] border border-white/[0.08] text-[10px] md:text-[11px] text-zinc-300 shrink-0">${q}</button>`).join('')}
               
             </div>
-            <div id="chatAttachmentList" class="space-y-1" aria-live="polite"></div>
-            <div class="flex gap-2"><button type="button" id="chatAttachFile">＋ File</button><button type="button" id="chatAttachPhoto">＋ Foto</button><input type="file" id="chatFilePicker" multiple hidden><input type="file" id="chatPhotoPicker" accept="image/png,image/jpeg,image/webp" multiple hidden></div>
-            <p id="chatAttachmentStatus" class="text-xs">Lampiran lokal; ASK mendukung teks atau satu foto/PDF maksimal 2 MB.</p>
+            <div id="chatAttachmentList" class="max-h-12 overflow-y-auto space-y-1" aria-live="polite"></div>
+            <div class="flex gap-2 text-[11px] leading-4"><button type="button" id="chatAttachFile" class="hover:text-cyan-300">＋ File</button><button type="button" id="chatAttachPhoto" class="hover:text-cyan-300">＋ Foto</button><input type="file" id="chatFilePicker" multiple hidden><input type="file" id="chatPhotoPicker" accept="image/png,image/jpeg,image/webp" multiple hidden></div>
+            <p id="chatAttachmentStatus" class="text-[10px] leading-4 text-slate-400">Lampiran lokal; ASK mendukung teks atau satu foto/PDF maksimal 2 MB.</p>
             <form id="chatForm" class="flex items-center gap-2 bg-[#10131c] border border-white/[0.10] rounded-2xl p-1.5 focus-within:border-emerald-400/45 transition">
               <button id="voiceBtn" type="button" class="w-9 h-9 rounded-xl bg-emerald-400/10 border border-emerald-400/25 text-[#22D3EE] flex items-center justify-center shrink-0" aria-label="Suara">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z"/></svg>
               </button>
-              <textarea id="chatInput" rows="2" placeholder="Ketik pesan atau perintah kepada UJANG..." class="flex-1 resize-y bg-transparent px-2 py-1.5 text-[13px] text-white placeholder:text-zinc-500 focus:outline-none"></textarea>
+              <textarea id="chatInput" rows="1" placeholder="Ketik pesan atau perintah kepada UJANG..." class="flex-1 min-h-10 max-h-24 resize-none bg-transparent px-2 py-1.5 text-[13px] text-white placeholder:text-zinc-500 focus:outline-none"></textarea>
               <button type="submit" class="px-4 py-2 rounded-xl bg-[#22D3EE] text-slate-950 font-bold text-xs shrink-0">Kirim</button>
             </form>
           </div>
@@ -4335,9 +4335,14 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
           </form>
         </div>
 
-        <div class="panel rounded-2xl p-5 space-y-3">
-          <h3 class="text-sm font-bold text-white">Koneksi Google Workspace (Gmail &amp; Drive)</h3>
-          <p class="text-xs text-slate-400">Menggunakan OAuth resmi Google tanpa menyimpan password.</p>
+        <div class="panel rounded-2xl p-4 space-y-3">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-white">Koneksi &amp; Diagnostik Integrasi UJANG</h3>
+              <p class="text-xs text-slate-400">Google Workspace, Owner, STOP, database, dan platform provider dalam satu tes read-only. Token tidak ditampilkan atau disimpan oleh panel ini.</p>
+            </div>
+            <span class="shrink-0 text-[10px] font-semibold text-slate-500">READ-ONLY</span>
+          </div>
           <div class="flex items-center justify-between text-xs py-2 border-y border-slate-800">
             <span>Status Token Gmail &amp; Drive</span>
             ${statusBadge(state.googleToken ? 'TERHUBUNG' : 'BELUM TERHUBUNG', state.googleToken ? true : null)}
@@ -4348,10 +4353,12 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
           </label>
           <div class="flex flex-wrap gap-2">
             <button id="btnConnectGoogleWs" class="px-4 py-2 rounded-xl bg-cyan-500 text-slate-950 text-xs font-bold">Hubungkan / Perbarui Izin Gmail &amp; Drive</button>
-            <button id="btnDiagConnectors" class="px-4 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-xs font-bold">Tes Semua Konektor</button>
+            <button id="btnDiagConnectors" class="px-4 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-xs font-bold">Tes Semua Koneksi</button>
+            <button id="btnLogoutSystem" type="button" class="px-4 py-2 border rounded-xl text-xs" ${state.previewMode ? 'disabled' : ''}>Keluar dari sesi Owner</button>
           </div>
-          <pre id="connDiagOut" class="hidden p-3 rounded-xl panel-inset font-mono text-[11px] text-zinc-300 whitespace-pre-wrap"></pre>
-        </div>
+          <div id="connDiagStatus" class="text-xs text-slate-400" aria-live="polite">Belum diuji — jalankan satu tes untuk melihat seluruh status.</div>
+          <pre id="connDiagOut" class="hidden max-h-72 overflow-auto p-3 rounded-xl panel-inset font-mono text-[11px] text-zinc-300 whitespace-pre-wrap"></pre>
+        </div>>
 
         <div class="panel rounded-2xl p-5 space-y-3">
           <div class="flex items-center justify-between">
@@ -4377,67 +4384,10 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
             <button type="submit" class="py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold">Tambah Konektor</button>
           </form>
         </div>
-
-        <div class="panel rounded-2xl p-5 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 class="text-sm font-bold text-white">UJANG Backend &amp; Platform Adapters</h3>
-              <p class="text-xs text-slate-400">Tes sesi Owner, dua sumber Master STOP, dan koneksi provider secara read-only. Token tidak ditampilkan atau disimpan oleh panel ini.</p>
-            </div>
-            <button type="button" id="btnPlatformRunChecks" class="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold">Jalankan Tes Read-only</button>
-          </div>
-          <div id="platformAdapterStatus" class="text-xs text-amber-300">Belum diuji — login Owner diperlukan.</div>
-          <button id="btnLogoutSystem" type="button" class="px-4 py-2 border rounded-xl text-sm" ${state.previewMode ? 'disabled' : ''}>Keluar dari sesi Owner</button>
-          <pre id="platformAdapterOutput" class="hidden p-3 rounded-xl panel-inset font-mono text-[11px] text-slate-300 whitespace-pre-wrap"></pre>
-        </div>
+>
 
         
       `;
-
-      const platformRunBtn = document.getElementById('btnPlatformRunChecks');
-      const platformStatus = document.getElementById('platformAdapterStatus');
-      const platformOutput = document.getElementById('platformAdapterOutput');
-      platformRunBtn.onclick = async () => {
-        platformRunBtn.disabled = true;
-        platformRunBtn.textContent = 'Memeriksa...';
-        platformOutput.classList.remove('hidden');
-        platformOutput.textContent = 'Memeriksa sesi Owner dan status STOP...';
-        platformStatus.textContent = 'PEMERIKSAAN BERJALAN';
-        const lines = [];
-        try {
-          const status = await callPlatformAdapter('status');
-          lines.push('OWNER SESSION / BACKEND: VERIFIED');
-          lines.push('EMERGENCY STOP: ' + (status.safety?.emergency_stop === false ? 'FALSE' : String(status.safety?.emergency_stop ?? 'UNKNOWN')));
-          lines.push('MASTER STOP: ' + (status.safety?.master_stop === false ? 'FALSE' : String(status.safety?.master_stop ?? 'UNKNOWN')));
-          if (status.safety?.emergency_stop !== false || status.safety?.master_stop !== false) {
-            throw new Error('STOP aktif atau status STOP tidak dapat dipastikan. Tes provider dibatalkan (fail-closed).');
-          }
-          lines.push('STOP GATE: CLEAR');
-          const tests = [
-            ['GitHub', 'github_list_repos', 'repositories'],
-            ['Vercel', 'vercel_list_deployments', 'deployments'],
-            ['Cloudflare', 'cloudflare_list_workers', 'workers'],
-            ['Supabase Owner DB', 'supabase_owner_health', null]
-          ];
-          for (const [label, action, collection] of tests) {
-            try {
-              const result = await callPlatformAdapter(action);
-              const count = collection && Array.isArray(result[collection]) ? result[collection].length : null;
-              lines.push(label + ': ' + (result.status || 'RESPONSE') + (count === null ? '' : ' (' + count + ' item)'));
-            } catch (err) {
-              lines.push(label + ': FAILED / NOT VERIFIED — ' + String(err.message || err).slice(0, 220));
-            }
-          }
-          platformStatus.textContent = 'BACKEND & STOP VERIFIED — hasil provider tercantum di bawah.';
-        } catch (err) {
-          lines.push('PEMERIKSAAN DIBLOKIR: ' + String(err.message || err).slice(0, 300));
-          platformStatus.textContent = 'BELUM TERVERIFIKASI — periksa sesi Owner atau STOP.';
-        } finally {
-          platformOutput.textContent = lines.join('\n');
-          platformRunBtn.disabled = false;
-          platformRunBtn.textContent = 'Jalankan Tes Read-only';
-        }
-      };
 
       const provSel = document.getElementById('cfgProvider');
       const modSel = document.getElementById('cfgModelSelect');
@@ -4555,50 +4505,86 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
         toast(d.ok ? `Konektor ${d.connector?.name || ''} terdaftar!` : (d.reason || 'Gagal daftar konektor'), d.ok ? 'success' : 'error');
       };
       document.getElementById('btnDiagConnectors').onclick = async () => {
+        const button = document.getElementById('btnDiagConnectors');
         const out = document.getElementById('connDiagOut');
+        const statusLine = document.getElementById('connDiagStatus');
+        button.disabled = true;
+        button.textContent = 'Memeriksa...';
         out.classList.remove('hidden');
-        out.textContent = 'Menguji seluruh konektor...';
+        out.textContent = 'Memeriksa sesi Owner, STOP, dan koneksi...';
+        statusLine.textContent = 'Pemeriksaan read-only sedang berjalan.';
         const lines = [];
+        const safeMessage = (error) => String(error?.message || error || 'unknown error').replace(/\s+/g, ' ').slice(0, 180);
         lines.push(`Supabase Schema : ${state.schemaReady ? 'VERIFIED' : 'NOT CONFIGURED'}`);
         try {
           const ws = await runWebSearch('UMKM Bogor');
           lines.push(`Web Search      : ${ws.ok ? 'VERIFIED (' + (ws.count || 1) + ' hasil)' : 'FAILED (' + (ws.reason || '-') + ')'}`);
-        } catch (e) { lines.push(`Web Search      : FAILED (${e.message})`); }
+        } catch (e) { lines.push(`Web Search      : FAILED (${safeMessage(e)})`); }
         if (!state.googleToken) {
-          lines.push('Gmail & Drive   : BELUM TERHUBUNG (klik Hubungkan Gmail & Drive)');
+          lines.push('Gmail API       : NOT CONNECTED');
+          lines.push('Google Drive    : NOT CONNECTED');
         } else {
           try {
             const gr = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=1', { headers: { Authorization: `Bearer ${state.googleToken}` } });
             lines.push(`Gmail API       : ${gr.ok ? 'VERIFIED' : 'FAILED (HTTP ' + gr.status + ')'}`);
-          } catch (e) { lines.push(`Gmail API       : FAILED (${e.message})`); }
+          } catch (e) { lines.push(`Gmail API       : FAILED (${safeMessage(e)})`); }
           try {
             const dr = await fetch('https://www.googleapis.com/drive/v3/files?pageSize=1', { headers: { Authorization: `Bearer ${state.googleToken}` } });
             lines.push(`Google Drive    : ${dr.ok ? 'VERIFIED' : 'FAILED (HTTP ' + dr.status + ')'}`);
-          } catch (e) { lines.push(`Google Drive    : FAILED (${e.message})`); }
+          } catch (e) { lines.push(`Google Drive    : FAILED (${safeMessage(e)})`); }
         }
+
+        let ownerToken = null;
         try {
-          const { data: sd } = await state.supabase.auth.getSession();
-          const tok = sd?.session?.access_token;
-          if (!tok) {
-            lines.push('GitHub API      : UNVERIFIED (Belum login Owner)');
-          } else {
-            const ghRes = await fetch('https://autonomous-ai-agent-system.vercel.app/api/github', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${tok}` }, body: JSON.stringify({ action: 'status' }) });
+          const { data } = await state.supabase.auth.getSession();
+          ownerToken = data?.session?.access_token || null;
+          if (!ownerToken) lines.push('GitHub API      : UNVERIFIED (Belum login Owner)');
+          else {
+            const ghRes = await fetch('https://autonomous-ai-agent-system.vercel.app/api/github', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${ownerToken}` }, body: JSON.stringify({ action: 'status' }) });
             const ghJson = await ghRes.json();
             lines.push(`GitHub API      : ${ghJson.ok ? 'VERIFIED (' + ghJson.login + ')' : (ghJson.status + ' - ' + (ghJson.reason || ''))}`);
           }
-        } catch (ge) { lines.push(`GitHub API      : FAILED (${ge.message})`); }
+        } catch (e) { lines.push(`GitHub API      : FAILED (${safeMessage(e)})`); }
         try {
-          const { data: sd2 } = await state.supabase.auth.getSession();
-          const tok2 = sd2?.session?.access_token;
-          if (tok2) {
-            const saRes = await fetch('/api/supabase-admin', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${tok2}` }, body: JSON.stringify({ action: 'status' }) });
+          if (ownerToken) {
+            const saRes = await fetch('/api/supabase-admin', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${ownerToken}` }, body: JSON.stringify({ action: 'status' }) });
             const saJson = await saRes.json();
             lines.push(`Supabase Admin  : ${saJson.ok ? 'VERIFIED (' + saJson.count + ' tabel ujang_*)' : (saJson.status + ' - ' + (saJson.reason || ''))}`);
+          } else lines.push('Supabase Admin  : UNVERIFIED (Belum login Owner)');
+        } catch (e) { lines.push(`Supabase Admin  : FAILED (${safeMessage(e)})`); }
+
+        let stopClear = false;
+        try {
+          const platformStatus = await callPlatformAdapter('status');
+          lines.push('OWNER SESSION / BACKEND: VERIFIED');
+          lines.push('EMERGENCY STOP: ' + (platformStatus.safety?.emergency_stop === false ? 'FALSE' : String(platformStatus.safety?.emergency_stop ?? 'UNKNOWN')));
+          lines.push('MASTER STOP: ' + (platformStatus.safety?.master_stop === false ? 'FALSE' : String(platformStatus.safety?.master_stop ?? 'UNKNOWN')));
+          stopClear = platformStatus.safety?.emergency_stop === false && platformStatus.safety?.master_stop === false;
+          lines.push('STOP GATE: ' + (stopClear ? 'CLEAR' : 'BLOCKED / UNKNOWN'));
+        } catch (e) {
+          lines.push('OWNER SESSION / BACKEND: FAILED — ' + safeMessage(e));
+          lines.push('STOP GATE: UNKNOWN');
+        }
+        if (stopClear) {
+          for (const [label, action, collection] of [
+            ['GitHub Platform', 'github_list_repos', 'repositories'],
+            ['Vercel', 'vercel_list_deployments', 'deployments'],
+            ['Cloudflare', 'cloudflare_list_workers', 'workers'],
+            ['Supabase Owner DB', 'supabase_owner_health', null]
+          ]) {
+            try {
+              const result = await callPlatformAdapter(action);
+              const count = collection && Array.isArray(result[collection]) ? result[collection].length : null;
+              lines.push(label + ': ' + (result.status || 'RESPONSE') + (count === null ? '' : ' (' + count + ' item)'));
+            } catch (e) { lines.push(label + ': FAILED / NOT VERIFIED — ' + safeMessage(e)); }
           }
-        } catch (se) { lines.push(`Supabase Admin  : FAILED (${se.message})`); }
-        out.textContent = lines.join('\n');
+        } else lines.push('Platform provider checks: SKIPPED (STOP gate is not clear)');
+        out.textContent = lines.join(String.fromCharCode(10));
+        statusLine.textContent = stopClear ? 'Tes selesai — semua hasil tercantum di bawah.' : 'Tes selesai dengan STOP gate belum terverifikasi; pemeriksaan provider dilewati.';
+        button.disabled = false;
+        button.textContent = 'Tes Semua Koneksi';
       };
-      document.getElementById('btnLogoutSystem').onclick = async () => await state.supabase.auth.signOut();
+            document.getElementById('btnLogoutSystem').onclick = async () => await state.supabase.auth.signOut();
     }
 
     async function triggerEmergencyStop() {
