@@ -34,41 +34,24 @@ export async function telegram(request, env, fetcher = fetch) {
       phase = 'OWNER_AUTH';
       const authorization = request.headers.get('Authorization');
       if (!authorization?.startsWith('Bearer ')) return json(401, 'OWNER_REQUIRED');
-      let auth;
-      phase = 'OWNER_AUTH_FETCH';
-      try {
-        const authHeaders = {apikey:key, Authorization:authorization};
-        const authPath = '/auth/v1/user';
-        auth = await upstream(database+authPath, {headers:authHeaders, redirect:'manual'});
-        if (auth.status >= 300 && auth.status < 400) {
-          const location = auth.headers.get('Location');
-          if (!location) {
-            phase = 'OWNER_AUTH_REDIRECT_BLOCKED';
-            throw Error('OWNER_AUTH_REDIRECT_BLOCKED');
-          }
-          const target = new URL(location, database);
-          if (target.origin !== new URL(database).origin ||
-              ![authPath, authPath+'/'].includes(target.pathname) || target.search || target.hash) {
-            phase = 'OWNER_AUTH_REDIRECT_BLOCKED';
-            throw Error('OWNER_AUTH_REDIRECT_BLOCKED');
-          }
-          auth = await upstream(target.href, {headers:authHeaders, redirect:'manual'});
-          if (auth.status >= 300 && auth.status < 400) {
-            phase = 'OWNER_AUTH_REDIRECT_BLOCKED';
-            throw Error('OWNER_AUTH_REDIRECT_BLOCKED');
-          }
+      phase = 'OWNER_AUTH_RLS_QUERY';
+      const identity = await upstream(
+        database+'/rest/v1/ujang_settings?select=owner_id&owner_id=eq.'+owner,
+        {headers:{apikey:key, Authorization:authorization}}
+      );
+      if (!identity.ok) {
+        if (identity.status >= 500) {
+          phase = 'OWNER_AUTH_RLS_UNAVAILABLE';
+          throw Error('OWNER_AUTH_RLS_UNAVAILABLE');
         }
-      } catch (error) {
-        if (phase !== 'OWNER_AUTH_REDIRECT_BLOCKED')
-          phase = error?.name === 'TimeoutError' ? 'OWNER_AUTH_TIMEOUT' : 'OWNER_AUTH_UNREACHABLE';
-        throw error;
+        return json(403, 'OWNER_REQUIRED');
       }
-      if (!auth.ok) return json(403, 'OWNER_REQUIRED');
-      phase = 'OWNER_AUTH_RESPONSE';
-      let user;
-      try { user = await auth.json(); }
-      catch { phase = 'OWNER_AUTH_INVALID_RESPONSE'; throw Error('OWNER_AUTH_INVALID_RESPONSE'); }
-      if (user?.id !== owner) return json(403, 'OWNER_REQUIRED');
+      phase = 'OWNER_AUTH_RLS_RESPONSE';
+      let owners;
+      try { owners = await identity.json(); }
+      catch { phase = 'OWNER_AUTH_RLS_INVALID_RESPONSE'; throw Error('OWNER_AUTH_RLS_INVALID_RESPONSE'); }
+      if (!Array.isArray(owners) || !owners.some(row => row?.owner_id === owner))
+        return json(403, 'OWNER_REQUIRED');
     }
     phase = 'STOP_CHECK';
     const [settings, controls] = await Promise.all([
