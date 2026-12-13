@@ -14,9 +14,10 @@ export async function telegram(request, env, fetcher = fetch) {
   if (request.method !== 'POST') return json(405, 'POST_REQUIRED');
   const key = env.SUPABASE_SERVICE_ROLE_KEY;
   const cipherKey = env.UJANG_VAULT_KEY?.trim();
-  if (!key || !cipherKey || Buffer.byteLength(cipherKey) < 32 ||
-      env.SUPABASE_URL?.replace(/\/$/, '') !== database || env.UJANG_OWNER_USER_ID !== owner)
-    return json(503, 'TELEGRAM_CONFIG_REQUIRED');
+  if (!key?.trim()) return json(503, 'SUPABASE_SERVICE_KEY_MISSING');
+  if (!cipherKey || Buffer.byteLength(cipherKey) < 32) return json(503, 'VAULT_KEY_MISSING_OR_TOO_SHORT');
+  if (env.SUPABASE_URL?.trim().replace(/\/$/, '') !== database) return json(503, 'SUPABASE_URL_MISMATCH');
+  if (env.UJANG_OWNER_USER_ID?.trim() !== owner) return json(503, 'OWNER_ID_MISMATCH');
 
   const upstream = (url, init = {}) => fetcher(url, {
     ...init, redirect: 'error', signal: AbortSignal.timeout(10000)
