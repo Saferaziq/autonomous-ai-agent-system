@@ -92,6 +92,21 @@ export default async function handler(req, res) {
   const headers = { apikey: sbAnon, Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' };
 
   try {
+    if (action === 'telegram_pair_vps') {
+      if (req.method !== 'POST') return res.status(405).json({ok:false, status:'POST_REQUIRED'});
+      const pair = /^(\d{5,16})\.([a-f0-9]{64})$/.exec(String(body.pairing_code || '').trim());
+      if (!pair) return res.status(400).json({ok:false, status:'INVALID_PAIRING_CODE'});
+      const response = await fetch(`${sbUrl}/rest/v1/ujang_telegram_webhook_config?on_conflict=owner_id`, {
+        method:'POST',
+        headers:{...headers, Prefer:'resolution=merge-duplicates,return=minimal'},
+        redirect:'error',
+        body:JSON.stringify({owner_id:user.id, bot_id:pair[1],
+          secret_sha256:crypto.createHash('sha256').update(pair[2]).digest('hex')})
+      });
+      if (!response.ok) return res.status(502).json({ok:false, status:'PAIRING_WRITE_FAILED'});
+      return res.status(200).json({ok:true, status:'VPS_PAIRED'});
+    }
+
     if (action === 'telegram_register') {
       if (req.method !== 'POST') return res.status(405).json({ok:false, status:'POST_REQUIRED'});
       const result = await registerTelegram({

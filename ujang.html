@@ -4218,7 +4218,7 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
           <section class="panel rounded-2xl p-5 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="text-sm font-bold text-white">3. Social Integration Center</h3><p class="text-xs text-slate-400 mt-1">Pilih platform untuk membuka konfigurasi sesuai jenis API/token. Status TERSIMPAN bukan berarti CONNECTED.</p></div><button type="button" id="btnSocialInboxRefresh" class="px-3 py-2 rounded-xl bg-cyan-500/10 border border-cyan-400/30 text-cyan-200 text-xs font-bold">Refresh Social Inbox</button></div>
             <div id="socialProviderGrid" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2">${SOCIAL_PROVIDER_CONFIGS.map(p=>`<button type="button" data-social-provider="${p.id}" class="text-left rounded-xl border p-3 ${(state.socialSelectedProvider||'META')===p.id?'border-cyan-400/60 bg-cyan-400/10':'border-slate-700 bg-slate-900/40 hover:border-slate-500'}"><div class="flex items-center justify-between gap-2"><strong class="text-xs text-white">${p.name}</strong><span class="text-[9px] text-amber-300">SETUP</span></div><p class="text-[10px] text-slate-400 mt-1">${p.detail}</p></button>`).join('')}</div>
-            <div id="socialProviderConfig" class="rounded-xl border border-slate-700 bg-slate-950/40 p-4">${(() => {const p=SOCIAL_PROVIDER_CONFIGS.find(x=>x.id===(state.socialSelectedProvider||'META'))||SOCIAL_PROVIDER_CONFIGS[0];return `<div class="flex items-center justify-between gap-2 mb-3"><div><h4 class="text-sm font-bold text-white">${p.name} · Configuration</h4><p class="text-[10px] text-slate-400">Isi field yang tersedia. Field kosong tidak diubah.</p></div><span class="text-[9px] px-2 py-1 rounded bg-amber-500/10 text-amber-200 border border-amber-400/20">CREDENTIALS ONLY</span></div><form id="socialProviderForm" class="grid grid-cols-1 md:grid-cols-2 gap-2">${p.fields.map(([key,label,type])=>`<label class="block text-[10px] text-slate-300">${label}<input data-social-key="${key}" type="${type}" autocomplete="new-password" placeholder="${key}" class="mt-1 w-full px-3 py-2 rounded-lg panel-inset text-white font-mono text-xs"/></label>`).join('')}<p class="md:col-span-2 text-[10px] text-amber-200">${p.note}</p><button type="submit" class="md:col-span-2 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs">Simpan konfigurasi ${p.name}</button>${p.id==='TELEGRAM'?'<button type="button" id="activateStoredTelegram" class="md:col-span-2 py-2 rounded-xl border border-cyan-400 text-cyan-200 font-bold text-xs">Aktifkan token Telegram tersimpan</button>':''}</form>`;})()}</div>
+            <div id="socialProviderConfig" class="rounded-xl border border-slate-700 bg-slate-950/40 p-4">${(() => {const p=SOCIAL_PROVIDER_CONFIGS.find(x=>x.id===(state.socialSelectedProvider||'META'))||SOCIAL_PROVIDER_CONFIGS[0];return `<div class="flex items-center justify-between gap-2 mb-3"><div><h4 class="text-sm font-bold text-white">${p.name} · Configuration</h4><p class="text-[10px] text-slate-400">Isi field yang tersedia. Field kosong tidak diubah.</p></div><span class="text-[9px] px-2 py-1 rounded bg-amber-500/10 text-amber-200 border border-amber-400/20">CREDENTIALS ONLY</span></div><form id="socialProviderForm" class="grid grid-cols-1 md:grid-cols-2 gap-2">${p.fields.map(([key,label,type])=>`<label class="block text-[10px] text-slate-300">${label}<input data-social-key="${key}" type="${type}" autocomplete="new-password" placeholder="${key}" class="mt-1 w-full px-3 py-2 rounded-lg panel-inset text-white font-mono text-xs"/></label>`).join('')}<p class="md:col-span-2 text-[10px] text-amber-200">${p.note}</p><button type="submit" class="md:col-span-2 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs">Simpan konfigurasi ${p.name}</button>${p.id==='TELEGRAM'?'<button type="button" id="activateStoredTelegram" class="md:col-span-2 py-2 rounded-xl border border-cyan-400 text-cyan-200 font-bold text-xs">Aktifkan token Telegram tersimpan</button><button type="button" id="pairTelegramVps" class="md:col-span-2 px-3 py-2 rounded-xl border border-cyan-400/40 text-cyan-200 text-xs font-bold">Pasangkan VPS Windows</button>':''}</form>`;})()}</div>
             <div class="rounded-xl border border-slate-700 p-4 space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><div><h4 class="text-sm font-bold text-white">Social Inbox · Conversation History</h4><p class="text-[10px] text-slate-400">Pesan masuk, balasan, status pengiriman dan aktivitas agent dari event provider yang tersimpan.</p></div><span class="text-[9px] text-slate-500">READ-ONLY</span></div><div class="grid grid-cols-1 lg:grid-cols-2 gap-3"><div id="socialInboxList" class="space-y-2 max-h-72 overflow-y-auto text-xs"><p class="text-slate-500">Belum dimuat.</p></div><div id="socialInboxDetail" class="rounded-xl panel-inset p-3 min-h-40 max-h-72 overflow-y-auto text-xs"><p class="text-slate-500">Pilih percakapan untuk melihat pesan dan balasan.</p></div></div></div>
           </section>
           <div class="panel rounded-2xl p-5 space-y-3">
@@ -4286,6 +4286,26 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
           loadBoth();
       }
       document.getElementById('activateStoredTelegram')?.addEventListener('click',activateTelegram);
+      const pairingButton = document.getElementById('pairTelegramVps');
+      if (pairingButton) {
+        pairingButton.insertAdjacentHTML('beforebegin', '<label class="md:col-span-2 block text-xs">Kode pasangan VPS Windows<input id="telegramVpsCode" type="password" autocomplete="off" class="mt-1 w-full px-3 py-2 rounded-lg panel-inset" /></label>');
+        pairingButton.onclick = async () => {
+          const input = document.getElementById('telegramVpsCode');
+          const code = input.value.trim();
+          if (!code) return toast('Masukkan kode yang tampil di VPS.', 'error');
+          pairingButton.disabled = true;
+          try {
+            const result = await callConnApi({action:'telegram_pair_vps',pairing_code:code});
+            if (!result?.ok) throw Error(result?.status || 'PAIRING_FAILED');
+            input.value = '';
+            toast('VPS dipasangkan. Kirim pesan uji lalu refresh Social Inbox.', 'success');
+          } catch (error) {
+            toast('Gagal memasangkan VPS: ' + error.message, 'error');
+          } finally {
+            pairingButton.disabled = false;
+          }
+        };
+      }
       if (socialForm) socialForm.onsubmit = async (ev) => {
         ev.preventDefault();
         const provider = SOCIAL_PROVIDER_CONFIGS.find(p => p.id === (state.socialSelectedProvider || 'META'));
@@ -4320,6 +4340,12 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
         if (!inboxList) return;
         inboxList.textContent = 'Memuat percakapan dari UJANG...';
         try {
+          if (state.socialSelectedProvider === 'TELEGRAM') {
+            const messages = await callSocialInbox('telegram_messages');
+            inboxList.innerHTML = messages.length ? messages.map(message => `<div class="rounded-lg panel-inset p-3"><time class="text-slate-400">${escapeHtml(message.created_at)}</time><p class="whitespace-pre-wrap break-words">${escapeHtml(message.text)}</p></div>`).join('') : '<p>Belum ada pesan Telegram tersimpan.</p>';
+            if (inboxDetail) inboxDetail.textContent = 'Pesan masuk dari bot Telegram yang dipasangkan.';
+            return;
+          }
           const rows = await callSocialInbox('conversations');
           if (!rows.length) {
             inboxList.innerHTML = '<p class="text-slate-500 p-3 rounded-lg panel-inset">Belum ada percakapan yang diterima. Setelah webhook provider aktif dan event masuk tersimpan, riwayat akan muncul di sini.</p>';
