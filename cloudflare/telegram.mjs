@@ -75,19 +75,19 @@ export async function telegram(request, env, fetcher = fetch) {
     if (typeof update.message?.text !== 'string') return json(200,'IGNORED');
     phase = 'DATABASE_INSERT';
     const params = new URLSearchParams({on_conflict:'owner_id,bot_id,update_id'});
+    const { chat, text } = update.message;
+    const privateChatId = chat?.type === 'private' && Number.isSafeInteger(chat.id) && chat.id > 0 ? chat.id : null;
     const result = await requestTable('ujang_telegram_events?' + params,{
       method:'POST', headers:{...headers,Prefer:'resolution=ignore-duplicates,return=representation'},
-      body:JSON.stringify({owner_id:owner,bot_id:config.bot_id,update_id:update.update_id,text:update.message.text.slice(0,4096)})
+      body:JSON.stringify({owner_id:owner,bot_id:config.bot_id,update_id:update.update_id,text:text.slice(0,4096),private_chat_id:privateChatId})
     });
     if (!result.ok) return json(503,'TELEGRAM_DATABASE_INSERT_FAILED_' + result.status);
     const stored = (await result.json()).length > 0;
-    const { chat, text } = update.message;
-    if (stored && text === '/start' && chat?.type === 'private' &&
-        Number.isSafeInteger(chat.id) && chat.id > 0) {
+    if (stored && text === '/start' && privateChatId !== null) {
       // Telegram executes this Bot API method from the webhook response.
       return Response.json({
         method: 'sendMessage',
-        chat_id: chat.id,
+        chat_id: privateChatId,
         text: 'Halo, saya bot UJANG. Pesan Anda sudah masuk ke UJANG.'
       }, {headers:cors});
     }

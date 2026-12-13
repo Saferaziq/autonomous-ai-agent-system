@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { sendTelegramReply } from '../lib/ujang/telegram-reply.js';
 import { registerTelegram } from '../lib/ujang/telegram-registration.js';
 import { applyStrictCors, verifyOwnerSession, checkRuntimeStops } from '../lib/ujang/security.js';
 
@@ -92,6 +93,15 @@ export default async function handler(req, res) {
   const headers = { apikey: sbAnon, Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' };
 
   try {
+    if (action === 'telegram_send_reply') {
+      if (req.method !== 'POST') return res.status(405).json({ok:false,status:'POST_REQUIRED'});
+      const outcome = await sendTelegramReply({
+        sbUrl, ownerId:user.id, headers, body, decrypt:decryptSecret,
+        checkStops:() => checkRuntimeStops({sbUrl,sbAnon,bearer,ownerId:user.id})
+      });
+      return res.status(outcome.http).json(outcome.body);
+    }
+
     if (action === 'telegram_pair_vps') {
       if (req.method !== 'POST') return res.status(405).json({ok:false, status:'POST_REQUIRED'});
       const pair = /^(\d{5,16})\.([a-f0-9]{64})$/.exec(String(body.pairing_code || '').trim());

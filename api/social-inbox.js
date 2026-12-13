@@ -3,7 +3,12 @@ import { applyStrictCors, verifyOwnerSession } from '../lib/ujang/security.js';
 const ACTIONS = Object.freeze({
   telegram_messages: {
     table: 'ujang_telegram_events',
-    select: 'bot_id,update_id,text,created_at',
+    select: 'bot_id,update_id,text,private_chat_id,created_at',
+    order: 'created_at.desc'
+  },
+  telegram_replies: {
+    table: 'ujang_telegram_replies',
+    select: 'bot_id,inbound_update_id,body,status,created_at,telegram_message_id',
     order: 'created_at.desc'
   },
   accounts: {
