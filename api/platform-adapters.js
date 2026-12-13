@@ -286,7 +286,7 @@ export default async function handler(req, res) {
       if (!cloudflareReady) return send(res, 503, { ok: false, status: 'MISSING_CONFIG', missing: ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID'] });
       const accountId = process.env.CLOUDFLARE_ACCOUNT_ID.trim();
       if (!/^[a-f0-9]{32}$/i.test(accountId)) return send(res, 503, {ok:false,status:'INVALID_CLOUDFLARE_ACCOUNT_ID'});
-      const data = await providerJson(`https://api.cloudflare.com/client/v4/accounts/${accountId}/workers/scripts`, {
+      const data = await providerJson(`https://api.cloudflare.com/client/v4/accounts/${accountId}/workers/workers`, {
         headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN.trim()}` }
       }, 'Cloudflare');
       if (data?.success !== true || !Array.isArray(data.result)) return send(res, 502,{ok:false,status:'CLOUDFLARE_INVALID_RESPONSE'});
