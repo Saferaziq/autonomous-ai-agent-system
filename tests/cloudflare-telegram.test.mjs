@@ -60,6 +60,14 @@ test('Cloudflare only stores authenticated updates when both STOP gates are clea
     if (url.includes('ujang_settings')) return Response.json([{emergency_stopped:false}]);
     if (url.includes('ujang_connector_runtime_controls')) return Response.json([{master_stop:masterStop}]);
     assert.ok(url.includes('ujang_telegram_events'));
+    const target = new URL(url);
+    if (!target.pathname.endsWith('/')) {
+      assert.equal(init.redirect, 'manual');
+      return new Response(null, {status:308, headers:{Location:target.pathname + '/' + target.search}});
+    }
+    assert.equal(init.redirect, 'error');
+    assert.equal(init.method, 'POST');
+    assert.equal(target.searchParams.get('on_conflict'), 'owner_id,bot_id,update_id');
     assert.equal(JSON.parse(init.body).text, '/start');
     writes++;
     return Response.json([{update_id:12}]);

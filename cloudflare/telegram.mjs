@@ -23,9 +23,9 @@ export async function telegram(request, env, fetcher = fetch) {
   };
   // Supabase secret API keys are supplied in apikey.
   const restUrl = path => database + '/rest/v1/' + path;
-  const readTable = async (path, headers) => {
+  const requestTable = async (path, options) => {
     const original = new URL(restUrl(path));
-    const initial = await upstream(original.href, {headers, redirect:'manual'});
+    const initial = await upstream(original.href, {...options, redirect:'manual'});
     if (initial.status !== 307 && initial.status !== 308) return initial;
 
     const location = initial.headers.get('Location');
@@ -35,11 +35,11 @@ export async function telegram(request, env, fetcher = fetch) {
         target.search !== original.search || target.hash ||
         target.username || target.password) return initial;
 
-    return upstream(target.href, {headers, redirect:'error'});
+    return upstream(target.href, {...options, redirect:'error'});
   };
   const headers = {apikey:key, 'Content-Type':'application/json'};
   const read = async path => {
-    const response = await readTable(path, headers);
+    const response = await requestTable(path, {headers});
     if (!response.ok) throw Error('DATABASE_UNAVAILABLE');
     return response.json();
   };
@@ -66,18 +66,20 @@ export async function telegram(request, env, fetcher = fetch) {
     if (settings[0]?.emergency_stopped !== false || controls[0]?.master_stop !== false)
       return json(503, 'STOP_OR_UNKNOWN');
 
-    phase = 'SAVE_EVENT';
+    phase = 'READ_WEBHOOK_BODY';
     const raw = await request.text();
     if (Buffer.byteLength(raw) > 65536) return json(413,'PAYLOAD_TOO_LARGE');
     let update;
     try { update = JSON.parse(raw); } catch { return json(400,'INVALID_JSON'); }
     if (!Number.isSafeInteger(update?.update_id) || update.update_id < 0) return json(400,'INVALID_UPDATE');
     if (typeof update.message?.text !== 'string') return json(200,'IGNORED');
-    const result = await upstream(restUrl('ujang_telegram_events?on_conflict=owner_id,bot_id,update_id'),{
+    phase = 'DATABASE_INSERT';
+    const params = new URLSearchParams({on_conflict:'owner_id,bot_id,update_id'});
+    const result = await requestTable('ujang_telegram_events?' + params,{
       method:'POST', headers:{...headers,Prefer:'resolution=ignore-duplicates,return=representation'},
       body:JSON.stringify({owner_id:owner,bot_id:config.bot_id,update_id:update.update_id,text:update.message.text.slice(0,4096)})
     });
-    if (!result.ok) return json(503,'SAVE_FAILED');
+    if (!result.ok) return json(503,'TELEGRAM_DATABASE_INSERT_FAILED_' + result.status);
     return json(200,(await result.json()).length ? 'STORED' : 'DUPLICATE');
   } catch (error) {
     const failedPhase = String(error?.telegramPhase || phase).replace(/[^A-Z0-9_]/g,'').slice(0,40);
