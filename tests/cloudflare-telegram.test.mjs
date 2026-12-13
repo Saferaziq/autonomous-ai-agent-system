@@ -25,6 +25,31 @@ function response(status, value) {
   });
 }
 
+
+test('Telegram registration reports safe Owner Auth network phase without exposing credentials', async () => {
+  const vaultSecret = 'test-vault-secret-material-at-least-32-bytes';
+  const telegramCalls = [];
+  const fetcher = async (input) => {
+    const url = String(input);
+    if (url.endsWith('/auth/v1/user')) throw new TypeError('network failure with secret data');
+    if (url.startsWith('https://api.telegram.org/')) telegramCalls.push(url);
+    throw new Error('Unexpected test request');
+  };
+  const request = new Request('https://worker.example/api/telegram-register', {
+    method: 'POST', headers: { Authorization: 'Bearer fixture-owner-session' }
+  });
+  const result = await telegram(request, {
+    SUPABASE_SERVICE_ROLE_KEY: 'fixture-service-key',
+    SUPABASE_URL: 'https://lhqinxxgwsrduzdcxpox.supabase.co',
+    UJANG_OWNER_USER_ID: owner,
+    UJANG_VAULT_KEY: vaultSecret
+  }, fetcher);
+  const body = await result.json();
+  assert.equal(body.status, 'TELEGRAM_OWNER_AUTH_UNREACHABLE_FAILED');
+  assert.equal(telegramCalls.length, 0);
+  assert.doesNotMatch(JSON.stringify(body), /fixture-owner-session|fixture-service-key|network failure/);
+});
+
 test('Telegram registration returns safe phase and HTTP status without exposing the bot token', async () => {
   const vaultSecret = 'test-vault-secret-material-at-least-32-bytes';
   const row = encryptedVaultRow(token, vaultSecret);
