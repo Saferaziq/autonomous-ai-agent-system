@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Simulasikan omzet dari slot janji yang kosong dan pelajari audit reservasi serta pengingat WhatsApp untuk klinik di Bogor.">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>Kalkulator No-Show Klinik Bogor | NexaFlow Solusi Digital</title>
+<link rel="stylesheet" href="./styles.css">
+<script type="module" src="./page.mjs"></script>
+</head>
+<body data-business-whatsapp="">
+<a class="skip" href="#utama">Lewati ke isi</a>
+<header class="wrap bar"><a class="brand" href="#utama">NexaFlow <span>Solusi Digital</span></a><a href="#audit">Audit reservasi</a></header>
+<main id="utama" class="wrap">
+<section class="hero" aria-labelledby="judul">
+<p class="eyebrow">KLINIK PRATAMA &amp; KECANTIKAN · BOGOR</p>
+<h1 id="judul">Berapa nilai slot janji yang kosong di klinik Anda?</h1>
+<p>No-show terjadi ketika pasien sudah membuat janji tetapi tidak datang. Hitung dulu dampaknya, lalu lihat apakah pengingat WhatsApp layak dicoba.</p>
+<a class="btn" href="#kalkulator">Hitung potensi omzet</a>
+</section>
+<section id="kalkulator" class="card layout" aria-labelledby="judul-kalkulator">
+<div>
+<p class="eyebrow">SIMULASI BULANAN</p><h2 id="judul-kalkulator">Kalkulator no-show</h2>
+<p>Ganti angka contoh dengan rata-rata klinik Anda. Tidak perlu memasukkan data pasien.</p>
+<form id="calc">
+<div class="fields">
+<label>Janji terjadwal per hari<input name="appointments" type="number" min="1" max="10000" step="1" value="20" required></label>
+<label>Hari operasional per bulan<input name="days" type="number" min="1" max="31" step="1" value="26" required></label>
+<label>Tingkat no-show (%)<input name="rate" type="number" min="0" max="100" step="0.01" value="15" required></label>
+<label>Tarif rata-rata per janji (Rp)<input name="fee" type="number" min="0" max="100000000" step="1" value="250000" required></label>
+</div>
+<button class="btn js" type="submit" disabled>Hitung ulang</button>
+</form>
+</div>
+<div class="estimate">
+<p>Potensi omzet dari slot kosong per bulan</p>
+<div role="status" aria-atomic="true"><strong id="revenue">—</strong><p id="missed"></p></div>
+<p>Janji harian × hari operasional × persentase no-show × tarif. Ini simulasi omzet kotor, bukan margin, kerugian pasti, atau proyeksi omzet yang bisa dipulihkan.</p>
+<a href="#audit">Bahas alur reservasi klinik →</a>
+</div>
+</section>
+<section class="section" aria-labelledby="paket">
+<p class="eyebrow">PAKET UNTUK KLINIK</p><h2 id="paket">Audit Digital &amp; Otomasi Pengingat WhatsApp</h2>
+<div class="services">
+<article class="card"><h3>Audit alur reservasi</h3><p>Tinjau titik macet dari chat pertama sampai jadwal terkonfirmasi.</p></article>
+<article class="card"><h3>Pengingat &amp; respons</h3><p>Rancang pengingat H-1 dan dua jam sebelum janji, dengan pilihan konfirmasi, ubah jadwal, atau batal.</p></article>
+<article class="card"><h3>Rekap bulanan</h3><p>Pantau tingkat kehadiran dan bandingkan hasil dengan angka sebelum uji coba.</p></article>
+</div>
+<p><strong>Rp2.500.000</strong> biaya setup satu kali · <strong>Rp500.000/bulan</strong> pemeliharaan dan server WhatsApp API.</p>
+<p>Detail integrasi, persetujuan pasien, dan template pesan dibahas saat audit. Belum ada hasil klinik terverifikasi yang ditampilkan.</p>
+</section>
+<section id="audit" class="card layout" aria-labelledby="judul-audit">
+<div><p class="eyebrow">LANGKAH BERIKUTNYA</p><h2 id="judul-audit">Siapkan permintaan audit</h2><p>Gunakan informasi kontak bisnis. Jangan masukkan nama, nomor, atau riwayat pasien.</p>
+<p>Data formulir tetap di halaman ini sampai Anda memilih untuk menyalin atau membuka WhatsApp.</p></div>
+<form id="audit-form" autocomplete="off">
+<label>Nama klinik<input name="clinic" maxlength="100" required></label>
+<label>Kota<input name="city" maxlength="80" value="Bogor" required></label>
+<label>Nomor WhatsApp bisnis<input name="phone" type="tel" maxlength="24" placeholder="08…" required></label>
+<button class="btn js" type="submit" disabled>Buat draf permintaan</button>
+<p id="audit-status" role="status"></p>
+<div id="draft-panel" hidden>
+<label>Draf pesan<textarea id="draft" rows="6" readonly></textarea></label>
+<button id="copy" type="button">Salin draf</button>
+<a id="wa" hidden target="_blank" rel="noopener noreferrer">Buka draf di WhatsApp</a>
+</div>
+</form>
+</section>
+<noscript><p>Kalkulator dan pembuat draf memerlukan JavaScript. Tidak ada data yang dikirim.</p></noscript>
+</main>
+<footer class="wrap footer">NexaFlow Solusi Digital</footer>
+</body>
+</html>
