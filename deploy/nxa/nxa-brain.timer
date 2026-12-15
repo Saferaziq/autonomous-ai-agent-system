@@ -1,9 +1,9 @@
 [Unit]
-Description=Collect public business signals hourly
+Description=Collect public business signals every 30 minutes
 
 [Timer]
 OnCalendar=hourly
-RandomizedDelaySec=2min
+AccuracySec=1s
 Persistent=yes
 
 [Install]

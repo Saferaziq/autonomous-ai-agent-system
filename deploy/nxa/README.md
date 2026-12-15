@@ -45,6 +45,8 @@ ownership with the worker stopped. Do not remove an active lock.
 
 4. Restart the existing worker with systemctl. Recovery now runs once at startup
    and then every five minutes inside the same worker, before it claims other jobs.
+   New merges share this verifier; a failure after recording the merge receipt
+   leaves it pending for reconciliation rather than discarding it.
    If the exact tested commit is already an ancestor, it only confirms the result.
    Otherwise it fast-forwards only from the original base, with clean tracked files
    and matching goal trailer/diff hash/test evidence. Never resubmit the old goal.
@@ -88,10 +90,16 @@ the dev worker is needed by the research account.
 Do not use the placeholder as a real source. Add up to six public HTTPS RSS/Atom
 feeds. The collector records links and hypotheses in a private SQLite database,
 generates a small JSON draft batch, and sends it only if the webhook is set.
-Configure n8n to deduplicate by draft id (at-least-once delivery), optionally
+Each finding includes a templated product/development brief with synthetic-data QA
+and auto_merge=false. Configure n8n to deduplicate by draft id (at-least-once delivery), optionally
 persist to a dedicated Supabase draft table with an insert-only credential and
 never route these items to shell execution or customer outreach. There is no
 direct Supabase writer in this module. A feed match is not evidence of buying intent.
+
+The timer runs at minute 00 and 30. The brain cannot see the VPS /opt tree except
+its program and private state directory, and /srv is hidden. The .env is read
+by systemd before it builds the service mount namespace. Production secrets in
+other locations still need OS access checks before activation.
 
 Install worker/nxa_brain.py to /opt/nxa-worker/nxa_brain.py root-owned mode 0644;
 install nxa-brain.service and nxa-brain.timer from this directory to

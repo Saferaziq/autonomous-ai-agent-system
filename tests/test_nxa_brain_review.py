@@ -25,6 +25,14 @@ class BrainTests(unittest.TestCase):
         self.assertEqual({x["brand"] for x in nxa_brain.parse_feed(RSS,"https://example.org/feed")},
                          set(nxa_brain.BRANDS))
         self.assertEqual(nxa_brain.parse_feed(ATOM,"https://example.org/feed")[0]["status"],"HIPOTESIS")
+    def test_development_draft_is_not_an_automerge_job(self):
+        item=nxa_brain.parse_feed(RSS,"https://example.org/feed")[0]
+        dev=item["development_task"]
+        self.assertTrue(dev["approval_required"])
+        self.assertFalse(dev["auto_merge"])
+        self.assertNotIn("files", dev)
+        self.assertNotIn("commands",dev)
+        self.assertEqual(dev["id"],"nxa-development-"+item["id"])
     def test_retry_and_dedup(self):
         with sqlite3.connect(":memory:") as db:
             db.executescript(nxa_brain.SCHEMA)

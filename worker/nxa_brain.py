@@ -43,6 +43,19 @@ def get_text(item, keys):
             return "".join(child.itertext())
     return ""
 
+BUILD_BRIEFS = {
+    "automation": ("Buat demo satu alur triase tiket", ["Fixture tiket anonim", "Demo triase", "Checklist handoff manual"]),
+    "cloud": ("Buat demo laporan verifikasi restore", ["Backup contoh", "Restore ke sandbox", "Laporan umur backup dan durasi"]),
+    "saas": ("Buat landing page dan prototipe satu alur SaaS", ["Landing page", "Data sintetis", "Demo satu alur"]),
+}
+
+def development_draft(topic, ident):
+    title, deliverables = BUILD_BRIEFS[topic]
+    return {"kind":"development_draft","id":"nxa-development-"+ident,"title":title,
+            "deliverables":deliverables,"qa":"Uji lokal dengan data sintetis; sertakan hasil tes dan diff.",
+            "approval_required":True,"auto_merge":False,
+            "scope":"NexaFlow/Ayohost non-production workspace only"}
+
 def parse_feed(raw, source):
     if re.search(br"<!\s*(?:doctype|entity)\b",raw,re.I):
         raise ValueError("XML_ENTITIES_NOT_ALLOWED")
@@ -74,7 +87,7 @@ def parse_feed(raw, source):
                "saas":"Prototipe satu alur SaaS vertikal dengan uji coba berharga."}[topic]
         ident=hashlib.sha256(link.encode()).hexdigest()
         out.append({"id":ident,"brand":brand,"topic":topic,"title":title,"source":link,
-                    "status":"HIPOTESIS","draft":offer,
+                    "status":"HIPOTESIS","draft":offer,"development_task":development_draft(topic,ident),
                     "next_step":"Validasi masalah dengan 3 calon pembeli dan tawarkan pilot berbayar sebelum membangun."})
         if len(out)==35:
             break
