@@ -12,10 +12,35 @@ TICK='''        if time.monotonic() >= next_reconcile:
                 print("NXA_MERGE_RECONCILE_DEFERRED", file=sys.stderr, flush=True)
             next_reconcile = time.monotonic() + 300
 '''
+PROJECT = '''    from nxa_project import project_goal
+    pipeline = project_goal(job["goal"])
+    if pipeline is not None:
+        image = os.environ.get("NXA_PROJECT_IMAGE", "")
+        if not image:
+            raise ValueError("NXA_PROJECT_IMAGE_REQUIRED")
+        args = [sys.executable, "-B", str(Path(__file__).with_name("nxa_project.py")), *pipeline]
+        rc, output = capped_process(args, ROOT, SAFE_ENV | {"NXA_PROJECT_IMAGE": image}, 650, MAX_LOG)
+        return ("COMPLETED" if rc == 0 else "FAILED"), {
+            "summary": "Project pipeline", "project": pipeline[1], "root": pipeline[0],
+            "test_logs": [{"profile": "project-pipeline", "exit": rc, "log": output}],
+        }
+'''
+DISPATCH = '                goal_spec(req["goal"])\n'
+PROCESS = '''def process(job):
+    goal_id=str(uuid.UUID(job["id"]))
+    summary,files,auto,script=goal_spec(job["goal"])
+'''
+PROCESS_START = 'def process(job):\n'
 def patch(text):
     if text.count(ANCHOR)!=1 or text.count(LOOP)!=1 or "from nxa_merge_recovery import reconcile" in text:
         raise ValueError("Unexpected worker baseline; no changes written")
-    output=text.replace(ANCHOR,START,1).replace(LOOP,TICK+LOOP,1)
+    if text.count(DISPATCH)!=1 or text.count(PROCESS)!=1:
+        raise ValueError("Expected v2 goal parser not found; no changes written")
+    output=(text.replace(ANCHOR,START,1).replace(LOOP,TICK+LOOP,1)
+                .replace(DISPATCH,'                from nxa_project import project_goal\n'
+                         '                if project_goal(req["goal"]) is None:\n'+
+                         '    '+DISPATCH,1)
+                .replace(PROCESS,PROCESS_START+PROJECT+PROCESS[len(PROCESS_START):],1))
     compile(output,"autonomous_worker.py","exec")
     return output
 

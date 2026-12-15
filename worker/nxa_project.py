@@ -26,6 +26,22 @@ def commands(raw):
             raise ValueError("INVALID_ARGV")
     return raw["checks"]
 
+def project_goal(value):
+    if isinstance(value,str):
+        if not value.lstrip().startswith("{"):
+            return None
+        value=json.loads(value)
+    if not isinstance(value,dict) or "project_pipeline" not in value:
+        return None
+    item=value["project_pipeline"]
+    if (set(value)!={"summary","project_pipeline"} or not isinstance(value["summary"],str)
+            or not 1<=len(value["summary"])<=160 or not isinstance(item,dict)
+            or set(item)!={"root","project"} or item["root"] not in ("workspace","business")
+            or not isinstance(item["project"],str)
+            or not re.fullmatch("[a-z0-9][a-z0-9-]{0,62}",item["project"])):
+        raise ValueError("INVALID_PROJECT_GOAL")
+    return item["root"],item["project"]
+
 def rootless():
     uid=os.geteuid()
     if not uid:

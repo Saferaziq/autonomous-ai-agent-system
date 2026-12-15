@@ -47,6 +47,12 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(nxa_project.commands({"checks":argv}),argv)
         with self.assertRaises(ValueError):
             nxa_project.commands({"checks":[["../host-command"]]})
+    def test_pipeline_goal(self):
+        result=nxa_project.project_goal({"summary":"Build","project_pipeline":{"root":"business","project":"test-one"}})
+        self.assertEqual(result,("business","test-one"))
+        self.assertIsNone(nxa_project.project_goal({"summary":"old","files":{"x.py":"print(1)"}}))
+        with self.assertRaises(ValueError):
+            nxa_project.project_goal({"summary":"Bad","project_pipeline":{"root":"business","project":"../other"}})
     def test_stage_keeps_config_but_not_secret(self):
         with tempfile.TemporaryDirectory() as t:
             parent=Path(t)

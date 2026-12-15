@@ -31,6 +31,7 @@ ownership with the worker stopped. Do not remove an active lock.
        sudo install -d -m 0700 /var/backups/nxa-brain-r1
        sudo cp -an /opt/nxa-worker/autonomous_worker.py /var/backups/nxa-brain-r1/
        sudo install -o root -g root -m 0644 worker/nxa_merge_recovery.py /opt/nxa-worker/nxa_merge_recovery.py
+       sudo install -o root -g root -m 0644 worker/nxa_project.py /opt/nxa-worker/nxa_project.py
        sudo install -o root -g root -m 0755 "$stage/autonomous_worker.py" /opt/nxa-worker/autonomous_worker.py
 
 3. With the existing worker still stopped, dry-run one recovery using the existing
@@ -118,9 +119,13 @@ Use business instead of workspace for the second tree. The runner refuses
 root/system Docker, mounts only a filtered snapshot, and gives no secrets
 or network to the project code. Project integration with an external webhook or
 API can be written and tested with fixtures. A real network-connected integration
-needs its own non-root app account and scoped integration credential. This runner
-does not change the legacy worker's project-file rules or expose a new queue
-action. Running the older v2 Docker tests does not demonstrate that rootless
+needs its own non-root app account and scoped integration credential. The additive worker hook also accepts this goal (set NXA_PROJECT_IMAGE in the existing worker EnvironmentFile without changing credentials):
+
+    {"summary":"Build landing page","project_pipeline":{"root":"workspace","project":"landing-page"}}
+
+Use the existing dispatch CLI to queue it; the hook reads the named project's
+manifest and runs it without per-step prompting. It does not change the legacy
+worker's project-file rules, grant network to build code, or auto-deploy. Running the older v2 Docker tests does not demonstrate that rootless
 Docker is available; verify it separately.
 
 Local acceptance: python3 -m unittest discover -s tests -p test_nxa_brain_review.py -v.
