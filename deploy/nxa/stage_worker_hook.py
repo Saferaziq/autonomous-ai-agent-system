@@ -25,6 +25,28 @@ PROJECT = '''    from nxa_project import project_goal
             "test_logs": [{"profile": "project-pipeline", "exit": rc, "log": output}],
         }
 '''
+MERGE_AFTER_RECEIPT = '''        git(ROOT,"fetch","--no-tags","--no-recurse-submodules","--",str(repo),candidate)
+        same_base(base)
+        git(ROOT,"merge","--ff-only","--no-edit",candidate)
+        return "COMPLETED",result
+'''
+GUARDED = '''        try:
+            from nxa_merge_recovery import recover
+            _, completed = recover(job | {"result": result | {"merge_pending": True}},git,apply=True)
+            return "COMPLETED",completed
+        except Exception as error:
+            # The receipt is already persisted. Do not overwrite it with FAILED.
+            raise MergeDeferred from error
+'''
+HANDLER = '''                status, result = process(job)
+            except Exception as e:
+'''
+DEFER = '''                status, result = process(job)
+            except MergeDeferred:
+                print("NXA_GOAL_MERGE_DEFERRED",job["id"], file=sys.stderr, flush=True)
+                continue
+            except Exception as e:
+'''
 DISPATCH = '                goal_spec(req["goal"])\n'
 PROCESS = '''def process(job):
     goal_id=str(uuid.UUID(job["id"]))
@@ -36,7 +58,11 @@ def patch(text):
         raise ValueError("Unexpected worker baseline; no changes written")
     if text.count(DISPATCH)!=1 or text.count(PROCESS)!=1:
         raise ValueError("Expected v2 goal parser not found; no changes written")
-    output=(text.replace(ANCHOR,START,1).replace(LOOP,TICK+LOOP,1)
+    if text.count(MERGE_AFTER_RECEIPT)!=1 or text.count(HANDLER)!=1:
+        raise ValueError("Expected v2 merge sequence not found; no changes written")
+    output=(text.replace("class NoRedirect(", "class MergeDeferred(Exception):\n    pass\n\nclass NoRedirect(", 1)
+                .replace(ANCHOR,START,1).replace(LOOP,TICK+LOOP,1)
+                .replace(MERGE_AFTER_RECEIPT,GUARDED,1).replace(HANDLER,DEFER,1)
                 .replace(DISPATCH,'                from nxa_project import project_goal\n'
                          '                if project_goal(req["goal"]) is None:\n'+
                          '    '+DISPATCH,1)
