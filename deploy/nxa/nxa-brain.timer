@@ -1,0 +1,10 @@
+[Unit]
+Description=Collect public business signals hourly
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=2min
+Persistent=yes
+
+[Install]
+WantedBy=timers.target

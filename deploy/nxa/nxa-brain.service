@@ -1,0 +1,30 @@
+[Unit]
+Description=NXA public business signals and draft generator
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/opt/nxa-business/.env
+
+[Service]
+Type=oneshot
+User=nxa-brain
+Group=nxa-brain
+WorkingDirectory=/opt/nxa-business/private
+EnvironmentFile=/opt/nxa-business/.env
+ExecStart=/usr/bin/python3 -B /opt/nxa-worker/nxa_brain.py
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=/opt/nxa-business/private
+InaccessiblePaths=-/opt/nexaflow-workspace -/run/docker.sock -/opt/nxa-business/projects
+MemoryHigh=32M
+MemoryMax=40M
+TasksMax=12
+TimeoutStartSec=120s
