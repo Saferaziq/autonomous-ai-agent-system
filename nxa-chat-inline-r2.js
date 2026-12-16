@@ -15,7 +15,7 @@
   let ready = null;
   function boot() {
     if (ready) return ready;
-    ready = fetch("/nxa-chat-inline-r2-base.js", { cache: "no-store", credentials: "same-origin" })
+    ready = fetch("/nxa-chat-inline-r4.js", { cache: "no-store", credentials: "same-origin" })
       .then(r => { if (!r.ok) throw Error("CHAT_BASE_" + r.status); return r.text(); })
       .then(code => {
         let out = code;

@@ -46,7 +46,7 @@ test('NXA dashboard and inline chat runtime align with NXA capabilities and pres
 
  const r2=file('nxa-chat-inline-r2.js');
  assert.equal(r2,file('public/nxa-chat-inline-r2.js'));
- assert.match(r2,/\/nxa-chat-inline-r2-base\.js/);
+ assert.match(r2,/\/nxa-chat-inline-r4\.js/);
  assert.match(r2,/"create_agent"/);
  assert.match(r2,/"create_skill"/);
  assert.match(r2,/"queue_dev_goal"/);
