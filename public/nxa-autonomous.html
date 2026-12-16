@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="/manifest-ujang.json">
 <meta name="nxa-release" content="chat-inline-r1">
@@ -177,6 +177,50 @@ button,input{font:inherit}a{color:inherit}svg{display:block;flex:none}
 .opp-icon{width:16px;height:16px}
 .opp-review-badge{width:fit-content;max-width:100%;overflow-wrap:anywhere;padding:.3rem .6rem;border:1px solid currentColor;border-radius:.65rem;font-size:.78rem}
 .opp-review-history{min-width:0;overflow-wrap:anywhere}.opp-review-history ol{margin-block:.5rem 1rem;padding-inline-start:1.25rem}
+
+.registry-list{max-height:33rem;overflow:auto;overscroll-behavior:contain;min-width:0}
+.vault-form{display:grid;gap:.75rem;margin-block:1rem}
+.vault-form input{display:block;width:100%;margin-top:.4rem;border:1px solid currentColor;border-radius:.65rem;padding:.7rem;background:transparent;color:inherit}
+.vault-form .btn{justify-self:start}
+/* The chat consumes the remaining screen; only its messages scroll. */
+.app:has(#nxaChat:not([hidden])) .main{display:flex;flex-direction:column;min-height:0}
+.main:has(#nxaChat:not([hidden])) #view{display:none}
+.main:has(#nxaChat:not([hidden])) .topbar #chat{display:none}
+.main:has(#nxaChat:not([hidden])) #content{flex:1 1 0;min-height:0;display:flex;flex-direction:column;padding:6px 8px;overflow:hidden}
+html .main #nxaChat:not([hidden]){width:100%;max-width:none;display:flex;flex:1 1 0;min-height:0;flex-direction:column}
+html .main #nxaChat #appShell:not(.hidden){display:flex;flex:1 1 0;min-height:0;flex-direction:column}
+html .main #nxaChat #mainContent{display:flex;flex:1 1 0;min-height:0;min-width:0;flex-direction:column;overflow:auto}
+html .main #nxaChat #mainContent:has(>.ujang-chat-shell){overflow:hidden}
+html .main #nxaChat #mainContent .ujang-chat-shell{
+  display:flex!important;flex-direction:column;flex:1 1 0;height:auto!important;min-height:0!important;max-height:100%!important
+}
+html .main #nxaChat #mainContent .ujang-chat-header{
+  position:relative!important;top:auto!important;flex:0 0 auto;min-height:40px;padding-block:4px!important
+}
+html .main #nxaChat #mainContent .ujang-chat-messages{
+  flex:1 1 0;min-height:0;overflow:auto;overscroll-behavior-y:contain;scroll-padding-block:8px
+}
+html .main #nxaChat #mainContent .ujang-chat-composer{
+  position:relative!important;bottom:auto!important;flex:0 0 auto;
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+.workspace-actions{display:flex;gap:.5rem;flex-wrap:wrap;margin-block:.5rem}
+.workspace-actions .btn{white-space:normal;flex:1 1 10rem}
+@media(max-width:820px){
+  .app:has(#nxaChat:not([hidden])) .main .topbar{display:none}
+  .main:has(#nxaChat:not([hidden])) #content{padding:3px}
+  html .main #nxaChat .chat-frame-controls{width:100%;padding:3px 6px;margin-bottom:3px;border-radius:9px}
+  html .main #nxaChat .chat-frame-nav .chat-frame-button{min-height:30px;padding:2px 8px}
+  html .main #nxaChat #mainContent .ujang-chat-messages{padding-inline:8px}
+  html .main #nxaChat #mainContent .ujang-chat-shell{border-radius:9px!important}
+}
+@media(max-height:450px){
+  html .main #nxaChat #mainContent .ujang-chat-composer-bar{padding-block:0!important}
+}
+.opp-review-badge{display:flex;align-items:center;gap:.4rem;min-width:0;white-space:normal}
+.opp-review-badge>span{min-width:0;overflow-wrap:anywhere}
+.opp-review-badge svg{flex:none}
+.opp-review-history,.opp-review-history li,.opp-dialog .grid>*{min-width:0;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -273,7 +317,7 @@ button,input{font:inherit}a{color:inherit}svg{display:block;flex:none}
     ['Operasi','approvals','✓','Persetujuan'],['Operasi','alerts','△','Peringatan'],
     ['Operasi','logs','☰','Jejak Audit'],['Operasi','qa','✓','QA & Draft PR'],
     ['Kelola','products','▦','Produk & Repo'],['Kelola','governance','§','Tata Kelola'],
-    ['Kelola','integrations','↔','Integrasi']
+    ['Kelola','integrations','↔','Integrasi'],['Kelola','services','▦','VPS Ubuntu'],['Kelola','registry','§','Skill, Tools & Agen']
   ];
   const visual = Object.freeze({
     chat:['Percakapan, riwayat, dan mode kerja NXA di dashboard ini.','M3 5h18v12H9l-6 4zM7 9h10m-10 4h6'],
@@ -287,6 +331,8 @@ button,input{font:inherit}a{color:inherit}svg{display:block;flex:none}
     qa:['Cocokkan hasil QA, SHA commit, dan tautan Draft PR.','M12 3l8 3v5c0 5-3.5 8.6-8 10-4.5-1.4-8-5-8-10V6zM8.5 12l2.5 2.5 4.5-5'],
     products:['Repositori lab dan situs publik yang tersedia untuk tiap produk.','M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4m-8 4v10'],
     governance:['Lihat konfigurasi rilis, bukti uji, dan batas kendali operasional.','M12 3v18m-6 0h12M4 7h16M6 7l-3 6h6L6 7zm12 0-3 6h6l-3-6z'],
+    registry:['Katalog agen, skill, dan tools runtime.','M5 4h14v16H5zM8 8h8m-8 4h8m-8 4h5'],
+    services:['Baca snapshot layanan Ubuntu yang diizinkan.','M4 4h16v6H4zM4 14h16v6H4zM8 7h1m-1 10h1'],
     integrations:['Lihat sumber yang dipakai oleh dashboard.','M10 8l3-3a4 4 0 1 1 6 6l-3 3m-2 2-3 3a4 4 0 1 1-6-6l3-3m0 6 8-8']
   });
   const SVG='http://www.w3.org/2000/svg';
@@ -312,10 +358,10 @@ button,input{font:inherit}a{color:inherit}svg{display:block;flex:none}
     'nxa-klinik-appointment-wa':'https://nxa-klinik-appointment-wa.vercel.app/'
   });
   const GOV_RELEASE=Object.freeze({
-    sha:'899f7d3',
-    verifiedAt:'2026-12-16T10:39:48Z',
-    releaseUrl:'https://github.com/Saferaziq/ujang-cron-worker/commit/899f7d300787e5fa2bd4c58fbe4c95911ddd5e3a',
-    smokeUrl:'https://github.com/Saferaziq/ujang-cron-worker/actions/runs/49777169276',
+    sha:'f0c942c',
+    verifiedAt:'2026-12-16T14:34:39Z',
+    releaseUrl:'https://github.com/Saferaziq/ujang-cron-worker/commit/f0c942c8abcf76868cfe6a4cd5919b1fa57d2ba9',
+    smokeUrl:'https://github.com/Saferaziq/ujang-cron-worker/actions/runs/49821197216',
     quotaTestUrl:'https://github.com/Saferaziq/ujang-cron-worker/actions/runs/49772665553'
   });
   const byId=id=>document.getElementById(id);
@@ -356,7 +402,7 @@ button,input{font:inherit}a{color:inherit}svg{display:block;flex:none}
     if(!pr||pr.search||pr.hash||pr.pathname.toLowerCase()!=='/saferaziq/'+name.toLowerCase()+'/pull/'+prNumber)return null;
     const a=link('Buka Draft PR #'+prNumber,pr.href);a.classList.add('pr');return a;
   }
-  let data=Object.create(null),route='overview',feedSession=null,chatBoot=null,notice='Versi review lokal. Tidak mengambil data produksi, dan tidak menampilkan data contoh.',inflight=null;
+  let data=Object.create(null),route='overview',feedSession=null,chatBoot=null,notice=isLive?'Memeriksa sesi NXA…':'Versi review. Data privat hanya tersedia di dashboard produksi.',inflight=null;
   const sectionsOk=k=>data[k]?.status==='OK'&&Array.isArray(data[k].items);
   const rows=k=>sectionsOk(k)?data[k].items:[];
   const dt=new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Jakarta'});
@@ -424,18 +470,241 @@ button,input{font:inherit}a{color:inherit}svg{display:block;flex:none}
   function notConnected(title,reason){
     const c=card(title);c.append(empty(reason));return c;
   }
+  let governance=null;
+  function timestampWib(value){
+    if(typeof value!=='string'||!Number.isFinite(Date.parse(value)))return 'Waktu tidak tersedia';
+    return new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Jakarta'}).format(new Date(value))+' WIB';
+  }
+  function quotaSnapshot(){
+    const q=governance?.data?.quota;
+    return Number.isSafeInteger(q?.reserved)&&q.reserved>=0&&Number.isSafeInteger(q.remaining)&&
+      q.remaining===Math.max(0,40-q.reserved)&&Date.parse(q.reset_at)>Date.now()?q:null;
+  }
+  function stopText(flag){
+    return flag?.active===true?'Aktif':flag?.active===false?'Nonaktif':'Belum terbaca';
+  }
+  function controlsCard(){
+    const c=card('Status sakelar STOP');
+    const master=governance?.data?.master, emergency=governance?.data?.emergency;
+    c.append(details('Master STOP · '+stopText(master),master?.updated_at?'Perubahan: '+timestampWib(master.updated_at):'Waktu perubahan tidak tersedia.'),
+      details('Emergency STOP · '+stopText(emergency),emergency?.updated_at?'Pengaturan diperbarui: '+timestampWib(emergency.updated_at):'Waktu perubahan tidak tersedia.'),
+      empty(governance?.at?'Snapshot '+timestampWib(governance.at)+' · Baca saja.':'Data kontrol belum tersedia. Heartbeat bukan status sakelar.'));
+    return c;
+  }
+  function stopAuditCard(){
+    const c=card('Riwayat penghentian worker');
+    const items=governance?.data?.stop_audit;
+    if(!Array.isArray(items))c.append(empty('Riwayat STOP belum terbaca.'));
+    else if(!items.length)c.append(empty('Belum ada kejadian STOP tercatat.'));
+    else for(const evt of items.slice(0,12)){
+      if(!['MASTER_STOP','EMERGENCY_STOP'].includes(evt.event)||!/^[0-9]{1,24}$/.test(evt.run_id))continue;
+      const title=evt.event==='MASTER_STOP'?'Master STOP':'Emergency STOP';
+      const phase=evt.before_first_claim===true?'Berhenti sebelum klaim pertama':'Berhenti sebelum aksi berikutnya';
+      const row=details(title,timestampWib(evt.at)+' · '+phase,true);
+      row.append(link('Lihat run #'+evt.run_id,'https://github.com/Saferaziq/ujang-cron-worker/actions/runs/'+evt.run_id));
+      c.append(row);
+    }
+    return c;
+  }
+  const registry = Object.create(null);
+  let registryToken=null, registryReq=null;
+  const units=Object.freeze({
+    'ujang-dev-terminal.service':'Terminal Dev · Worker','ujang-dev-terminal.timer':'Terminal Dev · Timer',
+    'nxa-autodev-pilot.service':'Pilot Dev · Worker','nxa-autodev-pilot.timer':'Pilot Dev · Timer'
+  });
+  const serviceStates=new Set(['active','inactive','failed','activating','deactivating','reloading','maintenance','refreshing','unavailable']);
+  const records=x=>Array.isArray(x)?x:[];
+  function localFetch(path,token,signal,body){
+    return fetch(path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},
+      credentials:'same-origin',redirect:'error',cache:'no-store',signal,...(body?{body:JSON.stringify(body)}:{})})
+      .then(async r=>r.ok?await r.json():null).catch(()=>null);
+  }
+  async function loadRegistry(force=false){
+    const key=route;
+    if(!['integrations','registry','services'].includes(key))return;
+    const token=session();
+    if(token!==registryToken){
+      registryReq?.abort();registryReq=null;
+      for(const k of Object.keys(registry))delete registry[k];
+      registryToken=token;
+    }
+    if(!token||(!force&&registry[key]?.at>Date.now()-60000))return;
+    registryReq?.abort();
+    const controller=new AbortController();
+    registryReq=controller;
+    const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(10000)]);
+    let result;
+    if(key==='integrations'){
+      result=await localFetch('/api/nxa-autonomous-feed?view=connections',token,signal);
+    }else if(key==='registry'){
+      const [catalog,tools]=await Promise.all([localFetch('/api/nxa-autonomous-feed?view=catalog',token,signal),
+        localFetch('/api/operations',token,signal,{action:'operations_registry',args:{}})]);
+      result={data:catalog?.ok===true?catalog.data:null,tools:tools?.ok===true&&Array.isArray(tools.tools)?tools.tools:null};
+    }else result=await localFetch('/api/agent-runtime?workspace=service-status',token,signal);
+    if(registryReq!==controller||token!==session()||route!==key)return;
+    registryReq=null;
+    registry[key]={at:Date.now(),result};show();
+  }
+  function renderCatalog(view){
+    const last=registry.registry?.result;
+    const groups=[['Agen',last?.data?.agents],['Skill',last?.data?.skills],['Tools',last?.tools]];
+    for(const [title,items] of groups){
+      const c=card(title);
+      if(!Array.isArray(items))c.append(empty('Katalog belum terbaca.'));
+      else if(!items.length)c.append(empty('Tidak ada catatan dalam katalog ini.'));
+      else {
+        const listWrap=node('div',undefined,'registry-list');
+        for(const item of items){
+          if(typeof item?.label!=='string'||item.label.length>120||excluded.test(item.label))continue;
+          const meta=title==='Tools'?[item.mode,item.readiness]:[item.code,item.status];
+          listWrap.append(details(item.label,meta.filter(x=>typeof x==='string'&&/^[a-z0-9 _-]{1,60}$/i.test(x)).join(' · ')||'Status belum terbaca',true));
+        }
+        c.append(empty(title==='Tools'?'Terdaftar di runtime, bukan bukti koneksi aktif.':'Status dari katalog NXA.'),listWrap);
+      }
+      view.append(c);
+    }
+  }
+  function renderServices(view){
+    const c=card('Status Service Ubuntu');
+    const r=registry.services?.result;
+    const age=Date.now()/1000-r?.sampled_at;
+    if(!['FRESH','STALE'].includes(r?.status)||!Number.isSafeInteger(r?.sampled_at)||age<-5||!r.units){
+      c.append(empty(r?.status==='NO_REPORT'?'Belum ada laporan VPS.':'Laporan VPS belum tersedia.'));
+    }else{
+      const stale=r.status==='STALE'||age>=90;
+      c.append(details(stale?'Laporan lama, status saat ini tidak diketahui':'Snapshot VPS',timestampWib(new Date(r.sampled_at*1000).toISOString())));
+      for(const [id,title] of Object.entries(units)){
+        const u=r.units[id];
+        if(!serviceStates.has(u?.state))continue;
+        const at=Number.isSafeInteger(u.last_at)&&u.last_at>0&&u.last_at<=r.sampled_at+1?timestampWib(new Date(u.last_at*1000).toISOString()):null;
+        const exit=!id.endsWith('.timer')&&Number.isInteger(u.exit_code)&&u.exit_code>=0&&u.exit_code<=255?'Exit '+u.exit_code:null;
+        c.append(details(title,[stale?'Terakhir tercatat: '+u.state:u.state,at,exit].filter(Boolean).join(' · '),true));
+      }
+    }
+    c.append(empty('Hanya membaca laporan collector. Tidak membuka SSH, log sistem, atau tombol restart.'));
+    view.append(c);
+  }
+  function addVaultDialog(trigger){
+    const token=session();
+    if(!token)return;
+    const dialog=node('dialog',undefined,'opp-dialog');
+    dialog.setAttribute('aria-labelledby','vault-heading');
+    const title=node('h3','Simpan API key Chat NXA');title.id='vault-heading';
+    const close=node('button','Tutup','btn');close.type='button';close.onclick=()=>dialog.close();
+    const desc=empty('Key disimpan terenkripsi melalui Vault. Menyimpan key mengganti key Gemini Chat sebelumnya. Tidak mengubah key atau kuota worker cloud.');
+    const form=node('form',undefined,'vault-form');
+    const label=node('label','Gemini API key');
+    const inp=node('input');inp.type='password';inp.required=true;inp.maxLength=256;inp.autocomplete='off';inp.spellcheck=false;
+    label.append(inp);
+    const save=node('button','Simpan ke Vault','btn');save.type='submit';
+    const notice=node('p');notice.setAttribute('role','status');
+    let busy=false;
+    form.append(label,save,notice);
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      if(busy||token!==session()||!isLive){inp.value='';notice.textContent='Sesi belum tersedia. Masuk ulang lewat Chat NXA.';return;}
+      const value=inp.value.trim();
+      if(!/^AIza[A-Za-z0-9_-]{25,100}$/.test(value)){notice.textContent='Format Gemini API key tidak valid.';return;}
+      inp.value='';busy=true;save.disabled=true;inp.disabled=true;close.disabled=true;
+      notice.textContent='Menyimpan ke Vault…';
+      const result=await localFetch('/api/connectors',token,AbortSignal.timeout(12000),
+        {action:'vault_save',secret_key:'GEMINI_API_KEY',label:'Gemini Chat NXA',category:'AI_PROVIDER',value});
+      busy=false;save.disabled=false;inp.disabled=false;close.disabled=false;
+      if(token!==session()){dialog.close();return;}
+      notice.textContent=result?.ok===true&&result.secret_key==='GEMINI_API_KEY'?'Disimpan terenkripsi. Koneksi provider belum diuji.':'Penyimpanan belum terkonfirmasi. Periksa sesi dan konfigurasi Vault.';
+    };
+    dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+    dialog.addEventListener('close',()=>{inp.value='';dialog.remove();if(trigger.isConnected)trigger.focus();},{once:true});
+    dialog.append(title,desc,form,close);document.body.append(dialog);dialog.showModal();inp.focus();
+  }
+  const workspaceKey='nxa.workspace.pending';
+  const workspaceNames={gmail:'Gmail',drive:'Google Drive'};
+  const workspaceResult={};
+  const workspaceCallback=location.pathname==='/ujang.html'&&(
+    new URLSearchParams(location.hash.slice(1)).has('access_token') ||
+    new URLSearchParams(location.search).has('code') ||
+    new URLSearchParams(location.hash.slice(1)).has('error') ||
+    new URLSearchParams(location.search).has('error'));
+  function workspaceControls(){
+    const c=card('Sambungkan akun Google');
+    c.append(details('Gmail dan Google Drive','Pilih layanan, lalu setujui izin di layar resmi Google. Gmail baca-saja; Drive hanya metadata. NXA tidak mengirim email atau mengakses isi file untuk tes sambungan.'));
+    const b=node('div',undefined,'workspace-actions');
+    const feedback=node('p',undefined,'empty');feedback.setAttribute('role','status');
+    for(const [service,label] of Object.entries(workspaceNames)){
+      const button=node('button','Sambungkan '+label,'btn');button.type='button';button.disabled=!session();
+      button.onclick=async()=>{
+        if(!session()||button.disabled)return;
+        for(const x of b.children)x.disabled=true;
+        feedback.textContent='Membuka persetujuan Google untuk '+label+'…';
+        try{
+          await loadChat();
+          if(!window.NXAWorkspaceBridge)throw new Error('BRIDGE_UNAVAILABLE');
+          await window.NXAWorkspaceBridge.connect(service);
+        }catch{
+          feedback.textContent='Belum bisa membuka Google. Pastikan sesi NXA masih aktif, lalu coba lagi.';
+          for(const x of b.children)x.disabled=!session();
+        }
+      };
+      b.append(button);
+      if(workspaceResult[service])c.append(details(label,workspaceResult[service]));
+    }
+    c.append(b,feedback);
+    if(!session())c.append(empty(isLive?'Masuk ke Chat NXA untuk menyambungkan akun.':'Tombol OAuth nonaktif di preview; sambungan hanya tersedia di domain produksi.'));
+    return c;
+  }
+  async function finishWorkspace(){
+    if(!isLive||!workspaceCallback)return;
+    let p;
+    try{p=JSON.parse(sessionStorage.getItem(workspaceKey)||'null');sessionStorage.removeItem(workspaceKey);}catch{return;}
+    if(!Object.hasOwn(workspaceNames,p?.service)||!Number.isFinite(p.at)||Date.now()-p.at>600000||Date.now()<p.at||typeof p.owner!=='string')return;
+    let status='UNCONFIRMED';
+    try{
+      await loadChat();
+      status=await window.NXAWorkspaceBridge?.complete(p)||status;
+    }catch{}
+    workspaceResult[p.service]=status==='VERIFIED'?'Izin terverifikasi untuk sesi ini.':'Izin belum terkonfirmasi. Coba sambungkan ulang dan cek persetujuan Google.';
+    location.hash='integrations';
+    if(route==='integrations')show();
+  }
+  function integrationsCards(view){
+    const acct=card('Login dan koneksi akun');
+    acct.append(details('Google · Masuk ke NXA','Gunakan tombol Google yang sudah ada di Chat. Login ini tidak memberi akses Gmail atau Drive.'),
+      link(isLive?'Buka login Google di Chat':'Buka Chat produksi untuk login Google',isLive?'#chat':LIVE+'/ujang.html'),
+      details('Login GitHub dan email','Belum ada alur login yang terverifikasi untuk dashboard ini. Status integrasi GitHub tidak sama dengan login NXA.'));
+    const d=registry.integrations?.result?.data;
+    const connections=card('Google Workspace dan GitHub');
+    for(const [name,aliases] of [['GitHub',['github']],['Gmail',['gmail']],['Google Drive',['drive','google-drive','google_drive']],['Google Workspace',['google-workspace','google_workspace']]]){
+      const c=records(d?.connectors).find(x=>aliases.includes(x.code));
+      connections.append(details(name,c?.status?'Catatan konektor: '+c.status+' · '+timestampWib(c.at):'Belum ada status koneksi yang terbaca.'));
+    }
+    connections.append(empty('Status dari registri, bukan pengujian OAuth baru. Kotak masuk dan file tidak dibaca.'));
+    const social=card('Media sosial');
+    for(const [name,aliases] of [['Instagram',['instagram']],['Facebook',['facebook']],['LinkedIn',['linkedin']],['TikTok',['tiktok']],['WhatsApp Business',['whatsapp','whatsapp_business']],['Discord',['discord']],['Google Business Profile',['google_business_profile']]]){
+      const r=records(d?.social).find(x=>aliases.includes(x.code));
+      social.append(details(name,r?.status?'Catatan akun: '+r.status+(r.at?' · Uji tercatat '+timestampWib(r.at):''):'Belum ada akun terverifikasi di panel ini.',true));
+    }
+    social.append(empty('Tidak masuk atau mengirim posting otomatis. Sambungan OAuth belum tersedia dari panel ini.'));
+    const vault=card('API key');
+    const button=node('button','Masukkan Gemini API key','btn');button.type='button';button.disabled=!session();
+    button.onclick=()=>addVaultDialog(button);
+    vault.append(empty('Gunakan Vault khusus Chat. Key tidak ditampilkan kembali dan tidak dipakai untuk mengubah worker cloud.'),button);
+    if(!session())vault.append(empty(isLive?'Login Google di Chat untuk membuka Vault.':'Input dinonaktifkan di preview.'));
+    const grid=node('div',undefined,'grid g2');grid.append(workspaceControls(),vault,connections,social,acct);view.append(grid);
+  }
   function releaseCard(){
-    const c=card('Rilis Tahap E');
+    const c=card('Rilis worker produksi');
     c.append(details('Konfigurasi produksi · '+GOV_RELEASE.sha,'Uji rilis tercatat '+time(GOV_RELEASE.verifiedAt)+'. Ini catatan rilis, bukan status worker saat ini.'));
     const actions=node('div',undefined,'links');
-    actions.append(link('Lihat commit rilis',GOV_RELEASE.releaseUrl),link('Bukti uji produksi #60',GOV_RELEASE.smokeUrl));
+    actions.append(link('Lihat commit rilis',GOV_RELEASE.releaseUrl),link('Bukti uji produksi #65',GOV_RELEASE.smokeUrl));
     c.append(actions);return c;
   }
   function governanceCards(view){
     const grid=node('div',undefined,'grid g2');
     const budget=card('Batas Gemini Free Tier');
     budget.append(details('Gemini 3.5 Flash-Lite · US$0','Maksimal 6 panggilan per run dan 40 per hari. Kuota harian direset pukul 00.00 WIB. Jika batas tercapai, worker berhenti tanpa fallback berbayar.'),
-      details('Pemakaian hari ini','Jumlah panggilan terpakai belum tersedia di feed. Batas di atas bukan sisa kuota.'));
+      details('Reservasi hari ini',quotaSnapshot()?quotaSnapshot().reserved+' / 40 · Tersisa '+quotaSnapshot().remaining+
+        ' slot · Reset '+timestampWib(quotaSnapshot().reset_at):'Belum terbaca. Angka kosong bukan berarti kuota belum dipakai.'),
+      empty('Angka ini menghitung reservasi, termasuk permintaan provider yang gagal. Ini bukan tagihan atau jumlah respons sukses.'));
     const budgetLinks=node('div',undefined,'links');budgetLinks.append(link('Bukti uji kuota di staging',GOV_RELEASE.quotaTestUrl));budget.append(budgetLinks);
     const audit=card('Audit Supabase');
     audit.append(details('Worker hanya bisa menambah dan membaca log','INSERT dan SELECT diizinkan. UPDATE, DELETE, dan TRUNCATE ditolak pada tabel jejak audit.'));
@@ -444,7 +713,7 @@ button,input{font:inherit}a{color:inherit}svg{display:block;flex:none}
     policy.append(details('Boleh otomatis','Riset publik, build dan test repo lab terdaftar, serta membuka Draft PR.'),
       details('Keputusan manusia','Uang, kontrak, outreach, merge ke main, dan deploy produksi. Dashboard ini hanya baca.'),
       details('Di luar lingkup NXA','Kas, HRD, ASNET, dan ADDR tidak boleh diakses.'));
-    view.append(releaseCard(),grid,policy,notConnected('Status STOP saat ini','Status sakelar STOP tidak tersedia di feed ini. Status heartbeat worker tidak menggantikan status STOP.'));
+    view.append(releaseCard(),grid,controlsCard(),policy);
   }
   const oppLabels={evidence:'Kekuatan bukti',urgency:'Urgensi masalah',fit:'Kecocokan NexaFlow',testability:'Kemudahan uji pasar'};
   let opp={state:'initial',items:[],token:null,req:null};
@@ -475,7 +744,12 @@ button,input{font:inherit}a{color:inherit}svg{display:block;flex:none}
       opp={state:'error',items:[],token,req:null};
     }finally{clearTimeout(timer);if(route==='opportunities'&&session()===token)show();}
   }
-  const reviewLabels={VALIDATED:'Divalidasi',REJECTED:'Ditolak',NEEDS_MORE_EVIDENCE:'Perlu bukti tambahan',UNREVIEWED:'Belum direview'};
+  const reviewLabels={VALIDATED:'VALIDATED',REJECTED:'REJECTED',NEEDS_MORE_EVIDENCE:'NEEDS_MORE_EVIDENCE',UNREVIEWED:'Belum direview'};
+  const reviewPaths={VALIDATED:'M5 12l4 4L19 6',REJECTED:'M6 6l12 12m0-12L6 18',NEEDS_MORE_EVIDENCE:'M12 3l9 17H3zM12 9v4m0 3v1',UNREVIEWED:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18m0 4v5l3 2'};
+  function canonicalReview(d){
+    if(!Object.hasOwn(reviewLabels,d.review_status))return d.owner_review;
+    return {status:d.review_status,before:d.score_before,after:d.score_after};
+  }
   function reviewText(r){
     if(!r||!Object.hasOwn(reviewLabels,r.status))return reviewLabels.UNREVIEWED;
     return reviewLabels[r.status]+(Number.isInteger(r.before)&&Number.isInteger(r.after)
@@ -484,13 +758,17 @@ button,input{font:inherit}a{color:inherit}svg{display:block;flex:none}
   function reviewHistory(d){
     const box=node('section',undefined,'opp-review-history');
     box.append(node('h4','Riwayat penyesuaian skor'));
-    const entries=Array.isArray(d.owner_review?.history)?d.owner_review.history:[];
+    const entries=Array.isArray(d.score_history)?d.score_history.map(h=>({revision:h.revision,
+      status:h.review_status,decision_id:h.decision_id,reason_code:h.reason_code,note:h.note,
+      before:h.score_before,after:h.score_after,delta:h.dimension_deltas,ranking_reason:h.ranking_reason})):
+      Array.isArray(d.owner_review?.history)?d.owner_review.history:[];
     if(!entries.length){box.append(empty('Belum ada keputusan atau penyesuaian skor.'));return box;}
     const list=node('ol',undefined,'opp-sources');
     for(const entry of [...entries].reverse()){
       const li=node('li');
       li.append(node('strong','Revisi '+entry.revision+' · '+reviewText(entry)),
         copy('Kode alasan:',entry.reason_code));
+      if(entry.decision_id)li.append(copy('ID keputusan:',entry.decision_id));
       if(entry.note)li.append(copy('Catatan:',entry.note));
       const delta=Object.entries(oppLabels).map(([key,label])=>{
         const n=entry.delta?.[key];return label+' '+(n>0?'+':'')+n;
@@ -504,6 +782,7 @@ button,input{font:inherit}a{color:inherit}svg{display:block;flex:none}
     const dlg=node('dialog',undefined,'opp-dialog');openedOpportunity=dlg;
     const title=node('h3',d.topic);title.id='nxa-opp-dialog-title';
     dlg.setAttribute('aria-labelledby',title.id);
+    dlg.setAttribute('aria-modal','true');
     const top=node('div',undefined,'opp-dialog-head');
     const close=node('button','Tutup','btn');close.type='button';close.onclick=()=>dlg.close();top.append(title,close);
     dlg.append(top,copy('Hipotesis:',d.problem),copy('Calon pembeli:',d.target_buyer),copy('Langkah berikutnya:',d.next_action),copy('Kriteria berhenti:',d.kill_criteria),copy('Alasan skor:',d.score.ranking_reason));
@@ -520,7 +799,14 @@ button,input{font:inherit}a{color:inherit}svg{display:block;flex:none}
       sources.append(li);
     }
     dlg.append(sources.children.length?sources:empty('Belum ada sumber yang dapat ditampilkan.'));
-    dlg.addEventListener('close',()=>{if(openedOpportunity===dlg)openedOpportunity=null;dlg.remove();if(trigger.isConnected)trigger.focus();},{once:true});
+    dlg.addEventListener('cancel',ev=>{ev.preventDefault();dlg.close();});
+    dlg.addEventListener('close',()=>{
+      if(openedOpportunity===dlg)openedOpportunity=null;dlg.remove();
+      if(!openedOpportunity&&route==='opportunities'){
+        const target=trigger.isConnected?trigger:[...byId('view').querySelectorAll('[data-opportunity-id]')].find(x=>x.dataset.opportunityId===d.id);
+        (target||byId('content')).focus({preventScroll:true});
+      }
+    },{once:true});
     document.body.append(dlg);dlg.showModal();close.focus();
   }
   function opportunityPanel(){
@@ -535,11 +821,16 @@ button,input{font:inherit}a{color:inherit}svg{display:block;flex:none}
         if(d?.status!=='DRAFT'||!Number.isInteger(d.score?.value)||!d.score?.dimensions||!Array.isArray(d.evidence_sources))continue;
         const row=details(d.topic,d.problem,true);
         const badges=node('p',undefined,'opp-badge');
-        badges.append(glyph('0 0 24 24',['M4 5h16v14H4zM8 12h8'],'opp-icon'),document.createTextNode('DRAFT · '+d.score.label+' · '+d.score.value+'/100'));row.append(badges);
-        row.append(node('p','Review: '+reviewText(d.owner_review),'opp-review-badge'),copy('Calon pembeli:',d.target_buyer));
+        const evidenceLabel=d.requires_validation===true?'Perlu validasi':d.score.label;
+        badges.append(glyph('0 0 24 24',['M4 5h16v14H4zM8 12h8'],'opp-icon'),document.createTextNode('DRAFT · '+evidenceLabel+' · '+d.score.value+'/100'));row.append(badges);
+        const review=canonicalReview(d), reviewKey=Object.hasOwn(reviewPaths,review?.status)?review.status:'UNREVIEWED';
+        const reviewBadge=node('p',undefined,'opp-review-badge');
+        reviewBadge.append(glyph('0 0 24 24',[reviewPaths[reviewKey]],'opp-icon'),node('span','Review: '+reviewText(review)));
+        row.append(reviewBadge,copy('Calon pembeli:',d.target_buyer));
         const breakdown=Object.entries(oppLabels).map(([k,label])=>label+' '+d.score.dimensions[k].points+'/25').join(' · ');
         row.append(copy('Rincian skor:',breakdown),copy('Alasan:',d.score.ranking_reason),copy('Langkah berikutnya:',d.next_action),copy('Kriteria berhenti:',d.kill_criteria));
         const btn=node('button','Riwayat dan sumber ('+d.evidence_sources.length+')','btn');btn.type='button';
+        btn.dataset.opportunityId=d.id;btn.setAttribute('aria-haspopup','dialog');
         btn.onclick=()=>showOpportunityDetail(d,btn);row.append(btn);c.append(row);
       }
       if(opp.omitted)c.append(empty('Sebagian draf disembunyikan karena tidak memenuhi pemeriksaan.'));
@@ -570,7 +861,7 @@ button,input{font:inherit}a{color:inherit}svg{display:block;flex:none}
         loadAsset('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js','script').catch(()=>{})
       ]);
       if(!mount.querySelector('#appShell'))mount.append(byId('nxaChatTemplate').content.cloneNode(true));
-      await loadAsset('/nxa-chat-inline-r1.js','script');
+      await loadAsset('/nxa-chat-inline-r2.js','script');
       spinner.hidden=true;
     })().catch(()=>{
       spinner.textContent='Chat belum bisa dimuat. Coba lagi.';
@@ -584,6 +875,7 @@ button,input{font:inherit}a{color:inherit}svg{display:block;flex:none}
     byId('notice').hidden=inChat;
     byId('filter').closest('.top-search').hidden=inChat;
     if(inChat)void loadChat();
+    byId('view').hidden=inChat;
     const resolved=modules.find(m=>m[2]&&m[1]===route)||modules[0];
     byId('breadcrumb').textContent=resolved[3];
     for(const a of byId('navigation').querySelectorAll('a'))a.dataset.route===route?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
@@ -602,7 +894,8 @@ button,input{font:inherit}a{color:inherit}svg{display:block;flex:none}
           kpi('Draft PR terverifikasi',sectionsOk('commits')?new Set(rows('commits').filter(draftLink).map(r=>r.verified_pr_url)).size:null,'Tautan cocok dengan SHA'));
         const pair=node('div',undefined,'grid g2');pair.append(list('Build terbaru','builds',r=>record(r,'builds'),6),list('Aktivitas terbaru','audit',r=>record(r,'audit'),6));
         const release=card('Pembaruan operasional');
-        release.append(details('Tahap E dirilis · '+GOV_RELEASE.sha,'Batas Gemini Free Tier, izin log audit, dan bukti pengujian produksi.'),
+        release.append(details('Worker produksi · '+GOV_RELEASE.sha,'Kuota per percobaan dan audit STOP sudah dirilis.'),
+          details('Kuota dan STOP', (quotaSnapshot()?quotaSnapshot().reserved+' / 40 reservasi':'Kuota belum terbaca')+' · Master '+stopText(governance?.data?.master)+' · Emergency '+stopText(governance?.data?.emergency)),
           Object.assign(node('a','Buka Tata Kelola'),{href:'#governance'}));
         view.append(grid,release,pair);break;
       }
@@ -624,21 +917,17 @@ button,input{font:inherit}a{color:inherit}svg{display:block;flex:none}
         else if(h.item)c.append(details('Heartbeat tersedia',h.meta));
         else c.append(empty('Belum ada heartbeat yang bisa diperiksa.'));
         c.append(empty('Sumber notifikasi insiden belum terhubung. Ini bukan pernyataan bahwa tidak ada insiden.'));
-        view.append(c);break;
+        view.append(c,controlsCard());break;
       }
-      case 'logs':view.append(list('Jejak eksekusi cloud','audit',r=>record(r,'audit')));break;
+      case 'logs':view.append(stopAuditCard(),list('Jejak eksekusi cloud','audit',r=>record(r,'audit')));break;
       case 'qa':view.append(list('Commit & Draft PR','commits',r=>commit(r)),list('Status QA per build','builds',r=>record(r,'builds')));break;
       case 'products':view.append(list('Repositori & situs NexaFlow','repos',repo));break;
       case 'governance':{
         governanceCards(view);break;
       }
-      case 'integrations':{
-        const c=card('Sumber yang dipakai dashboard');
-        c.append(details('Feed dashboard',isLive?'Menggunakan endpoint NXA pada domain yang sama.':'Tidak terhubung di review lokal.'),
-          details('Worker cloud',h.label+' · '+h.meta),
-          details('Konektor lain','Belum ada bukti kesehatan konektor di feed ini. Tidak ditampilkan sebagai aktif.'));
-        view.append(c);break;
-      }
+      case 'integrations':integrationsCards(view);break;
+      case 'services':renderServices(view);break;
+      case 'registry':renderCatalog(view);break;
     }
     filter();
   }
@@ -655,6 +944,7 @@ button,input{font:inherit}a{color:inherit}svg{display:block;flex:none}
     if(wasChat&&route!=='chat'&&feedSession!==session())void refresh();
     if(leftOpportunity&&route!=='opportunities')openedOpportunity?.close();
     if(route==='opportunities')void loadOpp();
+    void loadRegistry();
     if(reset){byId('filter').value='';byId('content').scrollTop=0;}
     show();
     if(matchMedia('(max-width:820px)').matches){
@@ -674,26 +964,34 @@ button,input{font:inherit}a{color:inherit}svg{display:block;flex:none}
   async function refresh(){
     inflight?.abort();
     const token=session();
+    if(feedSession!==token)governance=null;
     feedSession=token;
     if(!token){
       data=Object.create(null);
-      notice=isLive?'Login di Chat NXA pada browser ini, lalu muat ulang.':'Versi review lokal. Tidak mengambil data produksi, dan tidak menampilkan data contoh.';
+      notice=isLive?'Login di Chat NXA pada browser ini, lalu muat ulang.':'Versi review. Data privat hanya tersedia di dashboard produksi.';
       byId('reload').disabled=false;show();return;
     }
     const req=new AbortController();inflight=req;
     byId('reload').disabled=true;
     const timeout=setTimeout(()=>req.abort(),14000);
     try{
-      const res=await fetch('/api/nxa-autonomous-feed?limit=15',{headers:{Authorization:'Bearer '+token},credentials:'same-origin',cache:'no-store',redirect:'error',signal:req.signal});
+      const opts={headers:{Authorization:'Bearer '+token},credentials:'same-origin',cache:'no-store',redirect:'error',signal:req.signal};
+      const govRead=fetch('/api/nxa-autonomous-feed?view=governance',opts)
+        .then(r=>r.ok?r.json():null).then(v=>v?.ok===true&&v.data?v:null).catch(()=>null);
+      const res=await fetch('/api/nxa-autonomous-feed?limit=15',opts);
       if(res.status===401||res.status===403)throw Error('AUTH');
       const result=await res.json();
       if(!res.ok||result?.ok!==true||!result.data||typeof result.data!=='object')throw Error('FEED');
       if(inflight!==req||token!==session())return;
       data=result.data;
+      const snapshot=await govRead;
+      if(inflight!==req||token!==session())return;
+      governance=snapshot;
       notice=(result.status==='PARTIAL'?'Sebagian data belum terbaca. ':'Data feed dibaca: ')+time(result.at);
     }catch(e){
       if(inflight!==req)return;
       data=Object.create(null);
+      governance=null;
       notice=e.message==='AUTH'?'Akses ditolak server. Login ulang di Chat NXA.':'Feed belum tersedia. Coba muat ulang.';
     }finally{
       clearTimeout(timeout);
@@ -718,10 +1016,10 @@ button,input{font:inherit}a{color:inherit}svg{display:block;flex:none}
   byId('theme').onclick=()=>{const light=!document.documentElement.classList.contains('terang');setTheme(light);try{localStorage.setItem(themeKey,light?'light':'dark');}catch{}};
   byId('nxaChatRetry').addEventListener('click',loadChat);
   byId('filter').addEventListener('input',filter);
-  byId('reload').addEventListener('click',()=>{void refresh();if(route==='opportunities')void loadOpp(true);});
+  byId('reload').addEventListener('click',()=>{void refresh();void loadRegistry(true);if(route==='opportunities')void loadOpp(true);});
   addEventListener('hashchange',()=>navigate(true));
-  addEventListener('storage',e=>{if(isLive&&(e.key===SESSION_KEY||e.key===null)){data=Object.create(null);clearOpp();refresh();if(route==='opportunities')void loadOpp();}});
-  navigate();if(route!=='chat')refresh();
+  addEventListener('storage',e=>{if(isLive&&(e.key===SESSION_KEY||e.key===null)){data=Object.create(null);clearOpp();refresh();void loadRegistry(true);if(route==='opportunities')void loadOpp();}});
+  navigate();if(route!=='chat')refresh();void finishWorkspace();
 })();
 </script>
 </body>

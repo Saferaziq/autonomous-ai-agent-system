@@ -1,5 +1,4 @@
-// Standalone entry for environments without the Vercel Hobby function-count limit.
-// On Hobby, vercel.json routes this view through the existing browse lambda.
+// Standalone entry for environments not using the existing browse rewrite.
+// Vercel production routes ?view=opportunities through api/browse.js;
+// do not include a separate function in source-preserving deployments.
 export { default } from '../lib/ujang/opportunity-feed-route.js';
-
-// Owner review history is projected read-only by the existing opportunity-feed handler.
