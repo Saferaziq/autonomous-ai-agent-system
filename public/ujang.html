@@ -3639,7 +3639,7 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
               </div>
               <div class="flex flex-wrap items-center gap-1.5">
                 <input id="taskSearchInput" type="text" value="${escapeHtml(state.taskSearchQuery || '')}" placeholder="Cari tugas / agen..." class="px-2.5 py-1.5 rounded-lg bg-[#0B0C0F] border border-[#1F222A] text-[11px] text-white w-40 outline-none focus:border-emerald-500/50" />
-                ${state.tasks.some(t => ['IN PROGRESS','PENDING','UNVERIFIED'].includes(String(t.status || '').toUpperCase())) ? `<button id="btnRunAllPendingTasks" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#090A0C] text-[11px] font-bold">Jalankan Semua Aktif</button>` : ''}
+                ${state.tasks.some(t => t.title !== 'NXA Autonomous' && ['IN PROGRESS','PENDING','UNVERIFIED'].includes(String(t.status || '').toUpperCase())) ? `<button id="btnRunAllPendingTasks" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#090A0C] text-[11px] font-bold">Jalankan Semua Aktif</button>` : ''}
                 ${failedCount > 0 ? `<button id="btnClearFailedTasks" type="button" class="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-300 text-[11px] font-bold">Bersihkan Gagal (${failedCount})</button>` : ''}
               </div>
             </div>
@@ -3656,9 +3656,13 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
                         : (st === 'BLOCKED' || st === 'FAILED')
                           ? 'bg-rose-500/15 text-rose-300 border-rose-500/35'
                           : 'bg-slate-700/40 text-slate-300 border-slate-600/50';
-                  const canRun = ['IN PROGRESS','PENDING','UNVERIFIED'].includes(st);
+                  const cloudTask = t.title === 'NXA Autonomous';
+                  const cloudResult = t.result || {};
+                  const product = cloudResult.product_build || {};
+                  const unitTests = Number(product.test_report?.passed || cloudResult.test_report?.passed || 0);
+                  const canRun = !cloudTask && ['IN PROGRESS','PENDING','UNVERIFIED'].includes(st);
                   const canCancel = ['IN PROGRESS','PENDING','UNVERIFIED','WAITING APPROVAL','RUNNING'].includes(st);
-                  const canRetry = ['FAILED','BLOCKED'].includes(st);
+                  const canRetry = ['FAILED','BLOCKED'].includes(st) && (!cloudTask || Number(product.attempts || 0) < 3);
                   return `
                   <div class="p-3.5 rounded-xl panel-inset border border-[#1F222A] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                     <div class="min-w-0 space-y-1 flex-1">
@@ -3670,6 +3674,7 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
                         ${t.execution_id ? `<span>·</span><span class="font-mono text-[#22D3EE]">${escapeHtml(t.execution_id)}</span>` : ''}
                         ${t.retry_count ? `<span>·</span><span>Retry: ${t.retry_count}x</span>` : ''}
                       </div>
+                      ${cloudTask ? `<div class="text-[11px] text-cyan-200 break-words">Cloud · ${escapeHtml(cloudResult.nxa_action?.slug || cloudResult.nxa_action?.type || 'NXA')} · ${escapeHtml(cloudResult.execution_state || st)}${product.attempts ? ` · percobaan ${escapeHtml(product.attempts)}/3` : ''}${unitTests > 0 ? ` · ${unitTests} uji lulus` : ''}${cloudResult.branch ? ` · ${escapeHtml(cloudResult.branch)}` : ''}</div>` : ''}
                       ${t.verification_note ? `<div class="text-[10px] font-mono text-[#6B7280] break-words">${escapeHtml(t.verification_note)}</div>` : ''}
                       ${t.evidence_url ? `<div><a href="${escapeHtml(t.evidence_url)}" target="_blank" rel="noopener noreferrer" class="text-[10px] text-cyan-400 underline">Buka Bukti / Evidence</a></div>` : ''}
                     </div>
@@ -3762,7 +3767,7 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
         const btnRunAll = document.getElementById('btnRunAllPendingTasks');
         if (btnRunAll) {
           btnRunAll.onclick = async () => {
-            const queue = (state.tasks || []).filter(t => ['IN PROGRESS','PENDING','UNVERIFIED'].includes(String(t.status || '').toUpperCase()));
+            const queue = (state.tasks || []).filter(t => t.title !== 'NXA Autonomous' && ['IN PROGRESS','PENDING','UNVERIFIED'].includes(String(t.status || '').toUpperCase()));
             if (!queue.length) return;
             btnRunAll.disabled = true;
             for (let i = 0; i < queue.length; i++) {
