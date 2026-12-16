@@ -1,135 +1,101 @@
-import { applyStrictCors, verifyOwnerSession, checkRuntimeStops } from './_security.js';
+import { applyStrictCors, verifyOwnerSession } from './_security.js';
+
+const NXA_REPOS = new Map([
+  ['saferaziq/autonomous-ai-agent-system', 'Saferaziq/autonomous-ai-agent-system'],
+  ['saferaziq/ujang-cron-worker', 'Saferaziq/ujang-cron-worker']
+]);
+const API_ROOT = 'https://api.github.com';
+const BLOCKED_SEGMENT = /(?:^|[._-])(?:kas|kasir|hrd|payroll|secrets?|credentials?)(?:$|[._-])/i;
+const ROOT_FILES = new Set(['ujang.html', 'manifest-ujang.json', 'vercel.json', 'wrangler.toml']);
+const READ_DIRS = ['api/', 'lib/ujang/', 'worker/', 'cloudflare/', 'tests/'];
+
+function safePath(path) {
+  const parts = path.split('/');
+  const blocked = parts.some(part => !/^[a-z0-9_-][a-z0-9._-]*$/i.test(part) || BLOCKED_SEGMENT.test(part));
+  if (blocked || !(ROOT_FILES.has(path) || READ_DIRS.some(dir => path.startsWith(dir)))) return null;
+  if (!/\.(?:js|mjs|json|md|toml|html|sh)$/i.test(path)) return null;
+  return parts.map(encodeURIComponent).join('/');
+}
+
+async function githubGet(path, token) {
+  const response = await fetch(API_ROOT + path, {
+    redirect: 'error', signal: AbortSignal.timeout(12000),
+    headers: {
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      ...(token ? { Authorization: 'Bearer ' + token } : {})
+    }
+  });
+  if (!response.ok) throw new Error('GITHUB_HTTP_' + response.status);
+  return response.json();
+}
 
 export default async function handler(req, res) {
   const cors = applyStrictCors(req, res, 'GET, POST, OPTIONS');
-  if (!cors.ok) return res.status(403).json({ ok: false, status: 'CORS_FORBIDDEN', reason: 'Origin tidak diizinkan.' });
+  if (!cors.ok) return res.status(403).json({ ok: false, status: 'CORS_FORBIDDEN' });
   if (req.method === 'OPTIONS') return res.status(200).end();
+  if (!['GET', 'POST'].includes(req.method)) return res.status(405).json({ ok: false, status: 'METHOD_NOT_ALLOWED' });
 
-  const ghToken = (process.env.GITHUB_TOKEN || '').trim();
-  if (!ghToken) {
-    return res.status(200).json({
-      ok: false,
-      status: 'MISSING_CONFIG',
-      reason: 'GITHUB_TOKEN belum diisi di Vercel Environment Variables.'
-    });
-  }
-
-  // Verify Supabase Owner Session (UUID + Email) & Fail-Closed Master/Emergency STOP
   const auth = await verifyOwnerSession(req);
   if (!auth.ok) return res.status(auth.status).json({ ok: false, status: auth.code, reason: auth.reason });
-  const preBody = req.method === 'POST' ? (typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {})) : (req.query || {});
-  if (['create_repo', 'upsert_file'].includes(String(preBody.action || ''))) {
-    const stopCheck = await checkRuntimeStops({ sbUrl: auth.sbUrl, sbAnon: auth.sbAnon, bearer: auth.bearer, ownerId: auth.user.id });
-    if (!stopCheck.ok) return res.status(stopCheck.status).json({ ok: false, status: stopCheck.code, reason: stopCheck.reason });
+  let body;
+  try {
+    body = req.method === 'POST' ? (typeof req.body === 'string' ? JSON.parse(req.body) : req.body) : req.query;
+  } catch {
+    return res.status(400).json({ ok: false, status: 'BAD_REQUEST' });
   }
-
-  const body = req.method === 'POST' ? (typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {})) : (req.query || {});
+  body = body || {};
   const action = String(body.action || 'status').trim();
 
-  const ghHeaders = {
-    'Authorization': `Bearer ${ghToken}`,
-    'Accept': 'application/vnd.github+json',
-    'User-Agent': 'UjangCommandCenter/2.0',
-    'X-GitHub-Api-Version': '2022-11-28'
-  };
+  if (['create_repo', 'upsert_file'].includes(action)) {
+    return res.status(403).json({ ok: false, status: 'WORKER_REQUIRED',
+      reason: 'Jalankan permintaan tulis melalui aksi NXA yang dibatasi di GitHub Actions.' });
+  }
+  const token = String(process.env.GITHUB_TOKEN || '').trim();
 
   try {
-    if (action === 'status') {
-      const r = await fetch('https://api.github.com/user', { headers: ghHeaders });
-      const d = await r.json();
-      if (!r.ok) return res.status(200).json({ ok: false, status: 'FAILED', reason: d.message || `HTTP ${r.status}` });
-      return res.status(200).json({ ok: true, status: 'VERIFIED', login: d.login, name: d.name || d.login, public_repos: d.public_repos });
-    }
-
-    if (action === 'list_repos') {
-      const r = await fetch('https://api.github.com/user/repos?sort=updated&per_page=20', { headers: ghHeaders });
-      const d = await r.json();
-      if (!r.ok) return res.status(200).json({ ok: false, status: 'FAILED', reason: d.message || `HTTP ${r.status}` });
-      const repos = (Array.isArray(d) ? d : []).map(x => ({
-        full_name: x.full_name, private: x.private, html_url: x.html_url, default_branch: x.default_branch, updated_at: x.updated_at
-      }));
-      return res.status(200).json({ ok: true, status: 'VERIFIED', count: repos.length, repos });
-    }
-
     if (action === 'search_repos') {
-      const q = String(body.query || '').trim();
-      if (!q) return res.status(400).json({ ok: false, status: 'FAILED', reason: 'Query pencarian repo kosong.' });
-      const r = await fetch(`https://api.github.com/search/repositories?q=${encodeURIComponent(q)}&per_page=8`, { headers: ghHeaders });
-      const d = await r.json();
-      if (!r.ok) return res.status(200).json({ ok: false, status: 'FAILED', reason: d.message || `HTTP ${r.status}` });
-      const items = (d.items || []).map(x => ({
-        full_name: x.full_name, description: x.description, stars: x.stargazers_count, html_url: x.html_url
-      }));
+      const query = String(body.query || '').trim();
+      if (!query || query.length > 200 || BLOCKED_SEGMENT.test(query.replace(/\s/g, '-'))) {
+        return res.status(400).json({ ok: false, status: 'QUERY_OUT_OF_SCOPE' });
+      }
+      const result = await githubGet('/search/repositories?q=' + encodeURIComponent(query + ' is:public') + '&per_page=8');
+      const items = (Array.isArray(result.items) ? result.items : [])
+        .filter(item => item.private === false && !item.full_name.split('/').some(part => BLOCKED_SEGMENT.test(part)))
+        .map(item => ({ full_name: item.full_name, description: item.description, stars: item.stargazers_count, html_url: item.html_url }));
       return res.status(200).json({ ok: true, status: 'VERIFIED', count: items.length, items });
     }
 
+    if (!token) return res.status(503).json({ ok: false, status: 'MISSING_CONFIG' });
+    if (action === 'status') {
+      const account = await githubGet('/user', token);
+      if (String(account.login).toLowerCase() !== 'saferaziq') {
+        return res.status(403).json({ ok: false, status: 'GITHUB_OWNER_MISMATCH' });
+      }
+      return res.status(200).json({ ok: true, status: 'VERIFIED', login: account.login, name: account.name || account.login });
+    }
+    if (action === 'list_repos') {
+      const repos = await Promise.all([...NXA_REPOS.values()].map(async name => {
+        const repo = await githubGet('/repos/' + name, token);
+        return { full_name: name, private: repo.private, html_url: 'https://github.com/' + name,
+          default_branch: repo.default_branch, updated_at: repo.updated_at };
+      }));
+      return res.status(200).json({ ok: true, status: 'VERIFIED', count: repos.length, repos });
+    }
     if (action === 'read_file') {
-      const repo = String(body.repo || '').trim();
-      const path = String(body.path || '').trim();
-      if (!repo || !path) return res.status(400).json({ ok: false, status: 'FAILED', reason: 'Parameter repo dan path wajib diisi.' });
-      const r = await fetch(`https://api.github.com/repos/${repo}/contents/${path}`, { headers: ghHeaders });
-      const d = await r.json();
-      if (!r.ok) return res.status(200).json({ ok: false, status: 'FAILED', reason: d.message || `HTTP ${r.status}` });
-      const content = d.content ? Buffer.from(d.content, 'base64').toString('utf8').slice(0, 12000) : '';
-      return res.status(200).json({ ok: true, status: 'VERIFIED', path: d.path, sha: d.sha, content });
-    }
-
-    if (action === 'create_repo') {
-      if (body.approved !== true) {
-        return res.status(200).json({ ok: false, status: 'WAITING APPROVAL', reason: 'Pembuatan repo baru wajib persetujuan Owner (approved: true).' });
+      const repo = NXA_REPOS.get(String(body.repo || '').trim().toLowerCase());
+      const path = safePath(String(body.path || '').trim());
+      if (!repo || !path) return res.status(403).json({ ok: false, status: 'REPOSITORY_OR_PATH_OUT_OF_SCOPE' });
+      const file = await githubGet('/repos/' + repo + '/contents/' + path, token);
+      if (file.type !== 'file' || file.encoding !== 'base64' || typeof file.content !== 'string') {
+        return res.status(422).json({ ok: false, status: 'CONTENT_UNSUPPORTED' });
       }
-      const name = String(body.name || '').trim();
-      if (!name) return res.status(400).json({ ok: false, status: 'FAILED', reason: 'Nama repo wajib diisi.' });
-      const r = await fetch('https://api.github.com/user/repos', {
-        method: 'POST',
-        headers: { ...ghHeaders, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name,
-          description: String(body.description || 'Created via UJANG Command Center'),
-          private: body.private !== false,
-          auto_init: true
-        })
-      });
-      const d = await r.json();
-      if (!r.ok) return res.status(200).json({ ok: false, status: 'FAILED', reason: d.message || `HTTP ${r.status}` });
-      return res.status(200).json({ ok: true, status: 'VERIFIED', full_name: d.full_name, html_url: d.html_url });
+      return res.status(200).json({ ok: true, status: 'VERIFIED', path: file.path, sha: file.sha,
+        content: Buffer.from(file.content, 'base64').toString('utf8').slice(0, 12000) });
     }
-
-    if (action === 'upsert_file') {
-      if (body.approved !== true) {
-        return res.status(200).json({ ok: false, status: 'WAITING APPROVAL', reason: 'Push/ubah file ke GitHub wajib persetujuan Owner (approved: true).' });
-      }
-      const repo = String(body.repo || '').trim();
-      const path = String(body.path || '').trim();
-      const content = String(body.content || '');
-      const message = String(body.message || `Update ${path} via UJANG`);
-      if (!repo || !path) return res.status(400).json({ ok: false, status: 'FAILED', reason: 'Parameter repo dan path wajib diisi.' });
-
-      let sha = undefined;
-      try {
-        const cur = await fetch(`https://api.github.com/repos/${repo}/contents/${path}`, { headers: ghHeaders });
-        if (cur.ok) {
-          const curJson = await cur.json();
-          sha = curJson.sha;
-        }
-      } catch {}
-
-      const r = await fetch(`https://api.github.com/repos/${repo}/contents/${path}`, {
-        method: 'PUT',
-        headers: { ...ghHeaders, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message,
-          content: Buffer.from(content, 'utf8').toString('base64'),
-          ...(sha ? { sha } : {})
-        })
-      });
-      const d = await r.json();
-      if (!r.ok) return res.status(200).json({ ok: false, status: 'FAILED', reason: d.message || `HTTP ${r.status}` });
-      return res.status(200).json({ ok: true, status: 'VERIFIED', path: d.content?.path, commit: d.commit?.sha });
-    }
-
-    return res.status(400).json({ ok: false, status: 'FAILED', reason: 'Action GitHub tidak dikenal: ' + action });
-  } catch (e) {
-    return res.status(500).json({ ok: false, status: 'FAILED', reason: e.message || 'GitHub API error' });
+    return res.status(400).json({ ok: false, status: 'UNKNOWN_ACTION' });
+  } catch (error) {
+    const reason = /^GITHUB_HTTP_[0-9]{3}$/.test(error.message) ? error.message : 'GITHUB_REQUEST_UNAVAILABLE';
+    return res.status(502).json({ ok: false, status: 'FAILED', reason });
   }
 }
