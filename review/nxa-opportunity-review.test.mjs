@@ -6,7 +6,7 @@ const owner='00000000-0000-4000-8000-000000000001', task='00000000-0000-4000-800
 const dims=Object.fromEntries(Object.entries({evidence:6,urgency:0,fit:20,testability:12}).map(([k,points])=>[k,{points,reason:k}]));
 const rank='Referensi teknis saja, belum ada bukti minat beli.';
 const item={id,score:{value:38,max:100,label:'Perlu validasi',dimensions:dims}};
-const stamp={revision:1,decision:'VALIDATED',reason_code:'SERVICE_FIT_CONFIRMED',note:'Layak diuji',from_score:38,to_score:40,
+const stamp={revision:1,decision_id:'review-isp-001',decision:'VALIDATED',reason_code:'SERVICE_FIT_CONFIRMED',note:'Layak diuji',from_score:38,to_score:40,
  deltas_from_baseline:{evidence:0,urgency:0,fit:3,testability:0},delta_from_previous:{evidence:0,urgency:0,fit:3,testability:0},ranking_reason:rank};
 const row={owner_id:owner,task_id:task,draft_id:id,revision:1,state:{draft_id:id,rule_version:1,revision:1,history:[stamp],
  score:{value:40,max:100,label:'Perlu validasi',ranking_reason:rank,dimensions:{...dims,fit:{points:23,reason:'Tinjauan kecocokan'}}}}};
@@ -45,6 +45,6 @@ test('panel has read-only native modal, heading association and focus restoratio
  const html=readFileSync(new URL('../public/nxa-autonomous.html',import.meta.url),'utf8');
  assert.equal(html,readFileSync(new URL('../nxa-autonomous.html',import.meta.url),'utf8'));
  assert.match(html,/Riwayat penyesuaian skor/);assert.match(html,/showModal\(\)/);
- assert.match(html,/aria-labelledby/);assert.match(html,/trigger\.isConnected\)trigger\.focus/);
+ assert.match(html,/aria-labelledby/);assert.match(html,/trigger\.isConnected\?trigger:/);
  assert.doesNotMatch(html,/window\.(alert|confirm)\(/);
 });
