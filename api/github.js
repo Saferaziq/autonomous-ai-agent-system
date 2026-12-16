@@ -5,7 +5,7 @@ const NXA_REPOS = new Map([
   ['saferaziq/ujang-cron-worker', 'Saferaziq/ujang-cron-worker']
 ]);
 const API_ROOT = 'https://api.github.com';
-const BLOCKED_SEGMENT = /(?:^|[._-])(?:kas|kasir|hrd|payroll|secrets?|credentials?)(?:$|[._-])/i;
+const BLOCKED_SEGMENT = /(?:^|[._-])(?:kas|kasir|hrd|asnet|addr|adi[._-]+sanggoro|payroll|secrets?|credentials?)(?:$|[._-])/i;
 const ROOT_FILES = new Set(['ujang.html', 'manifest-ujang.json', 'vercel.json', 'wrangler.toml']);
 const READ_DIRS = ['api/', 'lib/ujang/', 'worker/', 'cloudflare/', 'tests/'];
 
@@ -61,7 +61,8 @@ export default async function handler(req, res) {
       }
       const result = await githubGet('/search/repositories?q=' + encodeURIComponent(query + ' is:public') + '&per_page=8');
       const items = (Array.isArray(result.items) ? result.items : [])
-        .filter(item => item.private === false && !item.full_name.split('/').some(part => BLOCKED_SEGMENT.test(part)))
+        .filter(item => item.private === false && !item.full_name.split('/').some(part => BLOCKED_SEGMENT.test(part)) &&
+          !BLOCKED_SEGMENT.test(String(item.description || '').replace(/\s+/g, '-')))
         .map(item => ({ full_name: item.full_name, description: item.description, stars: item.stargazers_count, html_url: item.html_url }));
       return res.status(200).json({ ok: true, status: 'VERIFIED', count: items.length, items });
     }
