@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {projectOpportunity,createOpportunityFeed} from '../lib/ujang/opportunity-feed.mjs';
+import feedCore from '../lib/ujang/opportunity-feed.cjs';
+const {projectOpportunity,createOpportunityFeed}=feedCore;
 const owner='fa2c2a90-46b7-4633-bd89-6571aa6f9e37', task='6169f73c-a8e4-4de5-8b30-fb1b3ba7c7ba';
 const url='https://github.com/alextselegidis/easyappointments';
 function row(points=38,id='1'){
