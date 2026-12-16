@@ -175,6 +175,8 @@ button,input{font:inherit}a{color:inherit}svg{display:block;flex:none}
 .opp-sources{padding-left:20px}.opp-sources p{margin:3px 0 9px;color:var(--muted)}
 .opp-badge{display:flex;align-items:center;gap:7px;color:var(--accent)!important;font-weight:650}
 .opp-icon{width:16px;height:16px}
+.opp-review-badge{width:fit-content;max-width:100%;overflow-wrap:anywhere;padding:.3rem .6rem;border:1px solid currentColor;border-radius:.65rem;font-size:.78rem}
+.opp-review-history{min-width:0;overflow-wrap:anywhere}.opp-review-history ol{margin-block:.5rem 1rem;padding-inline-start:1.25rem}
 </style>
 </head>
 <body>
@@ -473,6 +475,30 @@ button,input{font:inherit}a{color:inherit}svg{display:block;flex:none}
       opp={state:'error',items:[],token,req:null};
     }finally{clearTimeout(timer);if(route==='opportunities'&&session()===token)show();}
   }
+  const reviewLabels={VALIDATED:'Divalidasi',REJECTED:'Ditolak',NEEDS_MORE_EVIDENCE:'Perlu bukti tambahan',UNREVIEWED:'Belum direview'};
+  function reviewText(r){
+    if(!r||!Object.hasOwn(reviewLabels,r.status))return reviewLabels.UNREVIEWED;
+    return reviewLabels[r.status]+(Number.isInteger(r.before)&&Number.isInteger(r.after)
+      ?' · '+r.before+' → '+r.after+'/100':'');
+  }
+  function reviewHistory(d){
+    const box=node('section',undefined,'opp-review-history');
+    box.append(node('h4','Riwayat penyesuaian skor'));
+    const entries=Array.isArray(d.owner_review?.history)?d.owner_review.history:[];
+    if(!entries.length){box.append(empty('Belum ada keputusan atau penyesuaian skor.'));return box;}
+    const list=node('ol',undefined,'opp-sources');
+    for(const entry of [...entries].reverse()){
+      const li=node('li');
+      li.append(node('strong','Revisi '+entry.revision+' · '+reviewText(entry)),
+        copy('Kode alasan:',entry.reason_code));
+      if(entry.note)li.append(copy('Catatan:',entry.note));
+      const delta=Object.entries(oppLabels).map(([key,label])=>{
+        const n=entry.delta?.[key];return label+' '+(n>0?'+':'')+n;
+      }).join(' · ');
+      li.append(copy('Delta:',delta),copy('Alasan ranking:',entry.ranking_reason));list.append(li);
+    }
+    box.append(list);return box;
+  }
   function showOpportunityDetail(d,trigger){
     openedOpportunity?.close();
     const dlg=node('dialog',undefined,'opp-dialog');openedOpportunity=dlg;
@@ -485,7 +511,7 @@ button,input{font:inherit}a{color:inherit}svg{display:block;flex:none}
     for(const [key,label] of Object.entries(oppLabels)){
       const dim=d.score.dimensions[key];dims.append(details(label+' · '+dim.points+'/25',dim.reason));
     }
-    dlg.append(dims,node('h4','Sumber bukti'));
+    dlg.append(dims,reviewHistory(d),node('h4','Sumber bukti'));
     const sources=node('ul',undefined,'opp-sources');
     for(const e of d.evidence_sources){
       const u=safeUrl(e.url);if(!u||u.search||u.hash||excluded.test(u.pathname))continue;
@@ -510,10 +536,10 @@ button,input{font:inherit}a{color:inherit}svg{display:block;flex:none}
         const row=details(d.topic,d.problem,true);
         const badges=node('p',undefined,'opp-badge');
         badges.append(glyph('0 0 24 24',['M4 5h16v14H4zM8 12h8'],'opp-icon'),document.createTextNode('DRAFT · '+d.score.label+' · '+d.score.value+'/100'));row.append(badges);
-        row.append(copy('Calon pembeli:',d.target_buyer));
+        row.append(node('p','Review: '+reviewText(d.owner_review),'opp-review-badge'),copy('Calon pembeli:',d.target_buyer));
         const breakdown=Object.entries(oppLabels).map(([k,label])=>label+' '+d.score.dimensions[k].points+'/25').join(' · ');
         row.append(copy('Rincian skor:',breakdown),copy('Alasan:',d.score.ranking_reason),copy('Langkah berikutnya:',d.next_action),copy('Kriteria berhenti:',d.kill_criteria));
-        const btn=node('button','Rincian dan sumber ('+d.evidence_sources.length+')','btn');btn.type='button';
+        const btn=node('button','Riwayat dan sumber ('+d.evidence_sources.length+')','btn');btn.type='button';
         btn.onclick=()=>showOpportunityDetail(d,btn);row.append(btn);c.append(row);
       }
       if(opp.omitted)c.append(empty('Sebagian draf disembunyikan karena tidak memenuhi pemeriksaan.'));
