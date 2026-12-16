@@ -1,10 +1,4 @@
 {
-  "rewrites": [
-    {
-      "source": "/api/ujang/(.*)",
-      "destination": "/api/ujang"
-    }
-  ],
   "headers": [
     {
       "source": "/ujang.html",
