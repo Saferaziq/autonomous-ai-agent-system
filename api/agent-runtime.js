@@ -128,6 +128,63 @@ export default async function handler(req, res) {
   const stop = await checkRuntimeStops({ sbUrl, sbAnon, bearer, ownerId: user.id, agentId: body.agent_id || '' });
   if (!stop.ok) return res.status(stop.status).json({ ok: false, status: stop.code, reason: stop.reason });
 
+
+  if (action === 'queue_business_draft' || action === 'business_draft_status') {
+    if (req.method !== 'POST') {
+      return res.status(405).json({ ok: false, status: 'METHOD_NOT_ALLOWED' });
+    }
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const enqueue = action === 'queue_business_draft';
+    const reference = enqueue ? body.request_id : body.task_id;
+    if (typeof reference !== 'string' || !uuid.test(reference)) {
+      return res.status(400).json({ ok: false, status: 'INVALID_TASK_REFERENCE' });
+    }
+
+    const db = { sbUrl, sbAnon, bearer, table: 'ujang_tasks' };
+    const title = 'NXA Chat · Draf bisnis';
+    const id = reference.toLowerCase();
+    const query = `select=id,status,objective,result_summary&id=eq.${id}&owner_id=eq.${encodeURIComponent(user.id)}&title=eq.${encodeURIComponent(title)}`;
+    let objective = '';
+    if (enqueue) {
+      if (typeof body.objective !== 'string' || body.objective.trim().length < 8 || body.objective.trim().length > 1500) {
+        return res.status(400).json({ ok: false, status: 'INVALID_DRAFT_OBJECTIVE' });
+      }
+      objective = body.objective.trim();
+      const write = await ownerRest({
+        ...db,
+        query: 'on_conflict=id',
+        method: 'POST',
+        prefer: 'resolution=ignore-duplicates,return=minimal',
+        body: {
+          id,
+          owner_id: user.id,
+          title,
+          objective,
+          status: 'IN PROGRESS',
+          assigned_agent: 'UJANG MASTER',
+          risk_level: 'LOW',
+          idempotency_key: id
+        }
+      });
+      if (!write.ok) return res.status(503).json({ ok: false, status: 'QUEUE_UNAVAILABLE' });
+    }
+
+    const read = await ownerRest({ ...db, query });
+    if (!read.ok || !Array.isArray(read.data)) {
+      return res.status(503).json({ ok: false, status: 'QUEUE_UNAVAILABLE' });
+    }
+    const task = read.data[0];
+    if (!task || (enqueue && task.objective !== objective)) {
+      return res.status(enqueue ? 409 : 404).json({ ok: false, status: enqueue ? 'TASK_REFERENCE_CONFLICT' : 'TASK_NOT_FOUND' });
+    }
+    return res.status(enqueue ? 202 : 200).json({
+      ok: true,
+      task_id: task.id,
+      task_status: task.status,
+      result_summary: task.result_summary || ''
+    });
+  }
+
   if (action === 'health_summary') {
     return res.status(200).json({
       ok: true,
