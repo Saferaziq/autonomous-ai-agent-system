@@ -13,7 +13,7 @@ const HIGH_RISK_TOOLS = new Set([
 ]);
 
 const CRITICAL_TOOLS = new Set([
-  'create_agent', 'run_migration', 'delete_email', 'transfer_ownership', 'modify_owner_identity'
+  'run_migration', 'delete_email', 'transfer_ownership', 'modify_owner_identity'
 ]);
 
 const ANTI_TAKEOVER_PATTERNS = [
@@ -33,6 +33,7 @@ const DIVISION_ALLOWED_TOOLS = {
   ]),
   DEVELOPER: new Set([
     'github_action', 'supabase_query', 'supabase_admin', 'manage_skill',
+    'create_agent', 'create_skill', 'queue_dev_goal',
     'web_search', 'browse_url', 'drive_search', 'drive_create', 'drive_read',
     'run_js_sandbox', 'handoff_task', 'update_task', 'save_memory'
   ]),
@@ -42,6 +43,7 @@ const DIVISION_ALLOWED_TOOLS = {
   ]),
   SECURITY_QA: new Set([
     'supabase_query', 'device_diagnostic', 'read_screen', 'read_notifications',
+    'create_agent', 'create_skill', 'queue_dev_goal',
     'take_screenshot', 'web_search', 'browse_url', 'handoff_task', 'update_task', 'save_memory'
   ]),
   RESEARCH_CORE: new Set([

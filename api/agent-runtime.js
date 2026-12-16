@@ -1,6 +1,6 @@
 import { applyStrictCors, verifyOwnerSession, checkRuntimeStops } from '../lib/ujang/security.js';
 import { decryptSecret } from './connectors.js';
-import { cancelTask, deleteRecord } from '../lib/ujang/agent-runtime-actions.js';
+import { cancelTask, deleteRecord, createAgent, createSkill, queueDevGoal } from '../lib/ujang/agent-runtime-actions.js';
 
 async function resolveProviderKey({ sbUrl, sbAnon, bearer, ownerId, provider }) {
   const p = String(provider || 'gemini').toLowerCase();
@@ -29,7 +29,10 @@ async function resolveProviderKey({ sbUrl, sbAnon, bearer, ownerId, provider }) 
 
 
 
-const OWNER_WRITE_TABLES = new Set(['ujang_tasks', 'ujang_workflows', 'ujang_approvals', 'ujang_audit_logs']);
+const OWNER_WRITE_TABLES = new Set([
+  'ujang_tasks', 'ujang_workflows', 'ujang_approvals', 'ujang_audit_logs',
+  'ujang_agents', 'ujang_skills', 'nxa_dev_goals'
+]);
 
 async function ownerRest({ sbUrl, sbAnon, bearer, table, query = '', method = 'GET', body, prefer }) {
   if (!OWNER_WRITE_TABLES.has(table)) {
@@ -209,6 +212,30 @@ export default async function handler(req, res) {
       ownerRest, ownerRpc,
       taskDeleteRpcEnabled: process.env.UJANG_TASK_DELETE_RPC_ENABLED === 'true',
       writeAuditLog, sbUrl, sbAnon, bearer
+    });
+    return res.status(result.statusCode).json(result.body);
+  }
+
+  if (action === 'create_agent') {
+    const result = await createAgent({
+      payload: body.agent || body, ownerId: user.id,
+      ownerRest, writeAuditLog, sbUrl, sbAnon, bearer
+    });
+    return res.status(result.statusCode).json(result.body);
+  }
+
+  if (action === 'create_skill') {
+    const result = await createSkill({
+      payload: body.skill || body, ownerId: user.id,
+      ownerRest, writeAuditLog, sbUrl, sbAnon, bearer
+    });
+    return res.status(result.statusCode).json(result.body);
+  }
+
+  if (action === 'queue_dev_goal') {
+    const result = await queueDevGoal({
+      payload: body, ownerId: user.id,
+      ownerRest, writeAuditLog, sbUrl, sbAnon, bearer
     });
     return res.status(result.statusCode).json(result.body);
   }
