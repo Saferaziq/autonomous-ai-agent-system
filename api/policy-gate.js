@@ -5,7 +5,7 @@ import {
   checkRuntimeStops,
   safeHashEqual,
   FORBIDDEN_HRD_KAS_REGEX
-} from './_security.js';
+} from '../lib/ujang/security.js';
 
 const HIGH_RISK_TOOLS = new Set([
   'gmail_draft', 'webhook_call', 'run_js_sandbox', 'click_text', 'input_text',

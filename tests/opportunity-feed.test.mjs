@@ -4,11 +4,11 @@ import feedCore from '../lib/ujang/opportunity-feed.cjs';
 const {projectOpportunity,createOpportunityFeed}=feedCore;
 const owner='fa2c2a90-46b7-4633-bd89-6571aa6f9e37', task='6169f73c-a8e4-4de5-8b30-fb1b3ba7c7ba';
 const url='https://github.com/alextselegidis/easyappointments';
-function row(points=38,id='1'){
+function row(points=38,id='1',taskId=task){
  const dimensions={evidence:{points:6,reason:'Referensi teknis'},urgency:{points:0,reason:'Belum ada metrik'},
  fit:{points:20,reason:'Cocok'},testability:{points:points-26,reason:'Uji internal'}};
- return {owner_id:owner,task_id:task,topic:'Klinik umum',sources:[{url}],opportunity_draft:{
- id:id.repeat(64),version:1,status:'DRAFT',research_task_id:task,topic:'Klinik umum',problem:'Hipotesis proses manual',target_buyer:'Pengelola klinik',
+ return {owner_id:owner,task_id:taskId,topic:'Klinik umum',sources:[{url}],opportunity_draft:{
+ id:id.repeat(64),version:1,status:'DRAFT',research_task_id:taskId,topic:'Klinik umum',problem:'Hipotesis proses manual',target_buyer:'Pengelola klinik',
  next_action:'Tinjau internal',kill_criteria:'Tidak ada manfaat',evidence_sources:[{url,kind:'technical_reference'}],
  score:{value:points,max:100,label:'Perlu validasi',ranking_reason:'Bukti belum kuat',dimensions}
  }};
@@ -38,10 +38,16 @@ test('method, origin, and owner gates deny before any query',async()=>{
 });
 test('scoped GET, canonical score sort; malformed rows omitted; no service token',async()=>{
  const handler=createOpportunityFeed({verify:async()=>session, request:async (u,req)=>{
-  assert.equal(u.pathname,'/rest/v1/nxa_research_notes');assert.equal(u.searchParams.get('owner_id'),'eq.'+owner);
+  assert.ok(['/rest/v1/nxa_research_notes','/rest/v1/nxa_opportunity_feedback_current'].includes(u.pathname),`unexpected path: ${u.pathname}`);
+  assert.equal(u.searchParams.get('owner_id'),'eq.'+owner);
   assert.equal(req.method,'GET'); assert.equal(req.headers.apikey,'publishable-test');assert.equal(req.headers.Authorization,'Bearer owner-test');
+  if(u.pathname==='/rest/v1/nxa_opportunity_feedback_current') return Response.json([]);
   const bad=row();bad.opportunity_draft.problem='HRD';
-  return Response.json([row(30,'2'),bad,row(38,'3')]);
+  return Response.json([
+   row(30,'2','6169f73c-a8e4-4de5-8b30-fb1b3ba7c7bb'),
+   bad,
+   row(38,'3','6169f73c-a8e4-4de5-8b30-fb1b3ba7c7bc')
+  ]);
  }});
  const res=response();await handler({method:'GET',query:{view:'opportunities'}},res);
  const out=res.body.data.opportunities;assert.deepEqual(out.items.map(r=>r.score.value),[38,30]);assert.equal(out.omitted,1);

@@ -1,10 +1,10 @@
 import crypto from 'node:crypto';
-import { normalizeProviderError } from './provider-error.js';
+import { normalizeProviderError } from '../lib/ujang/provider-error.js';
 import {
   applyStrictCors,
   verifyOwnerSession,
   checkRuntimeStops
-} from './_security.js';
+} from '../lib/ujang/security.js';
 
 const OWNER_REPO = String(process.env.UJANG_GITHUB_REPO || 'Saferaziq/autonomous-ai-agent-system').trim();
 const BRANCH_PREFIX = 'ujang/';
