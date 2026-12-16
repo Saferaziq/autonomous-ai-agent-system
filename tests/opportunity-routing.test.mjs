@@ -21,28 +21,34 @@ test('Vercel Hobby 12-function limit and lib/ujang/security.js imports stay vali
 test('NXA dashboard and inline chat runtime align with NXA capabilities and preserve guardrails',()=>{
  const html=file('nxa-autonomous.html');
  assert.equal(html,file('public/nxa-autonomous.html'));
- assert.match(html,/Riwayat penyesuaian skor/);
- assert.match(html,/showModal\(\)/);
- assert.match(html,/aria-labelledby/);
- assert.match(html,/trigger\.isConnected\)\s*trigger\.focus|trigger\?\.isConnected\)\s*trigger\.focus/);
  assert.doesNotMatch(html,/window\.(alert|confirm)\(/);
- assert.match(html,/\/nxa-dashboard-ops\.js/);
- assert.match(html,/\/nxa-dashboard-core\.js/);
+ for(const asset of ['/nxa-dash-a.css','/nxa-dash-b.css','/nxa-dash-boot.js','/nxa-ops-1.js','/nxa-ops-2.js','/nxa-ops-3.js','/nxa-core-1.js','/nxa-core-2.js','/nxa-core-3.js']){
+  assert.ok(html.includes(asset),`Expected link/script ${asset} in nxa-autonomous.html`);
+ }
 
- const ops=file('nxa-dashboard-ops.js');
- assert.equal(ops,file('public/nxa-dashboard-ops.js'));
- assert.doesNotMatch(ops,/window\.(alert|confirm)\(/);
- assert.match(ops,/NXA_TABLES/);
- assert.match(ops,/openCreateAgentDialog/);
- assert.match(ops,/openCreateSkillDialog/);
- assert.match(ops,/openCreateDevGoalDialog/);
- assert.match(ops,/nxa_dev_goals/);
- assert.match(ops,/ujang_workflows/);
+ const boot=file('nxa-dash-boot.js');
+ assert.equal(boot,file('public/nxa-dash-boot.js'));
+ assert.match(boot,/Riwayat penyesuaian skor/);
+ assert.match(boot,/showModal\(\)/);
+ assert.match(boot,/aria-labelledby/);
+ assert.match(boot,/trigger\.isConnected\)\s*trigger\.focus|trigger\?\.isConnected\)\s*trigger\.focus/);
+ assert.doesNotMatch(boot,/window\.(alert|confirm)\(/);
 
- const core=file('nxa-dashboard-core.js');
- assert.equal(core,file('public/nxa-dashboard-core.js'));
- assert.doesNotMatch(core,/window\.(alert|confirm)\(/);
- assert.match(core,/__bootNxaChat/);
+ for(const f of ['nxa-dash-a.css','nxa-dash-b.css','nxa-ops-1.js','nxa-ops-2.js','nxa-ops-3.js','nxa-core-1.js','nxa-core-2.js','nxa-core-3.js']){
+  const body=file(f);
+  assert.equal(body,file('public/'+f),`Expected ${f} to match public/${f}`);
+  assert.doesNotMatch(body,/window\.(alert|confirm)\(/);
+ }
+
+ const ops1=file('nxa-ops-1.js');
+ assert.match(ops1,/NXA_TABLES/);
+ assert.match(ops1,/openCreateAgentDialog/);
+ assert.match(ops1,/openCreateSkillDialog/);
+ assert.match(ops1,/openCreateDevGoalDialog/);
+ assert.match(ops1,/nxa_dev_goals/);
+ assert.match(ops1,/ujang_workflows/);
+
+ assert.match(file('nxa-core-3.js'),/__bootNxaChat/);
 
  const r2=file('nxa-chat-inline-r2.js');
  assert.equal(r2,file('public/nxa-chat-inline-r2.js'));
