@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Hasil Otonom NXA | NexaFlow Digital Solution</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --success: #10b981;
+      --danger: #ef4444;
+      --info: #38bdf8;
+    }
+    body.light-theme {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-2: #e2e8f0;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --success: #059669;
+      --danger: #dc2626;
+      --info: #0284c7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      margin-bottom: 18px;
+    }
+    .brand-tag {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--info);
+      margin: 0 0 4px;
+    }
+    h1 {
+      font-size: 22px;
+      margin: 0;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    button, .btn-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    button:hover, .btn-link:hover {
+      border-color: var(--primary);
+    }
+    button.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+    button.primary:hover {
+      background: var(--primary-hover);
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .kpi-label {
+      font-size: 12px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .kpi-value {
+      font-size: 26px;
+      font-weight: 700;
+      margin-top: 6px;
+    }
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+    .panel-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+    @media (min-width: 900px) {
+      .panel-grid.two-col {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 8px;
+    }
+    .card-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+    .badge.ok { color: var(--success); border-color: var(--success); }
+    .badge.err { color: var(--danger); border-color: var(--danger); }
+    .badge.info { color: var(--info); border-color: var(--info); }
+    .item-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .item {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .item-title {
+      font-weight: 600;
+      font-size: 14px;
+      color: var(--text);
+      text-decoration: none;
+      word-break: break-word;
+    }
+    .item-title:hover { text-decoration: underline; color: var(--info); }
+    .item-desc {
+      font-size: 13px;
+      color: var(--muted);
+      margin: 4px 0 0;
+    }
+    .item-meta {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 6px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .banner {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--info);
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      font-size: 13px;
+      display: none;
+    }
+    .banner.visible { display: block; }
+    .banner.error { border-left-color: var(--danger); }
+
+    .panel-grid > * { min-width: 0; }
+    .item { overflow-wrap: anywhere; }
+    .meta { color: var(--muted); font-size: 13px; margin: 0 0 18px; }
+    @media (max-width: 480px) { .kpi-grid { grid-template-columns: 1fr 1fr; gap: 8px; } .kpi-value { font-size: 20px; overflow-wrap: anywhere; } .card { padding: 12px; } }
+  </style>
+</head>
+<body>
+<main class="container">
+<header>
+  <div><p class="brand-tag">NexaFlow Digital Solution</p><h1>Hasil Otonom NXA</h1></div>
+  <div class="toolbar">
+    <a class="btn-link" href="/ujang.html?view=operasional"><svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 10H3m6-6-6 6 6 6"/></svg> Operasional NXA</a>
+    <button id="theme" type="button" aria-pressed="false">Tema terang</button>
+    <button id="auto" type="button" aria-pressed="true">Otomatis: aktif</button>
+    <button id="reload" class="primary" type="button">Muat ulang</button>
+  </div>
+</header>
+<p class="meta">Baca saja. Menampilkan catatan terbaru, bukan jumlah keseluruhan atau bukti deploy produksi.</p>
+<div id="message" role="status" aria-live="polite" class="banner visible">Memeriksa sesi…</div>
+<section class="kpi-grid" aria-label="Ringkasan">
+  <article class="kpi-card"><div class="kpi-label">Worker cloud</div><div id="k-worker" class="kpi-value">—</div><div id="heartbeat" class="kpi-sub">—</div></article>
+  <article class="kpi-card"><div class="kpi-label">Catatan riset</div><div id="k-research" class="kpi-value">—</div></article>
+  <article class="kpi-card"><div class="kpi-label">Repo laboratorium</div><div id="k-repos" class="kpi-value">—</div></article>
+  <article class="kpi-card"><div class="kpi-label">Bukti commit</div><div id="k-commits" class="kpi-value">—</div></article>
+</section>
+<div class="panel-grid two-col">
+<section class="card"><h2 class="card-title">Riset lintas industri</h2><div id="research" class="item-list"></div></section>
+<section class="card"><h2 class="card-title">Repo laboratorium</h2><div id="repos" class="item-list"></div></section>
+<section class="card"><h2 class="card-title">Riwayat commit</h2><div id="commits" class="item-list"></div></section>
+<section class="card"><h2 class="card-title">Pembuatan produk dan percobaan ulang</h2><div id="builds" class="item-list"></div></section>
+<section class="card"><h2 class="card-title">Jejak eksekusi</h2><div id="audit" class="item-list"></div></section>
+</div>
+</main>
+<script>
+(() => {
+  'use strict';
+  const SESSION_KEY = 'sb-lhqinxxgwsrduzdcxpox-auth-token';
+  const themeKey = 'nxa-autonomous-theme';
+  const q = id => document.getElementById(id);
+  const lists = ['research','repos','commits','builds','audit'];
+  let refreshEnabled = true, pending = false;
+  const dateFormat = new Intl.DateTimeFormat('id-ID', {timeZone:'Asia/Jakarta',dateStyle:'medium',timeStyle:'short'});
+  const time = value => typeof value === 'string' && Number.isFinite(Date.parse(value)) ? dateFormat.format(new Date(value)) + ' WIB' : 'Waktu belum ada';
+  const msg = (value,error=false) => { q('message').textContent=value; q('message').classList.toggle('error',error); };
+  function sessionToken() {
+    try {
+      const saved=JSON.parse(localStorage.getItem(SESSION_KEY)||'null');
+      const sess=saved?.currentSession ?? saved;
+      return typeof sess?.access_token === 'string' && (!sess.expires_at || Number(sess.expires_at) > Date.now()/1000) ? sess.access_token : '';
+    } catch { return ''; }
+  }
+  function item(text, meta, href) {
+    const box=document.createElement('article');box.className='item';
+    const head=document.createElement('div');head.className='item-title';head.textContent=text;
+    box.append(head);
+    if(meta){const p=document.createElement('div');p.className='item-meta';p.textContent=meta;box.append(p);}
+    if(href) try {
+      const url=new URL(href);
+      if(url.origin==='https://github.com' && !url.username && !url.password) {
+        const a=document.createElement('a');a.className='item-desc';a.textContent='Buka GitHub';
+        a.href=url.href;a.rel='noopener noreferrer';a.target='_blank';box.append(a);
+      }
+    } catch {}
+    return box;
+  }
+  const stages={TESTED_AWAITING_GITHUB:'Tes lulus · belum ada commit',EXECUTED:'Eksekusi tercatat',FAILED:'Gagal',UNVERIFIED:'Belum diverifikasi'};
+  function clear() {
+    for(const name of lists) q(name).replaceChildren();
+    for(const name of ['worker','research','repos','commits']) q('k-'+name).textContent='—';
+    q('heartbeat').textContent='—';
+  }
+  function renderList(name,section) {
+    const el=q(name);el.replaceChildren();
+    if(section?.status!=='OK') {el.append(item('Data bagian ini belum bisa dibaca.'));return;}
+    if(!section.items?.length) {el.append(item('Belum ada catatan.'));return;}
+    for(const row of section.items) {
+      const at=time(row.at);
+      if(name==='research') {
+        el.append(item(row.topic,at));
+        for(const s of row.sources || []) el.append(item(s.name,null,s.url));
+      } else if(name==='repos') el.append(item(row.name,(row.branch || 'Branch belum tercatat')+' · '+at,row.url));
+      else if(name==='commits') el.append(item(row.name+' · '+row.sha.slice(0,12),(row.file || 'File belum tercatat')+' · '+at,row.url));
+      else if(name==='builds') el.append(item(stages[row.stage] || stages[row.status] || row.status,[row.attempts === null ? null : 'Percobaan '+row.attempts+'/3',stages[row.qa] || row.qa,at].filter(Boolean).join(' · ')));
+      else el.append(item(stages[row.status] || row.status,at));
+    }
+  }
+  async function load() {
+    if(pending)return;
+    const token=sessionToken();
+    if(!token){clear();msg('Sesi belum aktif. Login di Operasional NXA pada browser ini lalu muat ulang.',true);return;}
+    pending=true;q('reload').disabled=true;
+    try {
+      const response=await fetch('/api/nxa-autonomous-feed?limit=15',{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(14000),headers:{Authorization:'Bearer '+token}});
+      if(token!==sessionToken()){clear();msg('Sesi berubah. Muat ulang setelah login.');return;}
+      if(response.status===401 || response.status===403){clear();msg('Sesi tidak punya akses. Login lagi di Operasional NXA.',true);return;}
+      const result=await response.json();
+      if(!response.ok || !result.ok)throw Error('FEED_UNAVAILABLE');
+      const data=result.data || {};
+      for(const name of lists) renderList(name,data[name]);
+      for(const name of ['research','repos','commits']) q('k-'+name).textContent=data[name]?.status==='OK' ? String(data[name].items.length) : '—';
+      const worker=data.worker, heartbeat=worker?.items?.[0];
+      q('k-worker').textContent=worker?.status!=='OK'?'Tak terbaca':!heartbeat?'Belum ada':worker.freshness==='STALE'?'Laporan lama':heartbeat.status;
+      q('heartbeat').textContent=heartbeat ? 'Terakhir: '+time(heartbeat.at)+' · '+heartbeat.status : 'Belum ada laporan heartbeat';
+      msg(result.status==='PARTIAL'?'Sebagian data belum bisa dibaca. Waktu pembacaan: '+time(result.at):'Dibaca '+time(result.at),result.status==='PARTIAL');
+    } catch { clear();msg('Feed belum tersedia. Coba muat ulang.',true); }
+    finally { pending=false;q('reload').disabled=false; }
+  }
+  function setTheme(light){
+    document.body.classList.toggle('light-theme',light);
+    q('theme').setAttribute('aria-pressed',String(light));
+    q('theme').textContent=light?'Tema gelap':'Tema terang';
+  }
+  try { setTheme((localStorage.getItem(themeKey) || (matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'))==='light'); } catch {}
+  q('theme').onclick=()=>{const light=!document.body.classList.contains('light-theme');setTheme(light);try{localStorage.setItem(themeKey,light?'light':'dark');}catch{}};
+  q('auto').onclick=()=>{refreshEnabled=!refreshEnabled;q('auto').textContent='Otomatis: '+(refreshEnabled?'aktif':'mati');q('auto').setAttribute('aria-pressed',String(refreshEnabled));if(refreshEnabled)load();};
+  q('reload').onclick=load;
+  addEventListener('storage',event=>{if(event.key===SESSION_KEY || event.key===null){clear();load();}});
+  setInterval(()=>{if(refreshEnabled&&!document.hidden)load();},60000);
+  load();
+})();
+</script>
+</body>
+</html>
