@@ -1,3 +1,4 @@
+import queueLabResearch from '../lib/ujang/nxa-lab-queue.js';
 import { applyStrictCors, verifyOwnerSession } from './_security.js';
 
 const NXA_REPOS = new Map([
@@ -47,7 +48,9 @@ export default async function handler(req, res) {
   body = body || {};
   const action = String(body.action || 'status').trim();
 
-  if (['create_repo', 'upsert_file'].includes(action)) {
+  if (action === 'queue_lab_research') return queueLabResearch(req, res, auth, body);
+
+  if (['create_repo', 'create_branch', 'upsert_file', 'commit_files', 'create_pr'].includes(action)) {
     return res.status(403).json({ ok: false, status: 'WORKER_REQUIRED',
       reason: 'Jalankan permintaan tulis melalui aksi NXA yang dibatasi di GitHub Actions.' });
   }
