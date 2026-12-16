@@ -3153,7 +3153,7 @@ async function loadDashboardData(client, ownerId, doc = document) {
         refreshChat();
 
         const intent = detectCommandIntent(prompt);
-        const businessDraft = prompt.match(/^(?:NXA[,\s]+)?(?:tolong\s+)?(?:siapkan|buat(?:kan)?)\s+draf\s+(?:penawaran|bisnis)\s+([\s\S]+)$/i);
+        const businessDraft = prompt.match(/^(?:(?:NXA|UJANG)[,\s]+)?(?:tolong\s+)?(?:(?:siapkan|susun|buat(?:kan)?)\s+(?:draf|draft)\s+(?:penawaran|bisnis)|jalankan\s+isp_outreach_draft)\s*[:\-]?\s+([\s\S]+)$/i);
         const draftStatus = prompt.match(/^cek\s+tugas\s+NXA\s+([0-9a-f-]{36})$/i);
         const skillRequest=prompt.trim().match(/^(pelajari|gunakan)\s+skill\s+([\s\S]+)$/i);
         const research=prompt.trim().match(/^(?:tolong\s+)?(?:riset(?:kan)?|cari di web|telusuri web)\s+(.+)$/i);
@@ -3170,7 +3170,7 @@ async function loadDashboardData(client, ownerId, doc = document) {
           setThinkingRoad('processing', 'UJANG sedang memproses permintaan dengan AI.');
           const explicit = prompt.trim().match(/^Jalankan\s+(connector_status|supabase_query|web_search|supabase_admin|telegram_inbox_status)\b/i);
           let reply;
-          if ((businessDraft || draftStatus) && state.opMode !== 'friend') {
+          if ((businessDraft || draftStatus) && !submittedAttachments.length) {
             const session = (await state.supabase.auth.getSession()).data?.session;
             if (!sameSession() || session?.user?.id !== ownerAtSubmit || !session.access_token) {
               throw new Error('Sesi Owner berubah. Perintah antrean dihentikan.');
@@ -3196,7 +3196,7 @@ async function loadDashboardData(client, ownerId, doc = document) {
               throw new Error('Status antrean belum terkonfirmasi. ' + reason);
             }
             if (businessDraft) state.nxaDraftRequest = null;
-            reply = (businessDraft ? 'Draf bisnis masuk antrean NXA.' : 'Status tugas NXA.') +
+            reply = (businessDraft ? 'Tugas diterima antrean NXA. Worker cloud akan memprosesnya.' : 'Status tugas NXA.') +
               '\nID: ' + result.task_id + '\nStatus: ' + result.task_status +
               (result.result_summary ? '\n\n' + result.result_summary : '') +
               (businessDraft ? '\nCek tugas NXA ' + result.task_id : '');
@@ -4853,6 +4853,7 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
     };
 
     async function connectGoogleWorkspace(workspace = false) {
+      const connectWorkspace = workspace === true;
       if (!state.supabase) {
         toast('Layanan login belum siap. Muat ulang halaman dan coba lagi.', 'error');
         return;
@@ -4865,14 +4866,14 @@ Gunakan hasil aktual ini. Jangan mengklaim aksi lain tanpa bukti.`;
           redirectTo,
           // Login requests identity scopes only. Gmail/Drive permissions belong
           // to the separate Integration Center connection flow, not Owner login.
-          scopes: workspace ? 'openid email profile https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/drive.readonly' : 'openid email profile',
-          queryParams: { prompt: workspace ? 'consent' : 'select_account' }
+          scopes: connectWorkspace ? 'openid email profile https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/drive.readonly' : 'openid email profile',
+          queryParams: { prompt: connectWorkspace ? 'consent' : 'select_account' }
         }
       });
       if (error) toast('Login Google gagal: ' + error.message, 'error');
     }
 
-    document.getElementById('googleLoginBtn').onclick = connectGoogleWorkspace;
+    document.getElementById('googleLoginBtn').onclick = () => connectGoogleWorkspace();
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', async () => {
