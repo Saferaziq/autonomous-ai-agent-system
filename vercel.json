@@ -1,1 +1,73 @@
-{}
+{
+  "rewrites": [
+    {
+      "source": "/",
+      "destination": "/nxa-autonomous.html"
+    },
+    {
+      "source": "/ujang.html",
+      "destination": "/nxa-autonomous.html"
+    },
+    {
+      "source": "/api/operations",
+      "destination": "/api/agent-runtime?ujang_route=operations"
+    },
+    {
+      "source": "/api/nxa-autonomous-feed",
+      "has": [
+        {
+          "type": "query",
+          "key": "view",
+          "value": "opportunities"
+        }
+      ],
+      "destination": "/api/browse?nxa_view=opportunity-drafts&view=opportunities"
+    },
+    {
+      "source": "/api/nxa-autonomous-feed",
+      "destination": "/api/agent-runtime?ujang_route=nxa-autonomous-feed"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/ujang.html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store, max-age=0, must-revalidate"
+        },
+        {
+          "key": "X-Ujang-Release",
+          "value": "nxa-chat-inline-r1"
+        }
+      ]
+    },
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/nxa-autonomous.html",
+      "headers": [
+        {
+          "key": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store, max-age=0, must-revalidate"
+        }
+      ]
+    }
+  ],
+  "functions": {
+    "api/ai.js": {
+      "maxDuration": 30
+    }
+  }
+}

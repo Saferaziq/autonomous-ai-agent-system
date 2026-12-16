@@ -1,6 +1,6 @@
-import { applyStrictCors, verifyOwnerSession, checkRuntimeStops } from './_security.js';
+import { applyStrictCors, verifyOwnerSession, checkRuntimeStops } from '../lib/ujang/security.js';
 import { decryptSecret } from './connectors.js';
-import { cancelTask, deleteRecord } from './agent-runtime-actions.js';
+import { cancelTask, deleteRecord } from '../lib/ujang/agent-runtime-actions.js';
 
 async function resolveProviderKey({ sbUrl, sbAnon, bearer, ownerId, provider }) {
   const p = String(provider || 'gemini').toLowerCase();

@@ -1,4 +1,4 @@
-import { applyStrictCors, verifyOwnerSession } from './_security.js';
+import { applyStrictCors, verifyOwnerSession } from '../lib/ujang/security.js';
 
 const NXA_REPOS = new Map([
   ['saferaziq/autonomous-ai-agent-system', 'Saferaziq/autonomous-ai-agent-system'],

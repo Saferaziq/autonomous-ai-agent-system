@@ -10,7 +10,7 @@ run_worker_first = ["/api/*"]
 
 [vars]
 VERCEL_ORIGIN = "https://autonomous-ai-agent-system.vercel.app"
-CLOUDFLARE_CRON_ENABLED = "false"
+CLOUDFLARE_CRON_ENABLED = "true"
 
 [triggers]
 crons = ["*/30 * * * *"]

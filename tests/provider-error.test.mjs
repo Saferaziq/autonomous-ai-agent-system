@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeProviderError } from "../api/provider-error.js";
+import { normalizeProviderError } from "../lib/ujang/provider-error.js";
 
 test("Cloudflare diagnostics preserve API error codes and messages without raw payloads", () => {
   const result = normalizeProviderError("Cloudflare", 400, {
