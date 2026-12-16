@@ -26,15 +26,27 @@ test('NXA dashboard and inline chat runtime align with NXA capabilities and pres
  assert.match(html,/aria-labelledby/);
  assert.match(html,/trigger\.isConnected\)\s*trigger\.focus|trigger\?\.isConnected\)\s*trigger\.focus/);
  assert.doesNotMatch(html,/window\.(alert|confirm)\(/);
- assert.match(html,/NXA_TABLES/);
- assert.match(html,/openCreateAgentDialog/);
- assert.match(html,/openCreateSkillDialog/);
- assert.match(html,/openCreateDevGoalDialog/);
- assert.match(html,/nxa_dev_goals/);
- assert.match(html,/ujang_workflows/);
+ assert.match(html,/\/nxa-dashboard-ops\.js/);
+ assert.match(html,/\/nxa-dashboard-core\.js/);
+
+ const ops=file('nxa-dashboard-ops.js');
+ assert.equal(ops,file('public/nxa-dashboard-ops.js'));
+ assert.doesNotMatch(ops,/window\.(alert|confirm)\(/);
+ assert.match(ops,/NXA_TABLES/);
+ assert.match(ops,/openCreateAgentDialog/);
+ assert.match(ops,/openCreateSkillDialog/);
+ assert.match(ops,/openCreateDevGoalDialog/);
+ assert.match(ops,/nxa_dev_goals/);
+ assert.match(ops,/ujang_workflows/);
+
+ const core=file('nxa-dashboard-core.js');
+ assert.equal(core,file('public/nxa-dashboard-core.js'));
+ assert.doesNotMatch(core,/window\.(alert|confirm)\(/);
+ assert.match(core,/__bootNxaChat/);
 
  const r2=file('nxa-chat-inline-r2.js');
  assert.equal(r2,file('public/nxa-chat-inline-r2.js'));
+ assert.match(r2,/\/nxa-chat-inline-r2-base\.js/);
  assert.match(r2,/"create_agent"/);
  assert.match(r2,/"create_skill"/);
  assert.match(r2,/"queue_dev_goal"/);
