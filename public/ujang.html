@@ -3153,11 +3153,13 @@ async function loadDashboardData(client, ownerId, doc = document) {
         refreshChat();
 
         const intent = detectCommandIntent(prompt);
+        const businessDraft = prompt.match(/^(?:NXA[,\s]+)?(?:tolong\s+)?(?:siapkan|buat(?:kan)?)\s+draf\s+(?:penawaran|bisnis)\s+([\s\S]+)$/i);
+        const draftStatus = prompt.match(/^cek\s+tugas\s+NXA\s+([0-9a-f-]{36})$/i);
         const skillRequest=prompt.trim().match(/^(pelajari|gunakan)\s+skill\s+([\s\S]+)$/i);
         const research=prompt.trim().match(/^(?:tolong\s+)?(?:riset(?:kan)?|cari di web|telusuri web)\s+(.+)$/i);
         setThinkingRoad('processing', intent.type === 'AI_CHAT' ? 'Memproses konteks dan menyiapkan langkah kerja.' : 'Menjalankan perintah internal yang diminta.');
         // Fail closed until mutation handlers have server-side authorization and verified receipts.
-        if (state.opMode !== 'friend' && !['AI_CHAT','MEMORY_ADD'].includes(intent.type)) {
+        if (state.opMode !== 'friend' && !businessDraft && !draftStatus && !['AI_CHAT','MEMORY_ADD'].includes(intent.type)) {
           pushChat('assistant', '[BLOCKED] Jalur perubahan data langsung melalui chat belum memiliki verifikasi kebijakan server yang lengkap. Tidak ada perubahan data dilakukan.');
           finishThinkingRoad();
           refreshChat();
@@ -3168,7 +3170,37 @@ async function loadDashboardData(client, ownerId, doc = document) {
           setThinkingRoad('processing', 'UJANG sedang memproses permintaan dengan AI.');
           const explicit = prompt.trim().match(/^Jalankan\s+(connector_status|supabase_query|web_search|supabase_admin|telegram_inbox_status)\b/i);
           let reply;
-          if (skillRequest && state.opMode !== 'friend') {
+          if ((businessDraft || draftStatus) && state.opMode !== 'friend') {
+            const session = (await state.supabase.auth.getSession()).data?.session;
+            if (!sameSession() || session?.user?.id !== ownerAtSubmit || !session.access_token) {
+              throw new Error('Sesi Owner berubah. Perintah antrean dihentikan.');
+            }
+            const requestOwner = state.nxaDraftRequest;
+            const objective = businessDraft?.[1].trim();
+            const requestId = businessDraft && requestOwner?.owner === ownerAtSubmit &&
+              requestOwner.objective === objective ? requestOwner.id : crypto.randomUUID();
+            if (businessDraft) state.nxaDraftRequest = { owner: ownerAtSubmit, objective, id: requestId };
+            const payload = businessDraft
+              ? { action: 'queue_business_draft', request_id: requestId, objective }
+              : { action: 'business_draft_status', task_id: draftStatus[1] };
+            const response = await fetch('/api/agent-runtime', {
+              method: 'POST',
+              headers: { Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload),
+              signal: AbortSignal.timeout(15000)
+            });
+            if (!sameSession()) return;
+            const result = await response.json().catch(() => null);
+            if (!response.ok || !result?.ok || !result?.task_id) {
+              const reason = result?.reason || result?.status || ('HTTP ' + response.status);
+              throw new Error('Status antrean belum terkonfirmasi. ' + reason);
+            }
+            if (businessDraft) state.nxaDraftRequest = null;
+            reply = (businessDraft ? 'Draf bisnis masuk antrean NXA.' : 'Status tugas NXA.') +
+              '\nID: ' + result.task_id + '\nStatus: ' + result.task_status +
+              (result.result_summary ? '\n\n' + result.result_summary : '') +
+              (businessDraft ? '\nCek tugas NXA ' + result.task_id : '');
+          } else if (skillRequest && state.opMode !== 'friend') {
             setThinkingRoad('tool','UJANG AI CORE · Memeriksa registri skill lokal.');
             await checkCoreSession(ownerAtSubmit,'skill',skillRequest[1].toLowerCase()==='gunakan'?'run':'discover');
             if (!sameSession()) return;
