@@ -5,258 +5,57 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Hasil Otonom NXA | NexaFlow Digital Solution</title>
   <style>
-    :root {
-      --bg: #0b1120;
-      --surface: #111827;
-      --surface-2: #1e293b;
-      --border: #334155;
-      --text: #f1f5f9;
-      --muted: #94a3b8;
-      --primary: #2563eb;
-      --primary-hover: #1d4ed8;
-      --success: #10b981;
-      --danger: #ef4444;
-      --info: #38bdf8;
-    }
-    body.light-theme {
-      --bg: #f1f5f9;
-      --surface: #ffffff;
-      --surface-2: #e2e8f0;
-      --border: #cbd5e1;
-      --text: #0f172a;
-      --muted: #475569;
-      --primary: #1d4ed8;
-      --primary-hover: #1e40af;
-      --success: #059669;
-      --danger: #dc2626;
-      --info: #0284c7;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.5;
-    }
-    .container {
-      max-width: 1200px;
-      margin: 0 auto;
-      padding: 20px 16px 48px;
-    }
-    header {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 18px 20px;
-      margin-bottom: 18px;
-    }
-    .brand-tag {
-      font-size: 12px;
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--info);
-      margin: 0 0 4px;
-    }
-    h1 {
-      font-size: 22px;
-      margin: 0;
-    }
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-    }
-    button, .btn-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: var(--surface-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 14px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      text-decoration: none;
-    }
-    button:hover, .btn-link:hover {
-      border-color: var(--primary);
-    }
-    button.primary {
-      background: var(--primary);
-      border-color: var(--primary);
-      color: #ffffff;
-    }
-    button.primary:hover {
-      background: var(--primary-hover);
-    }
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 14px;
-      margin-bottom: 18px;
-    }
-    .kpi-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 16px;
-    }
-    .kpi-label {
-      font-size: 12px;
-      color: var(--muted);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-    }
-    .kpi-value {
-      font-size: 26px;
-      font-weight: 700;
-      margin-top: 6px;
-    }
-    .kpi-sub {
-      font-size: 12px;
-      color: var(--muted);
-      margin-top: 4px;
-    }
-    .panel-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 16px;
-    }
-    @media (min-width: 900px) {
-      .panel-grid.two-col {
-        grid-template-columns: 1fr 1fr;
-      }
-    }
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 18px;
-      margin-bottom: 16px;
-    }
-    .card-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 12px;
-      gap: 8px;
-    }
-    .card-title {
-      font-size: 16px;
-      font-weight: 700;
-      margin: 0;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .badge {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 600;
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-    }
-    .badge.ok { color: var(--success); border-color: var(--success); }
-    .badge.err { color: var(--danger); border-color: var(--danger); }
-    .badge.info { color: var(--info); border-color: var(--info); }
-    .item-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .item {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
-    }
-    .item-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 8px;
-      margin-bottom: 4px;
-    }
-    .item-title {
-      font-weight: 600;
-      font-size: 14px;
-      color: var(--text);
-      text-decoration: none;
-      word-break: break-word;
-    }
-    .item-title:hover { text-decoration: underline; color: var(--info); }
-    .item-desc {
-      font-size: 13px;
-      color: var(--muted);
-      margin: 4px 0 0;
-    }
-    .item-meta {
-      font-size: 11px;
-      color: var(--muted);
-      margin-top: 6px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-    .banner {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-left: 4px solid var(--info);
-      border-radius: 10px;
-      padding: 12px 16px;
-      margin-bottom: 16px;
-      font-size: 13px;
-      display: none;
-    }
-    .banner.visible { display: block; }
-    .banner.error { border-left-color: var(--danger); }
-
-    .panel-grid > * { min-width: 0; }
-    .item { overflow-wrap: anywhere; }
-    .meta { color: var(--muted); font-size: 13px; margin: 0 0 18px; }
-    @media (max-width: 480px) { .kpi-grid { grid-template-columns: 1fr 1fr; gap: 8px; } .kpi-value { font-size: 20px; overflow-wrap: anywhere; } .card { padding: 12px; } }
-  </style>
+:root{color-scheme:dark;--ink:#e9edf4;--muted:#a9b9cd;--line:#c8dbf227;--glass:#101b2acf;--veil:#a6d5ff09;--base:#101826;--wash:#123a50;--violet:#262346;--accent:#a6d5ff;--err:#ffc0ca;--star:#d1dcff;--hover:#d1e4ff13}
+*{box-sizing:border-box}
+html{scroll-padding-top:76px}
+body{margin:0;min-height:100vh;font:14px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:radial-gradient(ellipse at 17% 14%,var(--wash),transparent 62%),radial-gradient(ellipse at 87% 78%,var(--violet),transparent 64%),var(--base);background-attachment:fixed}
+body.light-theme{color-scheme:light;--ink:#152134;--muted:#4e6279;--line:#324f7429;--glass:#f9fcffe0;--veil:#3679be09;--base:#eff5fc;--wash:#d6ecf7;--violet:#e9e4fa;--accent:#174a7b;--err:#922d4b;--star:#4275a9;--hover:#3b75ac13}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle at 13% 17%,var(--star) 0 1px,transparent 2px),radial-gradient(circle at 68% 71%,var(--star) 0 1px,transparent 2px),radial-gradient(circle at 55% 48%,var(--star) 0 .7px,transparent 1.6px);background-size:163px 151px,251px 206px,197px 168px;opacity:.25;z-index:-1}
+.container{max-width:1100px;margin:0 auto;padding:22px clamp(12px,4vw,32px) 46px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;flex-wrap:wrap}
+.brand{display:inline-flex;gap:10px;align-items:center;color:inherit;text-decoration:none;min-width:0}.brand img{width:36px;height:36px;border-radius:8px;border:1px solid var(--line);object-fit:contain;background:#f8fbff}.brand span{display:block;font-size:14px;font-weight:700;line-height:1.2}.brand small{display:block;margin-top:3px;color:var(--muted);letter-spacing:.08em;font-size:10px}
+.toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+button,.btn-link,.quick a{font:inherit;color:var(--ink);min-height:40px;display:inline-flex;align-items:center;gap:7px;justify-content:center;background:var(--veil);border:1px solid var(--line);border-radius:10px;padding:6px 11px;text-decoration:none;cursor:pointer;white-space:nowrap}
+button:hover,.btn-link:hover,.quick a:hover{background:var(--hover)}button:disabled{opacity:.55;cursor:wait}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.workspace{position:relative;border:1px solid var(--line);border-radius:21px;background:linear-gradient(150deg,var(--veil),transparent 55%),var(--glass);backdrop-filter:blur(16px);box-shadow:0 18px 75px #080e192d;overflow:hidden}
+.heading{position:relative;padding:clamp(17px,4vw,34px);overflow:hidden;isolation:isolate}
+.heading-art{width:min(37%,280px);height:auto;position:absolute;right:4%;top:2%;opacity:.56;color:var(--accent);z-index:-1;pointer-events:none}
+.kicker{display:flex;align-items:center;gap:8px;color:var(--muted);margin:0 0 7px;font-size:11px;letter-spacing:.07em}.kicker::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--accent)}
+h1{line-height:1.15;font-size:clamp(25px,4vw,38px);font-weight:650;letter-spacing:-.035em;margin:0 0 7px}
+.meta,.banner,.item-meta,.kpi-sub{color:var(--muted);font-size:12px}.meta{margin:0;max-width:62ch}
+.quick{display:flex;gap:7px;overflow:auto;padding:0 clamp(14px,4vw,34px) 12px}.quick a{border-radius:9px;min-height:36px}
+.controls{padding:11px clamp(14px,4vw,34px);display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;border-block:1px solid var(--line);background:var(--veil)}
+.controls #message{flex:1 1 220px;margin:0}.controls #scenario{max-width:100%}.controls button{margin-left:auto}
+.banner.error{color:var(--err)}
+.kpi-grid{display:grid;grid-template-columns:1.4fr repeat(3,1fr);border-bottom:1px solid var(--line)}
+.kpi-card{min-width:0;padding:13px clamp(9px,2.35vw,23px);border-inline-end:1px solid var(--line)}.kpi-card:last-child{border-inline-end:0}.kpi-label{font-size:11px;color:var(--muted)}.kpi-value{font-size:clamp(17px,2.8vw,25px);line-height:1.2;font-weight:650;margin:3px 0;overflow-wrap:anywhere}
+.panel-grid{display:grid;grid-template-columns:1fr 1fr;padding:0 clamp(14px,4vw,34px) 12px;column-gap:30px}.card{min-width:0;padding:16px 0;border-bottom:1px solid var(--line)}.card:last-child{border-bottom:0;grid-column:1/-1}
+.card-title{display:flex;align-items:center;gap:9px;margin:0 0 9px;font-size:15px;font-weight:650}.card-title::before{content:"";height:6px;width:6px;flex:none;border-radius:50%;background:var(--section,var(--accent))}.card:nth-child(2){--section:#c7b4ff}.card:nth-child(3){--section:#77a7de}.card:nth-child(4){--section:#88b8a7}.card:nth-child(5){--section:#b89fd9}
+.item{overflow-wrap:anywhere;display:grid;gap:2px;padding:9px 10px;border-top:1px solid var(--line)}.item:hover{background:var(--veil)}.item-title{font-weight:575}.item-desc{color:var(--accent);justify-self:start;font-size:12px;text-underline-offset:3px}
+@media(max-width:620px){.top{margin-bottom:12px}.toolbar{gap:5px}.panel-grid{grid-template-columns:1fr}.heading-art{opacity:.35;right:0;width:40%}.kpi-grid{grid-template-columns:1fr 1fr}.kpi-card:nth-child(-n+2){border-bottom:1px solid var(--line)}.kpi-card:nth-child(2){border-inline-end:0}.workspace{border-radius:16px}.controls button{margin-left:0}}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+</style>
 </head>
 <body>
 <main class="container">
-<header>
-  <div><p class="brand-tag">NexaFlow Digital Solution</p><h1>Hasil Otonom NXA</h1></div>
-  <div class="toolbar">
-    <a class="btn-link" href="/ujang.html?view=operasional"><svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 10H3m6-6-6 6 6 6"/></svg> Operasional NXA</a>
-    <button id="theme" type="button" aria-pressed="false">Tema terang</button>
-    <button id="auto" type="button" aria-pressed="true">Otomatis: aktif</button>
-    <button id="reload" class="primary" type="button">Muat ulang</button>
-  </div>
-</header>
-<p class="meta">Baca saja. Menampilkan catatan terbaru, bukan jumlah keseluruhan atau bukti deploy produksi.</p>
-<div id="message" role="status" aria-live="polite" class="banner visible">Memeriksa sesi…</div>
+<div class="top"><a href="/ujang.html?view=operasional" class="brand"><img src="data:image/webp;base64,UklGRoYDAABXRUJQVlA4IHoDAACQEQCdASpgAGAAPqlOoUsmJKMhqBcbQMAVCUAaWa9P9cB7bb+YDzb2bIDFrhg3RZh4EPgry9ewT3bjrXAgliSdB0SaT+xfWhJf/lbpb2Em8YVQUBZ9k7SstU8voVo93elPYT0ZlMZo1ggcpsO1hKR1uJQcPjtz4KrdJ8DW4DhstvS1/JED/E76pEVratOTssnI3kW+AAD++MV8eIIreUm07gwKutid9SBZW1piav+O9nSFM9paMS30FR4mIF8v+mFrvNu9l3M7I3ZpegePkDUk0QhPh64cHfROY9+/7vK2ECRtACUsuwz5RH+f7z2FmHkfTG4Or741fzyhVcltysF7ielAn9+5GIcGGqE1acRNa+rjd1YOacvhW4ShFtMzMXk7WX2mVFYB4IJLxbG5rznkxrGFnL73ByP9aaFHpZpUjaN6izzeqAoWl4fZ5TdNlpde5yAe828r12cOro9FjL/Xwc2CY4LOAmLaUu3b3uzqeut0Fd9Jdkr3acuSTTN3KP5NRKujwN+yQtgTlmrax367+pN2Id8nbklXC6wWaP2gAh6crdx+t+uCZmQP1MLsuDqAkoGXOWpZBtV87DcC2qaWzd1dwx7VSGAGYoggkUjQQdpCy1EnCix5H3YxzUcurmNye5Fc/iHDsGfACxxP/7xp99LAT4ItiCYaTVT6HRD+K9flaEbq8gTMOP8s+mYtP/QQwhErPxQT8RFzE0OjGSniSTGDDhnERTvpv8G2boQ4lzCPQEk/Usswv/8iCK32BBgEf0E0Ltwun1nQjmYNKngYCY0TAuBv9bFaKG7n1q9jsVOhle5tY4RasvOx43xj0ZSWZQBEP0TEy0ZSiau2RgluEDxiBpi6wFDzFUsPWfnNiLMB7YSsZf6d9TQwEpqjnAqAJyhWiUwEMaJuY/J8EAbzdv7rTTlBzuc0Ajwuh8DkjJrmw3PoiRv4y8akJmobp0Z5Ibzmb10mQ2MWNUlwTcBDL/UE/mKVJWlLfZU0S5zlNRdUsa00w88tj8Rc4hc2lBOjWTcNG/EW024lp3x3KsdK0xjgnHufhanSS8L9UTqXc2fAGT8Soo7Nnk20C2vtKwOQtlF8N4lP8wiwDBj0r+WAIf78wVRxOUI2Bt7Sex2X7c14dWAYBKcUCGbXRr8lMfnKyO8HUz6tZAms8AcUjNWCDMhXgAAKRYAAAA==" alt="" width="36" height="36"><div><span>NXA Autonomous OS</span><small>NEXAFLOW DIGITAL SOLUTION</small></div></a><div class="toolbar"><button id="theme" type="button" aria-pressed="false">Tema terang</button><button id="auto" type="button" aria-pressed="true">Otomatis: aktif</button></div></div><div class="workspace"><div class="heading"><svg class="heading-art" aria-hidden="true" viewBox="0 0 280 132" fill="none"><path d="M10 103 57 53 119 83 155 32 230 46 259 17m-202 36 98-21 27 75 48-61m-111 37 63 24 48-61" stroke="currentColor" opacity=".36"/><g fill="currentColor"><circle cx="10" cy="103" r="2"/><circle cx="57" cy="53" r="3"/><circle cx="119" cy="83" r="3.6"/><circle cx="155" cy="32" r="4"/><circle cx="182" cy="107" r="2.8"/><circle cx="230" cy="46" r="3.5"/><circle cx="259" cy="17" r="2"/></g><circle cx="155" cy="32" r="9" stroke="currentColor" opacity=".3"/></svg><p class="kicker">Operasional / Baca saja</p><h1>Hasil Otonom</h1><p class="meta">Catatan riset, build dan commit terbaru yang benar-benar tercatat.</p></div><nav class="quick" aria-label="Lompat ke bagian"><a href="#research">Riset</a><a href="#repos">Repo lab</a><a href="#commits">Commit</a><a href="#builds">Build & tes</a><a href="#audit">Jejak kerja</a></nav><div class="controls"><div id="message" role="status" aria-live="polite" class="banner">Memeriksa sesi…</div><button id="reload" type="button">Muat ulang</button></div>
 <section class="kpi-grid" aria-label="Ringkasan">
   <article class="kpi-card"><div class="kpi-label">Worker cloud</div><div id="k-worker" class="kpi-value">—</div><div id="heartbeat" class="kpi-sub">—</div></article>
   <article class="kpi-card"><div class="kpi-label">Catatan riset</div><div id="k-research" class="kpi-value">—</div></article>
-  <article class="kpi-card"><div class="kpi-label">Repo laboratorium</div><div id="k-repos" class="kpi-value">—</div></article>
+  <article class="kpi-card"><div class="kpi-label">Repo lab</div><div id="k-repos" class="kpi-value">—</div></article>
   <article class="kpi-card"><div class="kpi-label">Bukti commit</div><div id="k-commits" class="kpi-value">—</div></article>
 </section>
 <div class="panel-grid two-col">
 <section class="card"><h2 class="card-title">Riset lintas industri</h2><div id="research" class="item-list"></div></section>
 <section class="card"><h2 class="card-title">Repo laboratorium</h2><div id="repos" class="item-list"></div></section>
 <section class="card"><h2 class="card-title">Riwayat commit</h2><div id="commits" class="item-list"></div></section>
-<section class="card"><h2 class="card-title">Pembuatan produk dan percobaan ulang</h2><div id="builds" class="item-list"></div></section>
+<section class="card"><h2 class="card-title">Build & percobaan ulang</h2><div id="builds" class="item-list"></div></section>
 <section class="card"><h2 class="card-title">Jejak eksekusi</h2><div id="audit" class="item-list"></div></section>
+</div>
 </div>
 </main>
 <script>
