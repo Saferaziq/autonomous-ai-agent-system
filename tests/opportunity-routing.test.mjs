@@ -18,4 +18,30 @@ test('Vercel Hobby 12-function limit and lib/ujang/security.js imports stay vali
  assert.equal(typeof route.default,'function');
  assert.equal(typeof browse.default,'function');
 });
+test('NXA dashboard and inline chat runtime align with NXA capabilities and preserve guardrails',()=>{
+ const html=file('nxa-autonomous.html');
+ assert.equal(html,file('public/nxa-autonomous.html'));
+ assert.match(html,/Riwayat penyesuaian skor/);
+ assert.match(html,/showModal\(\)/);
+ assert.match(html,/aria-labelledby/);
+ assert.match(html,/trigger\.isConnected\)\s*trigger\.focus|trigger\?\.isConnected\)\s*trigger\.focus/);
+ assert.doesNotMatch(html,/window\.(alert|confirm)\(/);
+ assert.match(html,/NXA_TABLES/);
+ assert.match(html,/openCreateAgentDialog/);
+ assert.match(html,/openCreateSkillDialog/);
+ assert.match(html,/openCreateDevGoalDialog/);
+ assert.match(html,/nxa_dev_goals/);
+ assert.match(html,/ujang_workflows/);
+
+ const r2=file('nxa-chat-inline-r2.js');
+ assert.equal(r2,file('public/nxa-chat-inline-r2.js'));
+ assert.match(r2,/"create_agent"/);
+ assert.match(r2,/"create_skill"/);
+ assert.match(r2,/"queue_dev_goal"/);
+ assert.match(r2,/checkCoreSession\(gateOwner,pref\[0\],pref\[1\]\)/);
+ for(const blocked of ['kas_entries','hrd_settings','employees','payslips','leave_requests','technician_assets','transfer_ownership','modify_owner_identity']){
+  assert.ok(r2.includes(blocked),`Expected blocked identifier ${blocked} in nxa-chat-inline-r2.js`);
+ }
+});
+
 
