@@ -281,6 +281,8 @@ async function callSingleMentor(c, ownerId, mentorKey, prompt, systemInstruction
 
 async function callWithAutoFallback(c, ownerId, candidateModels, prompt, systemInstruction, providerHint = '') {
   const errors = [];
+  let temporaryFailure = false;
+  let missingProvider = false;
   for (let i = 0; i < candidateModels.length; i++) {
     const mKey = candidateModels[i];
     try {
@@ -288,10 +290,15 @@ async function callWithAutoFallback(c, ownerId, candidateModels, prompt, systemI
       if (!res.text || !String(res.text).trim()) throw new Error('Respons teks kosong');
       return { ...res, fallbackUsed: i > 0, attemptIndex: i };
     } catch (err) {
-      errors.push(`${mKey}: ${err.message}`);
+      const message = String(err?.message || '');
+      errors.push(`${mKey}: ${message}`);
+      temporaryFailure ||= /\b(?:[A-Z]+_HTTP_(?:502|503|504)|[A-Z]+_TIMEOUT|[A-Z]+_CONNECTION_FAILED)\b/.test(message);
+      missingProvider ||= /API_KEY belum terpasang/i.test(message);
     }
   }
-  throw new Error(`Semua provider fallback gagal -> ${errors.join(' | ')}`);
+  throw Object.assign(new Error(`Semua provider fallback gagal -> ${errors.join(' | ')}`), {
+    temporaryFailure, missingProvider
+  });
 }
 
 async function handleMultiMentor(req, res, c, user, body) {
@@ -543,6 +550,9 @@ export default async function handler(req, res) {
     return send(res, 502, {
       ok: false,
       status: 'FAILED',
+      retryable: err.temporaryFailure === true,
+      failure_code: err.temporaryFailure ? 'PROVIDER_UNAVAILABLE' : err.missingProvider ? 'PROVIDER_NOT_CONFIGURED' : 'PROVIDER_FAILED',
+      fallback_unconfigured: err.missingProvider === true,
       reason: err.message || 'Semua provider AI gagal merespons.'
     });
   }
