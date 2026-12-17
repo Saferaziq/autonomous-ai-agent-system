@@ -194,6 +194,64 @@ const socialCredentialFields = {
   google_business_profile: [["token", "OAuth access token Google Business Profile"]]
 };
 
+const telegramStatusView = {session:null, value:"", time:0, node:null, pending:null, revision:0};
+function telegramAccountText(code, username) {
+  const handle = typeof username === "string" && /^[A-Za-z0-9_]{1,32}$/.test(username) ? " · @" + username : "";
+  const labels = {
+    CONNECTED:"Terhubung · Akun terverifikasi" + handle,
+    DISCONNECTED:"Belum terhubung.",
+    CODE_REQUIRED:"Menunggu kode login Telegram.",
+    PASSWORD_REQUIRED:"Menunggu verifikasi dua langkah.",
+    TELEGRAM_SESSION_EXPIRED:"Sesi kedaluwarsa.",
+    TELEGRAM_ACCOUNT_NOT_VERIFIED:"Sesi tersimpan, tetapi akun tidak bisa diverifikasi.",
+    TELEGRAM_LOGIN_EXPIRED:"Permintaan kode kedaluwarsa.",
+    UNAUTHORIZED:"Masuk dengan Google untuk mengecek koneksi."
+  };
+  return Object.hasOwn(labels,code) ? labels[code] : "Status Telegram belum dapat diperiksa.";
+}
+function scopeTelegramStatus(session) {
+  if (telegramStatusView.session !== session) {
+    telegramStatusView.session = session;
+    telegramStatusView.value = "";
+    telegramStatusView.time = 0;
+    telegramStatusView.pending = null;
+    telegramStatusView.revision++;
+  }
+}
+function rememberTelegramStatus(session, code, username) {
+  if (session !== h()) return;
+  scopeTelegramStatus(session);
+  telegramStatusView.revision++;
+  telegramStatusView.value = telegramAccountText(code, username);
+  telegramStatusView.time = Date.now();
+  if (telegramStatusView.node?.isConnected) telegramStatusView.node.textContent = telegramStatusView.value;
+}
+function readTelegramStatus(session, force = false) {
+  scopeTelegramStatus(session);
+  if (telegramStatusView.pending) return telegramStatusView.pending;
+  if (!force && telegramStatusView.time && Date.now() - telegramStatusView.time < 45000) return;
+  const revision = telegramStatusView.revision;
+  const op = (async () => {
+    let response, result;
+    try {
+      response = await fetch("/api/social-inbox?action=telegram_account", {
+        method:"POST", headers:{Authorization:"Bearer "+session,"Content-Type":"application/json"},
+        body:JSON.stringify({account_action:"status",report_only:true}),
+        credentials:"same-origin", redirect:"error", cache:"no-store",
+        signal:AbortSignal.timeout(24000)
+      });
+      result = await response.json().catch(() => null);
+    } catch {}
+    if (revision === telegramStatusView.revision) {
+      rememberTelegramStatus(session, result?.status, result?.username);
+    }
+    return {response,result};
+  })().finally(() => {
+    if (telegramStatusView.pending === op) telegramStatusView.pending = null;
+  });
+  telegramStatusView.pending = op;
+  return op;
+}
 function openTelegramAccount(trigger) {
   const session = h();
   if (!w || !session) return;
@@ -325,14 +383,20 @@ function openTelegramAccount(trigger) {
     status.textContent = "Memeriksa Telegram…";
     let next = stage, refreshStatus = false;
     try {
+      const {response, result} = action === "status" ? await readTelegramStatus(session, true) : await (async () => {
       const response = await fetch("/api/social-inbox?action=telegram_account", {
         method:"POST", headers:{Authorization:"Bearer "+session,"Content-Type":"application/json"},
         body:JSON.stringify(body), credentials:"same-origin", redirect:"error", cache:"no-store",
         signal:requestController.signal
       });
-      const result = await response.json().catch(() => null);
+      return {response,result:await response.json().catch(() => null)};
+      })();
+      if (!response) throw Error("TELEGRAM_STATUS_UNAVAILABLE");
       if (session !== h() || !dialog.open) return;
       const code = result?.status;
+      if (action !== "status" && ["CONNECTED","DISCONNECTED","CODE_REQUIRED","PASSWORD_REQUIRED","TELEGRAM_SESSION_EXPIRED","TELEGRAM_LOGIN_EXPIRED","TELEGRAM_ACCOUNT_NOT_VERIFIED"].includes(code)) {
+        rememberTelegramStatus(session, code, result?.username);
+      }
       const info = response.ok && code === "CONNECTED"
         ? (typeof result?.title === "string" && result.title || (typeof result?.username === "string" ? "@" + result.username : ""))
         : "";
@@ -498,15 +562,22 @@ function ta(e){
   ];
   for (const [name, platform, alias] of platforms) {
     const record = i(t?.social, [platform, alias].filter(Boolean));
-    const isActive = record?.status === "ACTIVE" || record?.status === "CONNECTED";
-    const statusText = isActive
-      ? "Terhubung (" + record.status + ")" + (record.at ? " · Uji tercatat " + I(record.at) : "")
-      : record?.status
-        ? "Status: " + record.status + (record.at ? " · " + I(record.at) : "")
-        : (platform === "telegram"
-            ? "Belum ada status verifikasi. Buka pengaturan akun untuk mengecek sambungan."
-            : "Belum terhubung.");
-    const row = l(name, statusText, true);
+    let statusText = record?.status
+      ? (record.status === "ACTIVE" || record.status === "CONNECTED" ? "Tercatat terhubung" : "Status registri: " + record.status) +
+        (record.at ? " · " + I(record.at) : "")
+      : "Belum ada catatan koneksi.";
+    if (platform === "telegram") statusText = "";
+    const row = l(name, statusText || undefined, true);
+    if (platform === "telegram") {
+      const session = w ? h() : null;
+      scopeTelegramStatus(session);
+      const value = u("p", session ? telegramStatusView.value || "Memeriksa sambungan Telegram…" : "Masuk dengan Google untuk mengecek koneksi.");
+      value.setAttribute("aria-live", "polite");
+      value.id = "telegram-connection-status";
+      telegramStatusView.node = value;
+      row.append(value);
+      if (session) void readTelegramStatus(session);
+    }
     const actions = u("div", undefined, "links");
     const button = A(platform === "telegram" ? "Kelola akun Telegram" : "Kelola token akses",
       () => platform === "telegram" ? openTelegramAccount(button) : openSocialCredentials(button, platform, name));
