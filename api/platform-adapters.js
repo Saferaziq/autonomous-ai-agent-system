@@ -8,6 +8,7 @@ import {
 
 const OWNER_REPO = String(process.env.UJANG_GITHUB_REPO || 'Saferaziq/autonomous-ai-agent-system').trim();
 const BRANCH_PREFIX = 'ujang/';
+const DRAFT_PATH_PREFIX = 'docs/ujang-drafts/';
 const MAX_FILE_BYTES = 256 * 1024;
 
 function send(res, status, body) {
@@ -136,6 +137,18 @@ function safeBranch(branch) {
     !/[\\s~^:?*\[\\]\\\\]/.test(branch);
 }
 
+function safeDraftPath(path) {
+  return typeof path === 'string' && path.length <= 200 &&
+    /^docs\/ujang-drafts\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.md$/.test(path);
+}
+
+function isolatedPlan(args) {
+  if (!args || Array.isArray(args) || Object.keys(args).length!==3 ||
+      !['chat_smoke','connector_fixture','worker_fixture'].includes(args.suite) ||
+      args.environment!=='development_isolated' || typeof args.revision!=='string' || !/^[a-f0-9]{40}$/.test(args.revision)) return null;
+  return {environment:args.environment,suite:args.suite,revision:args.revision};
+}
+
 export default async function handler(req, res) {
   const cors = applyStrictCors(req, res, 'GET, POST, OPTIONS');
   if (!cors.ok) return send(res, 403, { ok: false, status: 'CORS_FORBIDDEN' });
@@ -180,20 +193,41 @@ export default async function handler(req, res) {
           vercel: vercelReady ? 'CONFIGURED' : 'MISSING_CREDENTIALS',
           cloudflare: cloudflareReady ? 'CONFIGURED' : 'MISSING_CREDENTIALS'
         },
-        policy: { writes_require_approval: true, github_writes_limited_to: OWNER_REPO, allowed_branch_prefix: BRANCH_PREFIX, production_deploy_enabled: false }
+        policy: { writes_require_approval: true, github_writes_limited_to: OWNER_REPO, allowed_branch_prefix: BRANCH_PREFIX, allowed_draft_path_prefix: DRAFT_PATH_PREFIX, production_deploy_enabled: false }
       });
     }
 
     if (action === 'request_approval') {
       if (req.method !== 'POST') return send(res, 405, { ok: false, status: 'METHOD_NOT_ALLOWED' });
       const requestedAction = String(body.requested_action || '');
-      const args = body.args && typeof body.args === 'object' ? body.args : {};
-      if (!['github_write_file', 'vercel_preview_deploy'].includes(requestedAction)) {
+      let args = body.args && typeof body.args === 'object' ? body.args : {};
+      if (!['github_write_file', 'vercel_preview_deploy', 'ujang_isolated_validation'].includes(requestedAction)) {
         return send(res, 403, { ok: false, status: 'ACTION_NOT_APPROVABLE' });
+      }
+      if (requestedAction === 'github_write_file' &&
+          (!safeDraftPath(args.path) || !safeBranch(args.branch) || args.repo !== OWNER_REPO)) {
+        return send(res, 403, { ok: false, status: 'PROTECTED_REPO_TARGET' });
+      }
+      if (requestedAction === 'ujang_isolated_validation') {
+        args=isolatedPlan(args);
+        if(!args)return send(res,400,{ok:false,status:'INVALID_ISOLATED_TEST_PLAN'});
       }
       const approval = await requestApproval({ sbUrl, sbAnon, bearer, ownerId: user.id, action: requestedAction, args });
       await audit(sbUrl, sbAnon, bearer, user.id, 'PLATFORM_APPROVAL_REQUESTED', requestedAction, 'WAITING APPROVAL');
       return send(res, 201, { ok: true, status: 'WAITING APPROVAL', requested_action: requestedAction, ...approval });
+    }
+
+    if (action === 'authorize_isolated_validation') {
+      if (req.method!=='POST') return send(res,405,{ok:false,status:'METHOD_NOT_ALLOWED'});
+      const args=isolatedPlan(body.args);
+      if(!args)return send(res,400,{ok:false,status:'INVALID_ISOLATED_TEST_PLAN'});
+      const payloadHash=sha256({action:'ujang_isolated_validation',args});
+      const ownerId=user.id;
+      if(!await consumeApproval({sbUrl,sbAnon,bearer,ownerId,approvalId:String(body.approval_id||''),payloadHash})){
+        return send(res,403,{ok:false,status:'WAITING_APPROVAL_OR_PAYLOAD_MISMATCH'});
+      }
+      await audit(sbUrl,sbAnon,bearer,ownerId,'ISOLATED_TEST_AUTHORIZED',args.suite+' @ '+args.revision,'AUTHORIZED_NOT_RUN');
+      return send(res,200,{ok:true,status:'AUTHORIZED_NOT_RUN',plan:args,execution_started:false,deploy_allowed:false});
     }
 
     if (action === 'github_list_repos') {
@@ -214,12 +248,16 @@ export default async function handler(req, res) {
     }
 
     if (action === 'github_write_file') {
+      if (req.method !== 'POST') return send(res, 405, { ok: false, status: 'METHOD_NOT_ALLOWED' });
       if (!githubReady) return send(res, 503, { ok: false, status: 'MISSING_CONFIG', missing: ['GITHUB_TOKEN'] });
       const repo = String(body.repo || OWNER_REPO);
       const path = String(body.path || '');
       const branch = String(body.branch || '');
       const content = String(body.content || '');
-      if (repo !== OWNER_REPO || !safeBranch(branch) || !path || path.startsWith('/') || path.split('/').includes('..') || Buffer.byteLength(content, 'utf8') > MAX_FILE_BYTES) {
+      if (repo !== OWNER_REPO || !safeBranch(branch) || !safeDraftPath(path)) {
+        return send(res, 403, { ok: false, status: 'PROTECTED_REPO_TARGET' });
+      }
+      if (Buffer.byteLength(content, 'utf8') > MAX_FILE_BYTES) {
         return send(res, 400, { ok: false, status: 'INVALID_TARGET_OR_CONTENT' });
       }
       const args = { repo, path, branch, content, message: String(body.message || `UJANG update ${path}`) };
@@ -284,10 +322,15 @@ export default async function handler(req, res) {
 
     if (action === 'cloudflare_list_workers') {
       if (!cloudflareReady) return send(res, 503, { ok: false, status: 'MISSING_CONFIG', missing: ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID'] });
-      const data = await providerJson(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(process.env.CLOUDFLARE_ACCOUNT_ID)}/workers/scripts`, {
-        headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}` }
+      const accountId = process.env.CLOUDFLARE_ACCOUNT_ID.trim();
+      if (!/^[a-f0-9]{32}$/i.test(accountId)) return send(res, 503, {ok:false,status:'INVALID_CLOUDFLARE_ACCOUNT_ID'});
+      const data = await providerJson(`https://api.cloudflare.com/client/v4/accounts/${accountId}/workers/workers`, {
+        headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN.trim()}` }
       }, 'Cloudflare');
-      return send(res, 200, { ok: true, status: 'VERIFIED', workers: (data.result || []).map(w => ({ id: w.id, etag: w.etag, modified_on: w.modified_on })) });
+      if (data?.success !== true || !Array.isArray(data.result)) return send(res, 502,{ok:false,status:'CLOUDFLARE_INVALID_RESPONSE'});
+      const workers = data.result.filter(worker => worker.name === 'autonomous-ai-agent-system')
+        .map(({id, name, modified_on}) => ({id: name, worker_id: id, modified_on}));
+      return send(res, workers.length ? 200 : 404, {ok:workers.length>0,status:workers.length?'VERIFIED':'UJANG_WORKER_NOT_VISIBLE',workers});
     }
 
     if (action === 'supabase_owner_health') {

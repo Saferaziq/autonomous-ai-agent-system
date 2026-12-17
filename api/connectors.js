@@ -2,14 +2,22 @@ import crypto from 'node:crypto';
 import { applyStrictCors, verifyOwnerSession, checkRuntimeStops } from '../lib/ujang/security.js';
 
 function getVaultCipherKey() {
-  const raw = String(process.env.UJANG_VAULT_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const raw = String(process.env.UJANG_VAULT_KEY || '').trim();
   if (!raw) return null;
-  return crypto.createHash('sha256').update(raw).digest();
+  if (Buffer.byteLength(raw, 'utf8') < 32) throw new Error('UJANG_VAULT_KEY harus memiliki minimal 32 byte entropy material.');
+  return crypto.createHash('sha256').update(raw, 'utf8').digest();
+}
+
+function getLegacyVaultCipherKey() {
+  // Backward-compatible decryption only for records encrypted before the dedicated
+  // vault key was introduced. Never use the service-role credential for new writes.
+  const raw = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  return raw ? crypto.createHash('sha256').update(raw, 'utf8').digest() : null;
 }
 
 export function encryptSecret(plainText) {
   const key = getVaultCipherKey();
-  if (!key) throw new Error('UJANG_VAULT_KEY atau SUPABASE_SERVICE_ROLE_KEY belum diset di Vercel.');
+  if (!key) throw new Error('UJANG_VAULT_KEY khusus belum diset di Vercel. Service-role key tidak boleh dipakai sebagai kunci vault.');
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
   const enc = Buffer.concat([cipher.update(String(plainText), 'utf8'), cipher.final()]);
@@ -24,13 +32,41 @@ export function encryptSecret(plainText) {
   };
 }
 
-export function decryptSecret(row) {
-  const key = getVaultCipherKey();
+function decryptSecretWithKey(row, key) {
   if (!key) return '';
   const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(row.iv_hex, 'hex'));
   decipher.setAuthTag(Buffer.from(row.auth_tag_hex, 'hex'));
   const dec = Buffer.concat([decipher.update(Buffer.from(row.encrypted_value, 'base64')), decipher.final()]);
   return dec.toString('utf8');
+}
+
+export function decryptSecret(row) {
+  const dedicated = getVaultCipherKey();
+  try {
+    if (dedicated) return decryptSecretWithKey(row, dedicated);
+  } catch {
+    // Fall through only to legacy ciphertext compatibility.
+  }
+  const legacy = getLegacyVaultCipherKey();
+  try {
+    if (legacy) return decryptSecretWithKey(row, legacy);
+  } catch {
+    // Never return ciphertext or raw crypto diagnostics to the caller.
+  }
+  return '';
+}
+
+export const UJANG_GATEWAY_SECRET = 'AI_GATEWAY_API_KEY';
+
+export function decryptGatewaySecret(row) {
+  // This new key has no legacy rows; never fall back to a service-role key.
+  try { return decryptSecretWithKey(row, getVaultCipherKey()); }
+  catch { return ''; }
+}
+
+function validGatewayKey(s) {
+  // Opaque credential, never validate by exposing it or by assuming a vendor prefix.
+  return typeof s === 'string' && /^[!-~]{12,512}$/.test(s);
 }
 
 function isSafeExternalUrl(urlStr) {
@@ -68,19 +104,51 @@ export default async function handler(req, res) {
   const headers = { apikey: sbAnon, Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' };
 
   try {
+    if (action === 'gateway_key_status' || action === 'gateway_key_save') {
+      res.setHeader('Cache-Control', 'no-store');
+      if (req.method !== 'POST') return res.status(405).json({ok:false,status:'METHOD_NOT_ALLOWED'});
+      const table = `${sbUrl}/rest/v1/ujang_secrets_vault`;
+      const filter = `owner_id=eq.${encodeURIComponent(user.id)}&secret_key=eq.${UJANG_GATEWAY_SECRET}`;
+      if (action === 'gateway_key_status') {
+        const r = await fetch(`${table}?select=id&${filter}&limit=1`, {headers});
+        const rows = await r.json().catch(() => null);
+        if (!r.ok || !Array.isArray(rows)) return res.status(503).json({ok:false,status:'GATEWAY_VAULT_UNAVAILABLE'});
+        return res.status(200).json({ok:true,status:'GATEWAY_KEY_STATUS',configured:rows.length === 1});
+      }
+      // The credential identifier and scope are chosen by the server, not by the request.
+      const key = typeof body.value === 'string' ? body.value.trim() : '';
+      if (!validGatewayKey(key)) return res.status(400).json({ok:false,status:'GATEWAY_KEY_INVALID'});
+      let sealed;
+      try { sealed = encryptSecret(key); }
+      catch { return res.status(503).json({ok:false,status:'GATEWAY_VAULT_NOT_CONFIGURED'}); }
+      const r = await fetch(`${table}?on_conflict=owner_id,secret_key`, {
+        method:'POST', headers:{...headers, Prefer:'resolution=merge-duplicates,return=minimal'},
+        body:JSON.stringify({
+          owner_id:user.id, secret_key:UJANG_GATEWAY_SECRET, category:'AI_PROVIDER',
+          label:'DeepSeek via Vercel AI Gateway', ...sealed, masked_hint:'••••••',
+          updated_at:new Date().toISOString()
+        })
+      });
+      if (!r.ok) return res.status(503).json({ok:false,status:'GATEWAY_VAULT_WRITE_FAILED'});
+      return res.status(200).json({ok:true,status:'GATEWAY_KEY_SAVED'});
+    }
+
     if (action === 'vault_list') {
       const r = await fetch(
         `${sbUrl}/rest/v1/ujang_secrets_vault?select=id,secret_key,category,label,masked_hint,updated_at&owner_id=eq.${encodeURIComponent(user.id)}&order=updated_at.desc`,
         { headers }
       );
       const rows = await r.json().catch(() => []);
-      if (!r.ok) return res.status(503).json({ ok: false, status: 'FAILED', reason: rows.message || 'Tabel ujang_secrets_vault belum siap.' });
-      return res.status(200).json({ ok: true, status: 'VERIFIED', secrets: rows });
+      if (!r.ok || !Array.isArray(rows)) return res.status(503).json({ok:false,status:'FAILED',reason:'Vault tidak dapat dibaca.'});
+      return res.status(200).json({ok:true,status:'VERIFIED',secrets:rows.filter(row=>!['TELEGRAM_USER_ACCOUNT',UJANG_GATEWAY_SECRET].includes(row.secret_key))});
     }
 
     if (action === 'vault_save') {
       const secretKey = String(body.secret_key || '').trim().toUpperCase().replace(/[^A-Z0-9_]/g, '_');
       const plain = String(body.value || '').trim();
+      if (secretKey === UJANG_GATEWAY_SECRET) return res.status(403).json({ok:false,status:'USE_GATEWAY_KEY_PANEL'});
+      if (['TELEGRAM_USER_ACCOUNT','TELEGRAM_BOT_TOKEN','TELEGRAM_CHANNEL_ID','TELEGRAM_WEBHOOK_SECRET'].includes(secretKey))
+        return res.status(403).json({ok:false,status:'USE_TELEGRAM_ACCOUNT_PANEL'});
       if (!secretKey || !plain) return res.status(400).json({ ok: false, status: 'FAILED', reason: 'secret_key dan value wajib diisi.' });
       const enc = encryptSecret(plain);
       const r = await fetch(`${sbUrl}/rest/v1/ujang_secrets_vault?on_conflict=owner_id,secret_key`, {
@@ -140,46 +208,29 @@ export default async function handler(req, res) {
     }
 
     if (action === 'test_connection') {
-      const connectorId = String(body.connector_id || '').trim();
       const slug = String(body.slug || body.connector_code || '').trim().toLowerCase();
-      const baseUrl = String(body.base_url || body.endpoint_url || '').trim();
-      let ok = false;
-      let msg = 'Endpoint/kredensial belum terkonfigurasi';
-      if (slug === 'github') {
-        const ghTok = String(process.env.GITHUB_TOKEN || '').trim();
-        if (ghTok) {
-          const gr = await fetch('https://api.github.com/user', { headers: { Authorization: `Bearer ${ghTok}`, 'User-Agent': 'Ujang/6.4' } });
-          ok = gr.ok;
-          msg = gr.ok ? 'GitHub API 200 OK' : `HTTP ${gr.status}`;
-        }
-      } else if (baseUrl && isSafeExternalUrl(baseUrl)) {
-        const cr = await fetch(baseUrl, { method: 'HEAD' }).catch(() => null);
-        ok = Boolean(cr && cr.status < 500);
-        msg = cr ? `HTTP ${cr.status}` : 'Unreachable';
+      // A registered URL is configuration, not proof of account authorization.
+      // Do not probe arbitrary targets or mark a record active from a generic ping.
+      if (slug !== 'github') {
+        return res.status(200).json({ok:false,status:'NOT_VERIFIED',message:'Belum ada uji akun resmi untuk konektor ini. Gunakan panel provider yang sesuai.'});
       }
-      if (connectorId) {
-        await fetch(`${sbUrl}/rest/v1/ujang_connectors?id=eq.${encodeURIComponent(connectorId)}&owner_id=eq.${encodeURIComponent(user.id)}`, {
-          method: 'PATCH',
-          headers,
-          body: JSON.stringify({ status: ok ? 'ACTIVE' : 'ERROR', updated_at: new Date().toISOString() })
-        }).catch(() => {});
-        await fetch(`${sbUrl}/rest/v1/ujang_connector_tests`, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({
-            connector_id: connectorId,
-            owner_id: user.id,
-            test_type: 'HEALTH_PING',
-            status: ok ? 'PASSED' : 'FAILED',
-            sanitized_result: { message: msg }
-          })
-        }).catch(() => {});
+      const credential=String(process.env.GITHUB_TOKEN || '').trim();
+      if(!credential)return res.status(200).json({ok:false,status:'NEEDS_CONFIG',message:'GitHub belum dikonfigurasi.'});
+      const response=await fetch('https://api.github.com/user',{
+        headers:{Authorization:'Bearer '+credential,'User-Agent':'Ujang-Connector'},
+        redirect:'error',signal:AbortSignal.timeout(10000)
+      }).catch(()=>null);
+      const account=response?.ok?await response.json().catch(()=>null):null;
+      if(!account||typeof account.login!=='string'||!account.login.trim()){
+        return res.status(200).json({ok:false,status:'NOT_VERIFIED',http_status:response?.status??null,message:'Akun GitHub belum terverifikasi.'});
       }
-      return res.status(200).json({ ok, status: ok ? 'ACTIVE' : 'ERROR', message: msg });
+      return res.status(200).json({ok:true,status:'VERIFIED',http_status:response.status,scope:'GITHUB_ACCOUNT_ONLY',message:'Akun GitHub terverifikasi.'});
     }
 
     return res.status(400).json({ ok: false, status: 'FAILED', reason: 'Action tidak dikenal: ' + action });
   } catch (e) {
+    if (action === 'gateway_key_status' || action === 'gateway_key_save')
+      return res.status(503).json({ok:false,status:'GATEWAY_VAULT_UNAVAILABLE'});
     return res.status(500).json({ ok: false, status: 'FAILED', reason: e.message || 'Connector error' });
   }
 }

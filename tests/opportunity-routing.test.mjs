@@ -4,10 +4,10 @@ import {readdirSync, readFileSync} from 'node:fs';
 const file=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('special view routes first; normal feed and browser behavior stay on their old handlers',()=>{
  const r=JSON.parse(file('vercel.json')).rewrites.filter(r=>r.source==='/api/nxa-autonomous-feed');
- assert.equal(r.length,2);
+ assert.ok(r.length>=2);
  assert.deepEqual(r[0].has,[{type:'query',key:'view',value:'opportunities'}]);
  assert.equal(r[0].destination,'/api/browse?nxa_view=opportunity-drafts&view=opportunities');
- assert.equal(r[1].destination,'/api/agent-runtime?ujang_route=nxa-autonomous-feed');
+ assert.equal(r[r.length-1].destination,'/api/agent-runtime?ujang_route=nxa-autonomous-feed');
  assert.match(file('api/browse.js'),/return browse\(req,res\)/);
 });
 test('Vercel Hobby 12-function limit and lib/ujang/security.js imports stay valid',async()=>{
@@ -18,4 +18,48 @@ test('Vercel Hobby 12-function limit and lib/ujang/security.js imports stay vali
  assert.equal(typeof route.default,'function');
  assert.equal(typeof browse.default,'function');
 });
+test('NXA dashboard and inline chat runtime align with NXA capabilities and preserve guardrails',()=>{
+ const html=file('nxa-autonomous.html');
+ assert.equal(html,file('public/nxa-autonomous.html'));
+ assert.doesNotMatch(html,/window\.(alert|confirm)\(/);
+ for(const asset of ['/nxa-dash-a.css','/nxa-dash-b.css','/nxa-dash-boot.js','/nxa-ops-1.js','/nxa-ops-2.js','/nxa-ops-3.js','/nxa-core-1.js','/nxa-core-2.js','/nxa-core-3.js']){
+  assert.ok(html.includes(asset),`Expected link/script ${asset} in nxa-autonomous.html`);
+ }
+
+ const boot=file('nxa-dash-boot.js');
+ assert.equal(boot,file('public/nxa-dash-boot.js'));
+ assert.match(boot,/Riwayat penyesuaian skor/);
+ assert.match(boot,/showModal\(\)/);
+ assert.match(boot,/aria-labelledby/);
+ assert.match(boot,/trigger\.isConnected\)\s*trigger\.focus|trigger\?\.isConnected\)\s*trigger\.focus/);
+ assert.doesNotMatch(boot,/window\.(alert|confirm)\(/);
+
+ for(const f of ['nxa-dash-a.css','nxa-dash-b.css','nxa-ops-1.js','nxa-ops-2.js','nxa-ops-3.js','nxa-core-1.js','nxa-core-2.js','nxa-core-3.js']){
+  const body=file(f);
+  assert.equal(body,file('public/'+f),`Expected ${f} to match public/${f}`);
+  assert.doesNotMatch(body,/window\.(alert|confirm)\(/);
+ }
+
+ const ops1=file('nxa-ops-1.js');
+ assert.match(ops1,/NXA_TABLES/);
+ assert.match(ops1,/openCreateAgentDialog/);
+ assert.match(ops1,/openCreateSkillDialog/);
+ assert.match(ops1,/openCreateDevGoalDialog/);
+ assert.match(ops1,/nxa_dev_goals/);
+ assert.match(ops1,/ujang_workflows/);
+
+ assert.match(file('nxa-core-3.js'),/__bootNxaChat/);
+
+ const r2=file('nxa-chat-inline-r2.js');
+ assert.equal(r2,file('public/nxa-chat-inline-r2.js'));
+ assert.match(r2,/\/nxa-chat-inline-r4\.js/);
+ assert.match(r2,/"create_agent"/);
+ assert.match(r2,/"create_skill"/);
+ assert.match(r2,/"queue_dev_goal"/);
+ assert.match(r2,/checkCoreSession\(gateOwner,pref\[0\],pref\[1\]\)/);
+ for(const blocked of ['kas_entries','hrd_settings','employees','payslips','leave_requests','technician_assets','transfer_ownership','modify_owner_identity']){
+  assert.ok(r2.includes(blocked),`Expected blocked identifier ${blocked} in nxa-chat-inline-r2.js`);
+ }
+});
+
 

@@ -9,11 +9,20 @@ import {
 
 const HIGH_RISK_TOOLS = new Set([
   'gmail_draft', 'webhook_call', 'run_js_sandbox', 'click_text', 'input_text',
-  'open_app', 'create_repo', 'upsert_file'
+  'open_app', 'create_repo', 'upsert_file', 'create_task', 'update_task', 'drive_create',
+  'github_action', 'manage_skill', 'crm_action', 'handoff_task', 'save_memory', 'request_approval'
 ]);
 
 const CRITICAL_TOOLS = new Set([
-  'create_agent', 'run_migration', 'delete_email', 'transfer_ownership', 'modify_owner_identity'
+  'run_migration', 'delete_email', 'transfer_ownership', 'modify_owner_identity'
+]);
+
+// Permanently retired Android/native device-control surface. Deny for every role,
+// including MASTER, before division allowlists or risk classification.
+const FORBIDDEN_DEVICE_TOOLS = new Set([
+  'device_diagnostic', 'read_screen', 'read_notifications', 'take_screenshot',
+  'open_app', 'click_text', 'input_text', 'android_device_control',
+  'device_control', 'accessibility_action', 'notification_listener', 'screen_capture'
 ]);
 
 const ANTI_TAKEOVER_PATTERNS = [
@@ -29,10 +38,11 @@ const DIVISION_ALLOWED_TOOLS = {
   SALES_CRM: new Set([
     'web_search', 'browse_url', 'crm_action', 'gmail_list', 'gmail_read',
     'gmail_draft', 'drive_search', 'drive_create', 'drive_read',
-    'supabase_query', 'handoff_task', 'update_task', 'save_memory'
+    'supabase_query', 'handoff_task', 'update_task', 'save_memory', 'operations_registry', 'marketing_brief', 'isp_outreach_draft', 'lead_pipeline_summary', 'ga4_traffic_summary', 'ujang_task_summary'
   ]),
   DEVELOPER: new Set([
     'github_action', 'supabase_query', 'supabase_admin', 'manage_skill',
+    'create_agent', 'create_skill', 'queue_dev_goal',
     'web_search', 'browse_url', 'drive_search', 'drive_create', 'drive_read',
     'run_js_sandbox', 'handoff_task', 'update_task', 'save_memory'
   ]),
@@ -41,12 +51,12 @@ const DIVISION_ALLOWED_TOOLS = {
     'gmail_list', 'gmail_read', 'supabase_query', 'handoff_task', 'update_task', 'save_memory'
   ]),
   SECURITY_QA: new Set([
-    'supabase_query', 'device_diagnostic', 'read_screen', 'read_notifications',
-    'take_screenshot', 'web_search', 'browse_url', 'handoff_task', 'update_task', 'save_memory'
+    'supabase_query', 'create_agent', 'create_skill', 'queue_dev_goal',
+    'web_search', 'browse_url', 'handoff_task', 'update_task', 'save_memory'
   ]),
   RESEARCH_CORE: new Set([
     'web_search', 'browse_url', 'drive_search', 'drive_create', 'drive_read',
-    'save_memory', 'supabase_query', 'handoff_task', 'update_task'
+    'save_memory', 'supabase_query', 'handoff_task', 'update_task', 'operations_registry', 'ga4_traffic_summary'
   ])
 };
 
@@ -66,11 +76,15 @@ export function computePayloadHash(action, args = {}) {
   return crypto.createHash('sha256').update(canonical).digest('hex');
 }
 
-export function classifyRisk(action) {
+const reads = new Set(['connector_status','telegram_inbox_status','supabase_query','web_search','gmail_list','gmail_read','drive_search','drive_read','browse_url','operations_registry','marketing_brief','isp_outreach_draft','lead_pipeline_summary','ujang_task_summary','ujang_flow_status','ga4_traffic_summary']);
+const AUTONOMOUS_NXA_TOOLS = new Set(['create_agent', 'create_skill', 'queue_dev_goal']);
+export function classifyRisk(action, args = {}) {
   const a = String(action || '').trim();
   if (CRITICAL_TOOLS.has(a)) return { risk: 'CRITICAL', requireApproval: true };
   if (HIGH_RISK_TOOLS.has(a)) return { risk: 'HIGH', requireApproval: true };
-  return { risk: 'LOW', requireApproval: false };
+  if (AUTONOMOUS_NXA_TOOLS.has(a)) return { risk: 'MEDIUM', requireApproval: false };
+  if (reads.has(a) || (a === 'supabase_admin' && ['status','list_tables'].includes(args.action) && Object.keys(args).length===1)) return { risk: 'LOW', requireApproval: false };
+  return { risk: 'UNKNOWN', requireApproval: true };
 }
 
 export default async function handler(req, res) {
@@ -94,6 +108,10 @@ export default async function handler(req, res) {
     return res.status(400).json({ ok: false, status: 'BAD_REQUEST', reason: 'JSON tidak valid.' });
   }
 
+  if (!body || typeof body !== 'object' || Array.isArray(body) ||
+      (body.args !== undefined && (!body.args || typeof body.args !== 'object' || Array.isArray(body.args)))) {
+    return res.status(400).json({ok:false,allowed:false,status:'BAD_REQUEST'});
+  }
   const action = String(body.action || '').trim();
   const args = body.args || {};
   const agentId = String(body.agent_id || '').trim();
@@ -101,7 +119,30 @@ export default async function handler(req, res) {
   const executionId = String(body.execution_id || ('EX-' + Date.now().toString(36).toUpperCase()));
   const approvalId = String(body.approval_id || '').trim();
   const payloadStr = JSON.stringify({ action, args });
+  if (['telegram_prepare_reply','telegram_send_reply'].includes(action))
+    return res.status(410).json({ok:false,allowed:false,status:'TELEGRAM_BOT_RETIRED'});
   const payloadHash = computePayloadHash(action, args);
+
+  if (FORBIDDEN_DEVICE_TOOLS.has(action.toLowerCase())) {
+    await fetch(`${sbUrl}/rest/v1/ujang_security_events`, {
+      method: 'POST',
+      headers: { apikey: sbAnon, Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        owner_id: user.id,
+        actor: 'POLICY_GATE',
+        event_code: 'RETIRED_DEVICE_CONTROL_BLOCKED',
+        severity: 'SECURITY_POLICY',
+        detail: `[${executionId}] Tool Android/device-control retired: ${action}`
+      })
+    }).catch(() => {});
+    return res.status(403).json({
+      ok: false,
+      allowed: false,
+      status: 'TOOL_REMOVED_FROM_SCOPE',
+      execution_id: executionId,
+      reason: 'Android/native device-control capability has been permanently removed from UJANG.'
+    });
+  }
 
   // 1. Anti-Takeover & APK 1 (HRD/Kas) Isolation Enforcement
   for (const pat of ANTI_TAKEOVER_PATTERNS) {
@@ -128,6 +169,15 @@ export default async function handler(req, res) {
   }
 
   // 2. Division Role-Based Access Control (Tahap 5 Agent Integration)
+  if (division !== 'MASTER' && !Object.hasOwn(DIVISION_ALLOWED_TOOLS,division)) {
+    return res.status(403).json({ok:false,allowed:false,status:'UNKNOWN_DIVISION'});
+  }
+  if (action === 'telegram_inbox_status' && Object.keys(args).length !== 0) {
+    return res.status(400).json({ok:false,allowed:false,status:'INVALID_TELEGRAM_STATUS_ARGUMENTS'});
+  }
+  if (action === 'supabase_query' && !['ujang_agents','ujang_tasks','ujang_skills','ujang_projects'].includes(args.table)) {
+    return res.status(403).json({ok:false,allowed:false,status:'TABLE_NOT_ALLOWED'});
+  }
   if (division !== 'MASTER' && DIVISION_ALLOWED_TOOLS[division]) {
     if (!DIVISION_ALLOWED_TOOLS[division].has(action)) {
       await fetch(`${sbUrl}/rest/v1/ujang_audit_logs`, {
@@ -164,8 +214,28 @@ export default async function handler(req, res) {
     });
   }
 
+  // Only verify an interactive Owner session and STOP state. This is not
+  // a write grant, delegated capability or substitute for a bound approval.
+  if (action === 'owner_core_preflight') {
+    const permitted = {
+      memory:['record','learn','restore','expire'],
+      workflow:['enqueue','claim','finish','retry','factory','draft'],
+      skill:['discover','test','approve','activate','reject','run','history','rollback']
+    };
+    const {resource,operation}=args;
+    if (agentId || body.division || body.agent_role || approvalId ||
+        typeof resource!=='string' || !Object.hasOwn(permitted,resource) ||
+        !permitted[resource].includes(operation) || Object.keys(args).length!==2 ||
+        !/^EX-[A-Z0-9-]{3,80}$/.test(String(body.execution_id||''))) {
+      return res.status(403).json({ok:false,allowed:false,status:'INVALID_PREFLIGHT'});
+    }
+    return res.status(200).json({ok:true,allowed:true,resource,operation,
+      requireApproval:false,execution_id:executionId,scope:'SESSION_AND_STOP_ONLY'});
+  }
+
   // 4. Risk Evaluation & Bound Single-Use Approval Verification (aligned to live ujang_approvals)
-  const { risk, requireApproval } = classifyRisk(action);
+  const { risk, requireApproval } = classifyRisk(action,args);
+  if (risk === 'UNKNOWN') return res.status(403).json({ok:false,allowed:false,status:'UNSUPPORTED_ACTION',execution_id:executionId});
   if (!requireApproval) {
     return res.status(200).json({ ok: true, allowed: true, risk, division, requireApproval: false, execution_id: executionId, payload_hash: payloadHash });
   }

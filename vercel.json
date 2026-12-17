@@ -25,6 +25,39 @@
     },
     {
       "source": "/api/nxa-autonomous-feed",
+      "has": [
+        {
+          "type": "query",
+          "key": "view",
+          "value": "governance"
+        }
+      ],
+      "destination": "/api/browse?nxa_view=governance&view=governance"
+    },
+    {
+      "source": "/api/nxa-autonomous-feed",
+      "has": [
+        {
+          "type": "query",
+          "key": "view",
+          "value": "catalog"
+        }
+      ],
+      "destination": "/api/browse?nxa_view=dashboard-catalog&view=catalog"
+    },
+    {
+      "source": "/api/nxa-autonomous-feed",
+      "has": [
+        {
+          "type": "query",
+          "key": "view",
+          "value": "connections"
+        }
+      ],
+      "destination": "/api/browse?nxa_view=dashboard-catalog&view=connections"
+    },
+    {
+      "source": "/api/nxa-autonomous-feed",
       "destination": "/api/agent-runtime?ujang_route=nxa-autonomous-feed"
     }
   ],

@@ -1,0 +1,493 @@
+name: UJANG integration regression
+on:
+  push:
+    branches: [feat/ujang-approved-dashboard-integration]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Test Cloudflare Workers adapter endpoint and sanitized errors
+        run: node --test tests/platform-adapters.test.mjs
+      - name: Verify unified diagnostics, unique markup, and spacious chat layout
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const html=fs.readFileSync('ujang.html','utf8');
+          const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
+          assert.equal(new Set(ids).size, ids.length, 'Duplicate static/template IDs found');
+          assert.equal((html.match(/id="btnDiagConnectors"/g)||[]).length,1);
+          assert.equal((html.match(/id="connDiagOut"/g)||[]).length,1);
+          assert.equal((html.match(/id="chatForm"/g)||[]).length,1);
+          assert(!html.includes('id="btnPlatformRunChecks"'));
+          assert(!html.includes('id="platformAdapterOutput"'));
+          assert(!html.includes('</div>>'));
+          assert(!html.split('\n').some(line=>line.trim()==='>'), 'Found a stray HTML text node');
+          assert(html.includes('ujang-chat-shell'));
+          assert(html.includes('ujang-chat-quick-actions'));
+          assert(html.includes('ujang-chat-attachment-tools'));
+          assert(!html.includes('bg-[#080a0f]/95'));
+          for (const label of ['Gmail API','Google Drive','OWNER SESSION / BACKEND','EMERGENCY STOP','MASTER STOP','STOP GATE','Cloudflare','Supabase Owner DB','Supabase Admin']) {
+            assert(html.includes(label), 'Missing combined diagnostic label: '+label);
+          }
+          assert(html.includes('Platform provider checks: SKIPPED (STOP gate is not clear)'));
+          console.log('PASS unique dashboard markup, combined diagnostics, compact composer, and responsive chat shell');
+          JS
+      - name: Verify Vercel public dashboard matches canonical UJANG source
+        run: |
+          cmp ujang.html public/ujang.html
+          grep -q 'async function executeAgentTool' public/ujang.html
+          if grep -q 'AGENT_TOOL_EXECUTION' public/ujang.html; then exit 1; fi
+      - name: Execute actual frontend functions with isolated fixtures
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import vm from 'node:vm';
+          import assert from 'node:assert/strict';
+          const html=fs.readFileSync('ujang.html','utf8');
+          const start=html.indexOf('function evaluateActionPolicy(');
+          const end=html.indexOf('const NAV_ITEMS',start);
+          assert(start>=0 && end>start);
+          let requests=[], selected, owner, limit;
+          const state={user:{id:'fixture-owner'},stopStateUnknown:false,emergencyStopped:false,supabase:{auth:{getSession:async()=>({data:{session:{user:{id:'fixture-owner'},access_token:'fixture'}}})},from(t){selected=t;return {select(){return {eq(k,v){owner=v;return {limit(n){limit=n;return Promise.resolve({status:200,count:22,data:[]})}}}}}}}}};
+          let gate=200, google=403;
+          const ctx=vm.createContext({state,fetch:async(url)=>{requests.push(url);const status=url==='/api/policy-gate'?gate:url.startsWith('/api/search')?200:google;return {status,ok:status===200,json:async()=>url==='/api/policy-gate'?{allowed:status===200}:{ok:true,results:[{title:'fixture'}]}}}});
+          vm.runInContext(html.slice(start,end),ctx);
+          const run=(t,a)=>ctx.executeAgentTool(t,a);
+          for(let i=0;i<3;i++){
+            assert.equal((await run('connector_status',{})).status,'VERIFIED');
+            for(const table of ['ujang_agents','ujang_tasks','ujang_skills','ujang_projects']){
+              const r=await run('supabase_query',{table,limit:100});assert.equal(r.total_rows,22);assert.equal(selected,table);assert.equal(owner,'fixture-owner');assert.equal(limit,50);
+            }
+            assert.equal((await run('web_search',{query:'fixture'})).status,'VERIFIED');
+            assert.equal((await run('supabase_query',{table:'employees'})).status,'BLOCKED');
+            assert.equal((await run('unknown_tool',{})).status,'NOT_IMPLEMENTED');
+            state.emergencyStopped=true;assert.equal((await run('connector_status',{})).status,'BLOCKED');state.emergencyStopped=false;
+            state.stopStateUnknown=true;assert.equal((await run('connector_status',{})).status,'BLOCKED');state.stopStateUnknown=false;
+            gate=403;assert.equal((await run('connector_status',{})).http_status,403);gate=200;
+            assert.equal((await run('gmail_list',{})).error_code,'GOOGLE_REAUTH_REQUIRED');
+            state.googleToken='fixture';for(const t of ['gmail_list','gmail_read','drive_search','drive_read'])assert.equal((await run(t,{id:'fixture'})).http_status,403);
+            google=200;for(const t of ['gmail_list','gmail_read','drive_search','drive_read'])assert.equal((await run(t,{id:'fixture'})).status,'VERIFIED');google=403;delete state.googleToken;
+            console.log('PASS isolated regression round '+(i+1));
+          }
+          JS
+      - name: Verify backend stop and recovery scenarios
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import vm from 'node:vm';
+          import assert from 'node:assert/strict';
+          const src=fs.readFileSync('api/ai.js','utf8');
+          const start=src.indexOf('  // Retry transient control-plane failures');
+          const end=src.indexOf("  if (body.action === 'analyze_photo')",start);
+          assert(start>=0 && end>start);
+          const run=async(seq)=>{
+            let calls=0;
+            const ctx=vm.createContext({c:{},user:{id:'fixture'},res:{},send:(_,code,data)=>({code,...data}),setTimeout:fn=>fn(),adminFetch:async(_,path)=>{
+              const idx=Math.floor(calls++/2), pair=seq[Math.min(idx,seq.length-1)];
+              assert(path.includes('owner_id=eq.fixture'));
+              if(pair===null)throw Error('offline');
+              return path.includes('runtime_controls')?[{master_stop:pair[0]}]:[{emergency_stopped:pair[1]}];
+            }});
+            const result=await vm.runInContext('(async()=>{'+src.slice(start,end)+'return {status:"CONTINUE"};})()',ctx);
+            return {status:result.status,calls};
+          };
+          for(const [seq,status,calls] of [
+            [[[true,false]],'BLOCKED',2],
+            [[[false,true]],'BLOCKED',2],
+            [[[false,false]],'CONTINUE',2],
+            [[null,[false,false]],'CONTINUE',4],
+            [[null],'SAFE_MODE',6],
+            [[[undefined,false]],'SAFE_MODE',6],
+            [[null,[true,false]],'BLOCKED',4]
+          ])assert.deepEqual(await run(seq),{status,calls});
+          console.log('PASS seven isolated backend security scenarios');
+          JS
+      - name: Verify text attachment validation
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import vm from 'node:vm';
+          import assert from 'node:assert/strict';
+          const src=fs.readFileSync('ujang.html','utf8');
+          const start=src.indexOf("        let attachmentContext = '';");
+          const end=src.indexOf("        inp.value = '';",start);
+          assert(start>=0 && end>start);
+          async function run(files,prompt='Analisis') {
+            let error='';
+            const ctx=vm.createContext({submittedAttachments:files.map(file=>({file})),prompt,photoPayload:null,state:{user:{id:'fixture-owner'},chatAttachmentEpoch:0,stopStateUnknown:false,emergencyStopped:false},ownerAtSubmit:'fixture-owner',epochAtSubmit:0,toast:m=>error=m});
+            const result=await vm.runInContext('(async()=>{'+src.slice(start,end)+'return attachmentContext;})()',ctx);
+            return {result,error};
+          }
+          const file=(name,content,size=content.length)=>({name,size,text:async()=>content});
+          const valid=await run([file('test.txt','hello'),file('test.json','{}')]);
+          assert.equal(JSON.parse(valid.result).length,2);
+          for(const f of [file('photo.png','x'),file('large.txt','x',8001),file('binary.txt',String.fromCharCode(0))]){
+            assert((await run([f])).error);
+          }
+          assert((await run([file('a.txt','a'.repeat(7000)),file('b.txt','b'.repeat(7000))])).error);
+          console.log('PASS text attachment validation fixtures');
+          JS
+      - name: Verify private attachment upload and session guard
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import vm from 'node:vm';
+          import assert from 'node:assert/strict';
+          const src=fs.readFileSync('ujang.html','utf8');
+          const code=src.slice(src.indexOf('    async function uploadChatAttachments('),src.indexOf('    async function persistChatMessage('));
+          let calls=0,removed=0,fail=false;
+          const state={user:{id:'owner'},chatAttachmentEpoch:0,supabase:{auth:{getSession:async()=>({data:{session:{user:{id:'owner'}}}})},storage:{from:name=>{assert.equal(name,'ujang-chat-attachments');return {upload:async(path,file,opts)=>{calls++;assert(path.startsWith('owner/'));assert.equal(opts.upsert,false);return {error:fail&&calls===2?'failed':null}},remove:async paths=>{removed+=paths.length}}}}}};
+          const ctx=vm.createContext({state,crypto:{randomUUID:()=>String(calls)},Error});
+          const run=vm.runInContext(code+';uploadChatAttachments',ctx);
+          const entries=[{file:{name:'a.txt',size:1,type:'text/plain'}}];
+          assert.equal((await run(entries,'owner',0))[0].name,'a.txt');
+          await assert.rejects(run(entries,'other',0));
+          await assert.rejects(run(entries,'owner',1));
+          assert.equal(calls,1);
+          calls=0;fail=true;
+          await assert.rejects(run([...entries,...entries],'owner',0));
+          assert.equal(removed,1);
+          console.log('PASS isolated upload and session guard fixtures');
+          JS
+      - name: Verify multimodal backend route
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import vm from 'node:vm';
+          import assert from 'node:assert/strict';
+          const src=fs.readFileSync('api/ai.js','utf8');
+          const start=src.indexOf("  if (body.action === 'analyze_photo')");
+          const end=src.indexOf('  if (body.prompt',start);
+          assert(start>=0 && end>start);
+          async function run(body,key='fixture',providerOk=true){
+            let calls=0;
+            const ctx=vm.createContext({body,Buffer,c:{},user:{id:'fixture'},res:{},send:(_,code,data)=>({code,...data}),resolveProviderKey:async()=>key,fetch:async(url,opts)=>{
+              calls++;
+              assert(url.startsWith('https://generativelanguage.googleapis.com/'));
+              const payload=JSON.parse(opts.body);
+              assert.equal(payload.contents[0].parts[1].inlineData.data,body.data);
+              return {ok:providerOk,json:async()=>({candidates:[{content:{parts:[{text:'fixture answer'}]}}]})};
+            }});
+            const result=await vm.runInContext('(async()=>{'+src.slice(start,end)+'})()',ctx);
+            return {code:result.code,calls};
+          }
+          const base={action:'analyze_photo',mime:'image/png',data:Buffer.from([137,80,78,71,13,10,26,10]).toString('base64'),prompt:'Analisis'};
+          assert.deepEqual(await run(base),{code:200,calls:1});
+          assert.deepEqual(await run({...base,mime:'audio/wav',data:Buffer.from('RIFF0000WAVE').toString('base64')}),{code:200,calls:1});
+          assert.deepEqual(await run({...base,mime:'audio/mpeg',data:Buffer.from('ID3fixture').toString('base64')}),{code:200,calls:1});
+          for(const mime of ['audio/wav','audio/mpeg']) assert.deepEqual(await run({...base,mime}),{code:400,calls:0});
+          assert.deepEqual(await run({...base,mime:'application/pdf',data:Buffer.from('%PDF-1.7').toString('base64')}),{code:200,calls:1});
+          assert.deepEqual(await run({...base,mime:'application/pdf'}),{code:400,calls:0});
+          assert.deepEqual(await run({...base,mime:'image/jpeg'}),{code:400,calls:0});
+          assert.deepEqual(await run({...base,data:'!!!'}),{code:400,calls:0});
+          assert.deepEqual(await run({...base,prompt:''}),{code:400,calls:0});
+          assert.deepEqual(await run({...base,data:'A'.repeat(2800001)}),{code:400,calls:0});
+          assert.deepEqual(await run(base,''),{code:503,calls:0});
+          assert.deepEqual(await run(base,'fixture',false),{code:502,calls:1});
+          console.log('PASS seven isolated photo route scenarios');
+          JS
+      - name: Check inline JavaScript syntax
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          import subprocess,tempfile
+          class Parser(HTMLParser):
+              active=False
+              scripts=[]
+              def handle_starttag(self,tag,attrs):
+                  if tag=='script':
+                      self.active=not dict(attrs).get('src') and dict(attrs).get('type','') in ('','module','text/javascript')
+                      if self.active:self.scripts.append('')
+              def handle_data(self,data):
+                  if self.active:self.scripts[-1]+=data
+              def handle_endtag(self,tag):
+                  if tag=='script':self.active=False
+          for path in ['ujang.html','design/ujang-approved.html']:
+              p=Parser();p.scripts=[];p.feed(open(path).read())
+              assert p.scripts
+              for script in p.scripts:
+                  with tempfile.NamedTemporaryFile(suffix='.mjs',mode='w') as f:
+                      f.write(script);f.flush();subprocess.run(['node','--check',f.name],check=True)
+              print('PASS syntax',path)
+          PY
+      - name: Dashboard data adapter regression
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const source=fs.readFileSync('design/ujang-data-adapter.js','utf8');
+          const {loadDashboardData}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+          const node=()=>({children:[],textContent:'',replaceChildren(){this.children=[];this.textContent=''},append(x){this.children.push(x)},insertRow(){const x=node();this.append(x);return x},insertCell(){const x=node();this.append(x);return x}});
+          const elements=new Map(['tasks-tbody','projects-tbody','skills-tbody','agents-grid'].map(k=>[k,node()]));
+          const doc={getElementById:k=>elements.get(k),createElement:node};
+          let owner='fixture-owner',mode='data',calls=0;
+          const client={auth:{getSession:async()=>({data:{session:{user:{id:owner}}}})},from(table){calls++;assert.match(table,/^ujang_(tasks|projects|skills|agents)$/);return {select(){return {eq(k,v){assert.equal(k,'owner_id');assert.equal(v,'fixture-owner');return {limit(n){assert.equal(n,100);return Promise.resolve(mode==='error'?{error:{code:'TEST'}}:{data:mode==='empty'?[]:[{name:'<script>fixture</script>',title:'fixture',status:'ACTIVE'}]})}}}}}}}};
+          assert((await loadDashboardData(client,'fixture-owner',doc)).every(x=>x.status==='LOADED'));
+          assert.equal(elements.get('agents-grid').children[0].textContent,'<script>fixture</script> — ACTIVE');
+          mode='empty';assert((await loadDashboardData(client,'fixture-owner',doc)).every(x=>x.status==='EMPTY'));
+          mode='error';assert((await loadDashboardData(client,'fixture-owner',doc)).every(x=>x.status==='FAILED'));
+          const before=calls;owner='other';await assert.rejects(loadDashboardData(client,'fixture-owner',doc));assert.equal(calls,before);
+          console.log('PASS adapter fixtures: loaded, empty, failed, owner mismatch, literal text');
+          JS
+
+      - name: Verify Cloudflare Node handler bridge
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {invokeNodeHandler} from './cloudflare/worker.mjs';
+          const url='https://fixture.example/api/ai?mode=test';
+          const request=(body,type='application/json')=>new Request(url,{method:'POST',headers:{'content-type':type,authorization:'Bearer fixture'},body});
+          let calls=0;
+          const handler=async(req,res)=>{
+            calls++;
+            assert.equal(req.headers.authorization,'Bearer fixture');
+            assert.equal(req.query.mode,'test');
+            assert.deepEqual(req.body,{prompt:'fixture'});
+            res.setHeader('x-test','yes');
+            res.status(201).json({ok:true});
+          };
+          const good=await invokeNodeHandler(request('{"prompt":"fixture"}'),handler);
+          assert.equal(good.status,201);
+          assert.equal(good.headers.get('x-test'),'yes');
+          assert.deepEqual(await good.json(),{ok:true});
+          assert.equal((await invokeNodeHandler(request('{'),handler)).status,400);
+          assert.equal((await invokeNodeHandler(request('x','text/plain'),handler)).status,415);
+          assert.equal((await invokeNodeHandler(request('x'.repeat(32*1024*1024+1)),handler)).status,413);
+          assert.equal(calls,1);
+          assert.equal((await invokeNodeHandler(new Request(url),async()=>{})).status,502);
+          const failed=await invokeNodeHandler(new Request(url),async()=>{throw Error('private fixture');});
+          assert.equal(failed.status,500);
+          assert(!((await failed.text()).includes('private fixture')));
+          assert.equal((await invokeNodeHandler(new Request(url,{method:'OPTIONS'}),async(req,res)=>res.status(204).end())).status,204);
+          console.log('PASS Cloudflare bridge fixtures');
+          JS
+
+      - name: Verify native AI routing and fail-closed configuration
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import worker from './cloudflare/worker.mjs';
+          const url='https://fixture.example/api/ai';
+          const req=()=>new Request(url,{method:'POST',headers:{'content-type':'application/json'},body:'{}'});
+          let upstream=0;
+          globalThis.fetch=async(target)=>{upstream++;assert.equal(new URL(target).hostname,'autonomous-ai-agent-system.vercel.app');return new Response('{}',{status:200});};
+          assert.equal((await worker.fetch(req(),{})).status,200);
+          assert.equal(upstream,1);
+          const config={UJANG_NATIVE_AI_ENABLED:'true',SUPABASE_PROJECT_REF:'lhqinxxgwsrduzdcxpox',SUPABASE_URL:'https://lhqinxxgwsrduzdcxpox.supabase.co',SUPABASE_ANON_KEY:'fixture',UJANG_OWNER_USER_ID:'fixture-owner',UJANG_OWNER_EMAIL:'fixture@example.com'};
+          for(const env of [{UJANG_NATIVE_AI_ENABLED:'true'},{...config,SUPABASE_PROJECT_REF:'wrong'},{...config,SUPABASE_URL:'https://wrong.supabase.co'},config]){
+            const response=await worker.fetch(req(),env);
+            assert.equal(response.status,503);
+            assert.equal((await response.json()).status,'SAFE_MODE');
+          }
+          assert.equal(upstream,1);
+          console.log('PASS native routing disabled by default and configuration fail-closed');
+          JS
+
+      - name: Configure Node.js 22 for native module tests
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Verify native AI owner authentication and stop controls
+        run: |
+          node --experimental-default-type=module --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import worker from './cloudflare/worker.mjs';
+          const env={UJANG_NATIVE_AI_ENABLED:'true',SUPABASE_PROJECT_REF:'lhqinxxgwsrduzdcxpox',SUPABASE_URL:'https://lhqinxxgwsrduzdcxpox.supabase.co',SUPABASE_ANON_KEY:'fixture',UJANG_OWNER_USER_ID:'fixture-owner',UJANG_OWNER_EMAIL:'fixture@example.com'};
+          Object.assign(process.env,env);
+          let mode='owner',calls=0;
+          globalThis.fetch=async(target)=>{
+            calls++;
+            const url=new URL(target);
+            assert.equal(url.origin,env.SUPABASE_URL);
+            if(url.pathname==='/auth/v1/user')return Response.json({id:mode==='other'?'other':'fixture-owner',email:mode==='email'?'other@example.com':'fixture@example.com'});
+            if(url.pathname==='/rest/v1/ujang_settings')return Response.json([{emergency_stopped:mode==='emergency'}]);
+            if(url.pathname==='/rest/v1/ujang_connector_runtime_controls')return Response.json([{master_stop:mode==='master'}]);
+            throw Error('Unexpected request');
+          };
+          const run=(token)=>worker.fetch(new Request('https://fixture.example/api/ai',{method:'POST',headers:{'content-type':'application/json',...(token?{authorization:'Bearer fixture'}:{})},body:'{}'}),env);
+          assert.equal((await run(false)).status,401);
+          assert.equal(calls,0);
+          for(const m of ['other','email','emergency','master']){
+            mode=m;
+            assert.equal((await run(true)).status,403,m);
+          }
+          console.log('PASS native AI missing token, owner mismatch, email mismatch and stop controls');
+          JS
+
+      - name: Verify native runtime and connectors security
+        run: |
+          node --experimental-default-type=module --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import worker from './cloudflare/worker.mjs';
+          const env={UJANG_NATIVE_RUNTIME_ENABLED:'true',UJANG_NATIVE_CONNECTORS_ENABLED:'true',SUPABASE_PROJECT_REF:'lhqinxxgwsrduzdcxpox',SUPABASE_URL:'https://lhqinxxgwsrduzdcxpox.supabase.co',SUPABASE_ANON_KEY:'fixture',UJANG_OWNER_USER_ID:'fixture-owner',UJANG_OWNER_EMAIL:'fixture@example.com'};
+          Object.assign(process.env,env);
+          let calls=0,mode='other';
+          globalThis.fetch=async(target)=>{
+            calls++;
+            const url=new URL(target);
+            assert.equal(url.origin,env.SUPABASE_URL);
+            if(url.pathname==='/auth/v1/user')return Response.json({id:mode==='other'?'other':'fixture-owner',email:'fixture@example.com'});
+            if(url.pathname==='/rest/v1/ujang_settings')return Response.json([{emergency_stopped:true}]);
+            throw Error('Unexpected network request');
+          };
+          const run=(path,headers={},method='GET',config=env)=>worker.fetch(new Request('https://fixture.example/api/'+path,{method,headers}),config);
+          for(const path of ['agent-runtime','connectors']){
+            assert.equal((await run(path,{},'GET',{...env,SUPABASE_PROJECT_REF:'wrong'})).status,503);
+            assert.equal((await run(path,{origin:'https://untrusted.example'})).status,403);
+            assert.equal((await run(path,{origin:'https://autonomous-ai-agent-system.vercel.app'},'OPTIONS')).status,200);
+            assert.equal((await run(path)).status,401);
+            mode='other';
+            assert.equal((await run(path,{authorization:'Bearer fixture'})).status,403);
+          }
+          mode='owner';
+          assert.equal((await run('connectors',{authorization:'Bearer fixture'})).status,403);
+          assert.equal(calls,4);
+          console.log('PASS runtime and connectors configuration, CORS, owner and connector stop guards');
+          JS
+
+      - name: Verify native Supabase admin scoped diagnostics
+        run: |
+          node --experimental-default-type=module --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import worker from './cloudflare/worker.mjs';
+          const env={UJANG_NATIVE_SUPABASE_ADMIN_ENABLED:'true',SUPABASE_PROJECT_REF:'lhqinxxgwsrduzdcxpox',SUPABASE_URL:'https://lhqinxxgwsrduzdcxpox.supabase.co',SUPABASE_ANON_KEY:'fixture',UJANG_OWNER_USER_ID:'fixture-owner',UJANG_OWNER_EMAIL:'fixture@example.com'};
+          Object.assign(process.env,env);
+          delete process.env.SUPABASE_ACCESS_TOKEN;
+          let mode='owner', denied=false, probes=0;
+          globalThis.fetch=async(target,init={})=>{
+            const url=new URL(target);
+            assert.equal(url.origin,env.SUPABASE_URL);
+            if(url.pathname==='/auth/v1/user')return Response.json({id:mode==='other'?'other':'fixture-owner',email:'fixture@example.com'});
+            assert(url.pathname.startsWith('/rest/v1/ujang_'));
+            if(url.searchParams.has('owner_id') && url.pathname.endsWith('/ujang_settings'))return Response.json([{emergency_stopped:mode==='stop'}]);
+            if(url.pathname.endsWith('/ujang_connector_runtime_controls'))return Response.json([{master_stop:false}]);
+            if(init.method==='POST'){assert(url.pathname.endsWith('/ujang_audit_logs'));return Response.json([]);}
+            assert.equal(url.searchParams.get('limit'),'0');
+            probes++;
+            return Response.json([], {status:denied&&url.pathname.endsWith('/ujang_agents')?403:200});
+          };
+          const run=(action='status',auth=true,config=env)=>worker.fetch(new Request('https://fixture.example/api/supabase-admin',{method:'POST',headers:{'Content-Type':'application/json',...(auth?{Authorization:'Bearer fixture'}:{})},body:JSON.stringify({action,sql:'SELECT * FROM employees'})}),config);
+          assert.equal((await run('status',false)).status,401);
+          assert.equal((await run('status',true,{...env,SUPABASE_PROJECT_REF:'wrong'})).status,503);
+          mode='other';assert.equal((await run()).status,403);
+          mode='stop';assert.equal((await run()).status,403);
+          mode='owner';assert.equal((await run('run_select')).status,403);
+          assert.equal(probes,0);
+          let response=await run();assert.equal(response.status,200);
+          let result=await response.json();assert.equal(result.count,29);assert.equal(result.management_api_verified,false);
+          denied=true;response=await run();assert.equal(response.status,503);assert.equal((await response.json()).status,'PARTIAL_ACCESS');
+          assert.equal(probes,58);
+          console.log('PASS owner-scoped diagnostics without PAT, denied SQL, stop guards and partial access');
+          JS
+
+      - name: Validate Cloudflare Worker bundle without deployment
+        run: |
+          npx --yes wrangler@4.173.1 deploy --dry-run --outdir /tmp/ujang-worker-build
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+
+      - name: Smoke test local Cloudflare Workers runtime
+        timeout-minutes: 5
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -eu
+          npx --yes wrangler@4.173.1 dev --local --ip 127.0.0.1 --port 8791 --var UJANG_NATIVE_AI_ENABLED:true --var UJANG_NATIVE_RUNTIME_ENABLED:true --var UJANG_NATIVE_CONNECTORS_ENABLED:true --var UJANG_NATIVE_SUPABASE_ADMIN_ENABLED:true > /tmp/ujang-worker-runtime.log 2>&1 &
+          worker_pid=$!
+          trap 'kill "$worker_pid" 2>/dev/null || true; tail -n 60 /tmp/ujang-worker-runtime.log' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsSL --max-redirs 5 --max-time 10 http://127.0.0.1:8791/ujang.html -o /tmp/ujang-runtime-page.html; then break; fi
+            sleep 2
+          done
+          test -s /tmp/ujang-runtime-page.html
+          grep -qi 'ujang' /tmp/ujang-runtime-page.html
+          for endpoint in ai agent-runtime connectors supabase-admin; do
+            code=$(curl -sS -o /tmp/ujang-runtime-response.json -w '%{http_code}' "http://127.0.0.1:8791/api/$endpoint")
+            test "$code" = 503
+            node -e "require('node:assert/strict').equal(JSON.parse(require('node:fs').readFileSync('/tmp/ujang-runtime-response.json','utf8')).status,'SAFE_MODE')"
+          done
+          echo 'PASS local Workers assets and native fail-closed routing'
+
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install browser test dependency
+        run: |
+          npm install --prefix /tmp/ujang-browser --no-save playwright@1.51.1
+          /tmp/ujang-browser/node_modules/.bin/playwright install chromium
+      - name: Test integrated workspace in Chromium with isolated session fixture
+        run: |
+          node <<'JS'
+          const {chromium}=require('/tmp/ujang-browser/node_modules/playwright');
+          const fs=require('node:fs');
+          const assert=require('node:assert/strict');
+          (async()=>{
+            const browser=await chromium.launch({headless:true});
+            try{
+              const page=await browser.newPage();
+              const html=fs.readFileSync('ujang.html','utf8');
+              const start=html.indexOf('async function loadDashboardData(');
+              const end=html.indexOf('    function renderView() {',start);
+              assert(start>=0&&end>start);
+              await page.setContent('<main id="mainContent"></main>');
+              await page.addScriptTag({content:html.slice(start,end)});
+              await page.evaluate(()=>{
+                window.state={tab:'approved-data',user:{id:'fixture-owner'},supabase:{auth:{getSession:async()=>({data:{session:{user:{id:'fixture-owner'}}}})},from:table=>({select:()=>({eq:(key,id)=>({limit:async()=>({data:[{title:'Fixture '+table,name:'Fixture '+table,status:'ACTIVE',progress:42,skill_code:'TEST'}]})})})})}};
+                renderApprovedDataWorkspace(document.getElementById('mainContent'));
+              });
+              await page.locator('#projects-tbody').getByText('Fixture ujang_projects',{exact:true}).waitFor();
+              for(const [id,value] of [['tasks-tbody','Fixture ujang_tasks'],['skills-tbody','Fixture ujang_skills'],['agents-grid','Fixture ujang_agents — ACTIVE']]){
+                await page.locator('#'+id).getByText(value,{exact:true}).waitFor();
+              }
+              assert.equal(await page.locator('#projects-tbody').getByText('42',{exact:true}).count(),1);
+              assert.equal(await page.locator('main button:not([disabled])').count(),0);
+              console.log('PASS Chromium integrated renderer and adapter (isolated session fixture)');
+            }finally{await browser.close();}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
+      - name: Test Office extraction in Chromium
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile('/tmp/test.docx','w',zipfile.ZIP_DEFLATED) as z:
+              z.writestr('word/document.xml','<w:document xmlns:w="urn:word"><w:p><w:r><w:t>UJANG test</w:t></w:r></w:p></w:document>')
+          with zipfile.ZipFile('/tmp/test.xlsx','w',zipfile.ZIP_DEFLATED) as z:
+              z.writestr('xl/worksheets/sheet1.xml','<worksheet><row><c r="A1"><v>42</v></c></row></worksheet>')
+          with zipfile.ZipFile('/tmp/macro.docx','w') as z:
+              z.writestr('word/vbaProject.bin','fixture')
+          PY
+          node <<'JS'
+          const {chromium}=require('/tmp/ujang-browser/node_modules/playwright');
+          const fs=require('node:fs'),assert=require('node:assert/strict');
+          (async()=>{
+            const browser=await chromium.launch();
+            try{
+              const page=await browser.newPage();
+              const html=fs.readFileSync('ujang.html','utf8');
+              const start=html.indexOf('async function extractOfficeText('),end=html.indexOf('function detectCommandIntent(',start);
+              assert(start>=0&&end>start);
+              await page.addScriptTag({content:html.slice(start,end)});
+              const run=(name,bytes)=>page.evaluate(async({name,bytes})=>extractOfficeText(new File([new Uint8Array(bytes)],name)),{name,bytes:[...bytes]});
+              assert.equal(await run('test.docx',fs.readFileSync('/tmp/test.docx')),'UJANG test');
+              assert.match(await run('test.xlsx',fs.readFileSync('/tmp/test.xlsx')),/A1: 42/);
+              const inventory=JSON.parse(await run('test.zip',fs.readFileSync('/tmp/test.docx')));
+              assert.equal(inventory.name,'word/document.xml');
+              assert(inventory.declared_bytes>0);
+              assert.equal(inventory.encrypted,false);
+              await assert.rejects(run('bad.zip',Buffer.from('bad')),/tidak valid/);
+              await assert.rejects(run('macro.docx',fs.readFileSync('/tmp/macro.docx')),/tidak didukung/);
+              await assert.rejects(run('bad.docx',Buffer.from('bad')),/tidak valid/);
+              console.log('PASS Office ZIP/XML extraction and rejection fixtures');
+            }finally{await browser.close();}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS

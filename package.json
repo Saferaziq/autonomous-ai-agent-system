@@ -1,0 +1,8 @@
+{
+  "name": "ujang-runtime",
+  "private": true,
+  "dependencies": {
+    "@vercel/functions": "4.0.0",
+    "teleproto": "1.237.0"
+  }
+}

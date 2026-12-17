@@ -1,3 +1,4 @@
+import {safeDraft} from "../lib/ujang/flow-text.mjs";
 const VERCEL_ORIGIN = "https://autonomous-ai-agent-system.vercel.app";
 const MAX_TASK_ATTEMPTS = 3;
 // This shared Supabase project contains UJANG tables alongside isolated apps.
@@ -103,6 +104,7 @@ async function generateText(env, prompt) {
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(45000), redirect: "error",
         body: JSON.stringify({
           contents: [{ role: "user", parts: [{ text: prompt }] }],
           generationConfig: { maxOutputTokens: 1024, temperature: 0.35 }
@@ -112,7 +114,7 @@ async function generateText(env, prompt) {
     const data = await response.json().catch(() => ({}));
     const text = (data?.candidates?.[0]?.content?.parts || []).map(part => part.text || "").join("\n").trim();
     if (response.ok && text.length >= 20) return { text, provider: "gemini", model };
-    console.error("GEMINI_FAILED", response.status, data?.error?.message || "empty response");
+    console.error("GEMINI_FAILED", response.status);
   }
 
   if (env.GROQ_API_KEY) {
@@ -251,6 +253,55 @@ async function executeOneTask(env) {
   }
 }
 
+// The flow queue executes text drafts only.
+async function flowTick(env) {
+  if (env.UJANG_FLOW_CRON_ENABLED !== 'true') return;
+  if (!isAllowedUjangSupabaseProject(env.SUPABASE_PROJECT_REF) ||
+      !isMatchingSupabaseProjectUrl(env.SUPABASE_URL,env.SUPABASE_PROJECT_REF) ||
+      env.UJANG_OWNER_USER_ID !== 'fa2c2a90-46b7-4633-bd89-6571aa6f9e37' ||
+      !env.SUPABASE_SERVICE_ROLE_KEY || !env.GEMINI_API_KEY) {
+    console.error('UJANG_FLOW_CONFIG_MISSING');
+    return;
+  }
+  async function rpc(p_op,p_data={}) {
+    const seed = p_op === 'seed';
+    const path = seed ? 'ujang_seed_nexaflow_proposal' : 'ujang_flow';
+    const response=await fetch(new URL('/rest/v1/rpc/'+path,env.SUPABASE_URL),{
+      method:'POST',headers:headers(env),redirect:'error',signal:AbortSignal.timeout(10000),
+      body:JSON.stringify(seed ? {} : {p_op,p_data})
+    });
+    if(!response.ok)throw Error('FLOW_RPC_FAILED');
+    return response.json();
+  }
+  try {
+    const deadline=Date.now()+210000;
+    for(let n=0;n<8 && Date.now()<deadline;n++){
+      await checkSafety(env);
+      let job=await rpc('claim');
+      if (!job && n === 0 && await rpc('seed')) job=await rpc('claim');
+      if(!job)return;
+      const {id,lease,role,text}=job;
+      let result;
+      if(safeDraft(role)&&safeDraft(text)){
+        if(await rpc('check',{id,lease})!==true)return;
+        try {
+          result=await generateText({GEMINI_API_KEY:env.GEMINI_API_KEY,GEMINI_MODEL:'gemini-2.5-flash'},
+            'Tulis draf teks saja, maksimal 6000 karakter. Jangan jalankan alat atau tindakan eksternal. Peran: '+role+'\nMasukan: '+text);
+        } catch {
+          await rpc('retry',{id,lease});
+          return;
+        }
+      }
+      const outcome=await rpc('finish',{id,lease,text:safeDraft(result?.text)?result.text:'',
+        provider:result?.provider,model:result?.model});
+      console.log('UJANG_FLOW_STEP',id,outcome);
+      if(outcome!=='QUEUED')return;
+    }
+  } catch {
+    console.error('UJANG_FLOW_HALTED');
+  }
+}
+
 async function scheduledRun(env) {
   if (env.CLOUDFLARE_CRON_ENABLED !== "true") {
     console.log("CRON_GATED_OFF: GitHub Actions remains the active scheduler.");
@@ -279,9 +330,93 @@ async function scheduledRun(env) {
   }
 }
 
+
+ // Compatibility bridge for existing Node-style handlers. Not routed until integration QA.
+export async function invokeNodeHandler(request, handler) {
+  const url = new URL(request.url);
+  const method = request.method;
+  const headers = Object.fromEntries(request.headers.entries());
+  const query = Object.fromEntries(url.searchParams.entries());
+  let body;
+  if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
+    const type = request.headers.get("content-type") || "";
+    if (!/^application\/json(?:\s*;|$)/i.test(type)) {
+      return Response.json({ok:false,status:"UNSUPPORTED_MEDIA_TYPE"}, {status:415});
+    }
+    const limit = 32 * 1024 * 1024;
+    const reader = request.body?.getReader();
+    const decoder = new TextDecoder();
+    let raw = "", size = 0;
+    if (reader) {
+      for (;;) {
+        const {done,value} = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > limit) {
+          await reader.cancel();
+          return Response.json({ok:false,status:"PAYLOAD_TOO_LARGE"}, {status:413});
+        }
+        raw += decoder.decode(value,{stream:true});
+      }
+      raw += decoder.decode();
+    }
+    try { body = raw ? JSON.parse(raw) : {}; }
+    catch { return Response.json({ok:false,status:"BAD_REQUEST"}, {status:400}); }
+  }
+  let status = 200, response;
+  const outputHeaders = new Headers();
+  const finish = (payload) => {
+    if (response) throw new Error("RESPONSE_ALREADY_SENT");
+    response = new Response([204,205,304].includes(status) || method === "HEAD" ? null : payload,
+      {status,headers:outputHeaders});
+    return res;
+  };
+  const res = {
+    status(code) { status = code; return this; },
+    setHeader(name,value) { outputHeaders.set(name,String(value)); return this; },
+    json(value) { outputHeaders.set("content-type","application/json; charset=utf-8"); return finish(JSON.stringify(value)); },
+    end(value) { return finish(value ?? null); }
+  };
+  try {
+    await handler({method,headers,query,body},res);
+    return response || Response.json({ok:false,status:"HANDLER_NO_RESPONSE"},{status:502});
+  } catch {
+    return Response.json({ok:false,status:"HANDLER_FAILED"},{status:500});
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (["/api/telegram-webhook", "/api/telegram-register"].includes(url.pathname))
+      return Response.json({ok:false,status:"TELEGRAM_BOT_RETIRED"},{status:410});
+    const nativeAI = url.pathname === "/api/ai" && env.UJANG_NATIVE_AI_ENABLED === "true";
+    const nativeRuntime = url.pathname === "/api/agent-runtime" && env.UJANG_NATIVE_RUNTIME_ENABLED === "true";
+    const nativeConnectors = url.pathname === "/api/connectors" && env.UJANG_NATIVE_CONNECTORS_ENABLED === "true";
+    const nativeSupabaseAdmin = url.pathname === "/api/supabase-admin" && env.UJANG_NATIVE_SUPABASE_ADMIN_ENABLED === "true";
+    if (nativeAI || nativeRuntime || nativeConnectors || nativeSupabaseAdmin) {
+      // Never replay a native request through the upstream after a failure.
+      const ref = env.SUPABASE_PROJECT_REF;
+      if (!isAllowedUjangSupabaseProject(ref) ||
+          !isMatchingSupabaseProjectUrl(env.SUPABASE_URL, ref) ||
+          !env.SUPABASE_ANON_KEY || !env.UJANG_OWNER_USER_ID || !env.UJANG_OWNER_EMAIL ||
+          (nativeSupabaseAdmin && process.env.SUPABASE_PROJECT_REF !== ref) ||
+          process.env.SUPABASE_URL !== env.SUPABASE_URL ||
+          process.env.SUPABASE_ANON_KEY !== env.SUPABASE_ANON_KEY ||
+          process.env.UJANG_OWNER_USER_ID !== env.UJANG_OWNER_USER_ID ||
+          process.env.UJANG_OWNER_EMAIL !== env.UJANG_OWNER_EMAIL) {
+        return Response.json({ok:false,status:"SAFE_MODE",reason:"Native backend configuration not verified."},{status:503});
+      }
+      try {
+        const {default: handler} = nativeAI ? await import("../api/ai.js")
+          : nativeRuntime ? await import("../api/agent-runtime.js")
+          : nativeSupabaseAdmin ? await import("../api/supabase-admin.js")
+          : await import("../api/connectors.js");
+        return await invokeNodeHandler(request, handler);
+      } catch {
+        return Response.json({ok:false,status:"SAFE_MODE",reason:"Native backend unavailable."},{status:503});
+      }
+    }
     if (url.pathname.startsWith("/api/")) {
       const target = new URL(url.pathname + url.search, env.VERCEL_ORIGIN || VERCEL_ORIGIN);
       const requestHeaders = new Headers(request.headers);
@@ -312,6 +447,6 @@ export default {
   },
 
   async scheduled(_event, env, ctx) {
-    ctx.waitUntil(scheduledRun(env));
+    ctx.waitUntil(Promise.all([scheduledRun(env),flowTick(env)]));
   }
 };

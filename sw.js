@@ -1,29 +1,13 @@
-const CACHE_NAME = 'nexaflow-ujang-v6-8-cancel-delete-copy';
-const ASSETS = [
-  './',
-  './index.html',
-  './manifest.json',
-  './ujang.html',
-  './manifest-ujang.json'
-];
-
+// Retire legacy UJANG offline shell; never serve stale executable HTML.
 self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting())
-  );
+  event.waitUntil(self.skipWaiting());
 });
-
 self.addEventListener('activate', event => {
-  event.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
-    ).then(() => self.clients.claim())
-  );
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(key => key.startsWith('nexaflow-ujang-')).map(key => caches.delete(key)));
+    await self.clients.claim();
+    await self.registration.unregister();
+  })());
 });
-
-self.addEventListener('fetch', event => {
-  if (event.request.method !== 'GET') return;
-  event.respondWith(
-    fetch(event.request, { cache: 'no-store' }).catch(() => caches.match(event.request))
-  );
-});
+// No fetch interception: browser uses the network normally.

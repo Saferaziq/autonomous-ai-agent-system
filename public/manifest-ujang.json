@@ -1,7 +1,7 @@
 {
-  "name": "NexaFlow Digital Solution",
-  "short_name": "NexaFlow",
-  "start_url": "https://autonomous-ai-agent-system.vercel.app/ujang.html",
+  "name": "NXA Autonomous OS",
+  "short_name": "NXA",
+  "start_url": "/nxa-autonomous.html",
   "scope": "https://autonomous-ai-agent-system.vercel.app/",
   "display": "standalone",
   "orientation": "default",
@@ -14,5 +14,6 @@
       "type": "image/png",
       "purpose": "any"
     }
-  ]
+  ],
+  "id": "https://autonomous-ai-agent-system.vercel.app/ujang.html"
 }

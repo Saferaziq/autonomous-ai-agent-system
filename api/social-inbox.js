@@ -111,18 +111,23 @@ export default async function handler(req, res) {
   if (action === 'node_runs') addFilter(params, 'workflow_run_id', req.query?.workflow_run_id);
   if (action === 'agent_trace') addFilter(params, 'correlation_id', req.query?.correlation_id);
   if (action === 'conversations') addFilter(params, 'social_account_id', req.query?.social_account_id);
-  if (action === 'events') addFilter(params, 'provider', req.query?.provider);
+  if (['events','conversations','messages'].includes(action) && req.query?.provider !== undefined) {
+    if (!/^[A-Z0-9_]{1,64}$/i.test(String(req.query.provider)) || typeof req.query.provider !== 'string')
+      return res.status(400).json({ok:false,status:'INVALID_PROVIDER'});
+    params.set('provider','eq.'+req.query.provider.toUpperCase());
+  }
 
   try {
     const response = await fetch(`${sbUrl}/rest/v1/${spec.table}?${params.toString()}`, {
       headers: { apikey: sbAnon, Authorization: `Bearer ${bearer}` }
     });
-    const rows = await response.json().catch(() => []);
+    const rows = await response.json().catch(() => null);
     if (!response.ok) {
       return res.status(response.status === 401 || response.status === 403 ? response.status : 503)
         .json({ ok: false, status: 'READ_FAILED', reason: rows?.message || 'Data UJANG belum tersedia. Periksa migration dan izin akses.' });
     }
-    return res.status(200).json({ ok: true, status: 'READ_ONLY', action, count: Array.isArray(rows) ? rows.length : 0, rows });
+    if (!Array.isArray(rows)) return res.status(503).json({ok:false,status:'INVALID_INBOX_RESPONSE'});
+    return res.status(200).json({ ok: true, status: 'READ_ONLY', action, count: rows.length, rows });
   } catch {
     return res.status(503).json({ ok: false, status: 'UNAVAILABLE', reason: 'Layanan Social Inbox UJANG tidak dapat dijangkau.' });
   }

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cancelTask, deleteRecord } from "../lib/ujang/agent-runtime-actions.js";
+import { cancelTask, deleteRecord, createAgent, createSkill, queueDevGoal } from "../lib/ujang/agent-runtime-actions.js";
+import { classifyRisk } from "../api/policy-gate.js";
 
 const ownerId = "owner-123";
 const base = { sbUrl: "https://supabase.test", sbAnon: "anon-test", bearer: "owner-jwt" };
@@ -154,3 +155,53 @@ test("deleteRecord reports PARTIAL when the audit write fails after deletion", a
   assert.equal(result.body.status, "PARTIAL");
   assert.equal(result.body.auditRecorded, false);
 });
+
+test("createAgent inserts Owner-scoped agent into ujang_agents and audits", async () => {
+  const calls = [];
+  const audits = [];
+  const result = await createAgent({
+    ...base, ownerId,
+    payload: { name: "NXA Security Shield", role: "SECURITY_QA", description: "Bug recovery and DDoS watchdog" },
+    ownerRest: async args => { calls.push(args); return { ok: true, status: 201, data: [{ id: "agt-1", ...args.body }] }; },
+    writeAuditLog: async args => { audits.push(args); return { ok: true }; }
+  });
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.body.status, "VERIFIED");
+  assert.equal(calls[0].table, "ujang_agents");
+  assert.equal(calls[0].body.owner_id, ownerId);
+  assert.equal(calls[0].body.status, "ACTIVE");
+  assert.equal(audits[0].eventType, "RUNTIME_CREATE_AGENT");
+  assert.equal(classifyRisk("create_agent").requireApproval, false);
+  assert.equal(classifyRisk("transfer_ownership").requireApproval, true);
+});
+
+test("createAgent, createSkill, and queueDevGoal block isolated domains before any DB call", async () => {
+  let calls = 0;
+  const ownerRest = async () => { calls++; return { ok: true, data: [] }; };
+  const writeAuditLog = async () => ({ ok: true });
+  for (const bad of ["Kasir Sync", "HRD Payroll", "ASNET Monitor", "ADDR Scanner", "PT Adi Sanggoro"]) {
+    const a = await createAgent({ ...base, ownerId, payload: { name: bad }, ownerRest, writeAuditLog });
+    const s = await createSkill({ ...base, ownerId, payload: { name: bad }, ownerRest, writeAuditLog });
+    const g = await queueDevGoal({ ...base, ownerId, payload: { goal: bad }, ownerRest, writeAuditLog });
+    assert.equal(a.statusCode, 403);
+    assert.equal(s.statusCode, 403);
+    assert.equal(g.statusCode, 403);
+  }
+  assert.equal(calls, 0);
+});
+
+test("createSkill and queueDevGoal write Owner-scoped records and audit", async () => {
+  const tables = [];
+  const ownerRest = async args => { tables.push(args.table); return { ok: true, status: 201, data: [{ id: "rec-1", ...args.body }] }; };
+  const writeAuditLog = async () => ({ ok: true });
+
+  const s = await createSkill({ ...base, ownerId, payload: { name: "DDoS Rate Limit Audit", category: "SECURITY_QA" }, ownerRest, writeAuditLog });
+  const g = await queueDevGoal({ ...base, ownerId, payload: { goal: "Add automated regression check for security headers" }, ownerRest, writeAuditLog });
+
+  assert.equal(s.statusCode, 200);
+  assert.equal(s.body.status, "VERIFIED");
+  assert.equal(g.statusCode, 200);
+  assert.equal(g.body.status, "VERIFIED");
+  assert.deepEqual(tables, ["ujang_skills", "nxa_dev_goals"]);
+});
+

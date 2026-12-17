@@ -1,6 +1,11 @@
+import autonomousFeed from '../lib/ujang/nxa-autonomous-feed.js';
+import serviceStatusRoute from '../lib/ujang/service-status-route.js';
+import terminalRoute from '../lib/ujang/dev-terminal-route.js';
+import devDownloadRoute from '../lib/ujang/dev-download-route.js';
 import { applyStrictCors, verifyOwnerSession, checkRuntimeStops } from '../lib/ujang/security.js';
 import { decryptSecret } from './connectors.js';
-import { cancelTask, deleteRecord } from '../lib/ujang/agent-runtime-actions.js';
+import operations from '../lib/ujang/operations.js';
+import { cancelTask, deleteRecord, createAgent, createSkill, queueDevGoal } from '../lib/ujang/agent-runtime-actions.js';
 
 async function resolveProviderKey({ sbUrl, sbAnon, bearer, ownerId, provider }) {
   const p = String(provider || 'gemini').toLowerCase();
@@ -29,7 +34,10 @@ async function resolveProviderKey({ sbUrl, sbAnon, bearer, ownerId, provider }) 
 
 
 
-const OWNER_WRITE_TABLES = new Set(['ujang_tasks', 'ujang_workflows', 'ujang_approvals', 'ujang_audit_logs']);
+const OWNER_WRITE_TABLES = new Set([
+  'ujang_tasks', 'ujang_workflows', 'ujang_approvals', 'ujang_audit_logs',
+  'ujang_agents', 'ujang_skills', 'nxa_dev_goals'
+]);
 
 async function ownerRest({ sbUrl, sbAnon, bearer, table, query = '', method = 'GET', body, prefer }) {
   if (!OWNER_WRITE_TABLES.has(table)) {
@@ -88,6 +96,16 @@ async function writeAuditLog({ sbUrl, sbAnon, bearer, ownerId, eventType, detail
 }
 
 export default async function handler(req, res) {
+  if (req.query?.ujang_route === 'nxa-autonomous-feed' || String(req.url || '').split('?')[0] === '/api/nxa-autonomous-feed') {
+    return autonomousFeed(req, res);
+  }
+  if (req.query?.workspace === 'download') return devDownloadRoute(req, res);
+  if (req.query?.workspace === 'terminal') return terminalRoute(req, res);
+  if (req.query?.workspace === 'service-status') return serviceStatusRoute(req, res);
+  // Share one Vercel function; the operations handler enforces its own Owner and STOP checks.
+  if (req.query?.ujang_route === 'operations' || String(req.url || '').split('?')[0] === '/api/operations') {
+    return operations(req, res);
+  }
   const cors = applyStrictCors(req, res, 'GET, POST, OPTIONS');
   if (!cors.ok) return res.status(403).json({ ok: false, status: 'CORS_FORBIDDEN' });
   if (req.method === 'OPTIONS') return res.status(200).end();
@@ -147,7 +165,7 @@ export default async function handler(req, res) {
     const provider = String(body.provider || 'gemini').toLowerCase();
     const model = String(body.model || (provider === 'gemini' ? 'gemini-2.5-flash' : 'llama-3.3-70b-versatile'));
     const prompt = String(body.prompt || '').trim();
-    const systemPrompt = String(body.system || 'Anda UJANG Autonomous AI Agent.').trim();
+    const systemPrompt = String(body.system || 'Anda NXA, asisten operasional NexaFlow Digital Solution. Nama produknya NXA Autonomous OS.').trim();
     if (!prompt) return res.status(400).json({ ok: false, status: 'FAILED', reason: 'Prompt kosong.' });
 
     const apiKey = await resolveProviderKey({ sbUrl, sbAnon, bearer, ownerId: user.id, provider });
@@ -209,6 +227,30 @@ export default async function handler(req, res) {
       ownerRest, ownerRpc,
       taskDeleteRpcEnabled: process.env.UJANG_TASK_DELETE_RPC_ENABLED === 'true',
       writeAuditLog, sbUrl, sbAnon, bearer
+    });
+    return res.status(result.statusCode).json(result.body);
+  }
+
+  if (action === 'create_agent') {
+    const result = await createAgent({
+      payload: body.agent || body, ownerId: user.id,
+      ownerRest, writeAuditLog, sbUrl, sbAnon, bearer
+    });
+    return res.status(result.statusCode).json(result.body);
+  }
+
+  if (action === 'create_skill') {
+    const result = await createSkill({
+      payload: body.skill || body, ownerId: user.id,
+      ownerRest, writeAuditLog, sbUrl, sbAnon, bearer
+    });
+    return res.status(result.statusCode).json(result.body);
+  }
+
+  if (action === 'queue_dev_goal') {
+    const result = await queueDevGoal({
+      payload: body, ownerId: user.id,
+      ownerRest, writeAuditLog, sbUrl, sbAnon, bearer
     });
     return res.status(result.statusCode).json(result.body);
   }

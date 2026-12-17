@@ -1,3 +1,5 @@
+import repoReader from '../lib/ujang/nxa-github-repos.cjs';
+import queueLabResearch from '../lib/ujang/nxa-lab-queue.js';
 import { applyStrictCors, verifyOwnerSession } from '../lib/ujang/security.js';
 
 const NXA_REPOS = new Map([
@@ -47,7 +49,9 @@ export default async function handler(req, res) {
   body = body || {};
   const action = String(body.action || 'status').trim();
 
-  if (['create_repo', 'upsert_file'].includes(action)) {
+  if (action === 'queue_lab_research') return queueLabResearch(req, res, auth, body);
+
+  if (['create_repo', 'create_branch', 'upsert_file', 'commit_files', 'create_pr'].includes(action)) {
     return res.status(403).json({ ok: false, status: 'WORKER_REQUIRED',
       reason: 'Jalankan permintaan tulis melalui aksi NXA yang dibatasi di GitHub Actions.' });
   }
@@ -67,6 +71,12 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, status: 'VERIFIED', count: items.length, items });
     }
 
+    if (action === 'list_repos') {
+      res.setHeader('Cache-Control', 'private, no-store');
+      const result = await repoReader.readNxaRepos({ ownerVerified: auth.ok === true, token });
+      return res.status(result.http).json(result.body);
+    }
+
     if (!token) return res.status(503).json({ ok: false, status: 'MISSING_CONFIG' });
     if (action === 'status') {
       const account = await githubGet('/user', token);
@@ -74,14 +84,6 @@ export default async function handler(req, res) {
         return res.status(403).json({ ok: false, status: 'GITHUB_OWNER_MISMATCH' });
       }
       return res.status(200).json({ ok: true, status: 'VERIFIED', login: account.login, name: account.name || account.login });
-    }
-    if (action === 'list_repos') {
-      const repos = await Promise.all([...NXA_REPOS.values()].map(async name => {
-        const repo = await githubGet('/repos/' + name, token);
-        return { full_name: name, private: repo.private, html_url: 'https://github.com/' + name,
-          default_branch: repo.default_branch, updated_at: repo.updated_at };
-      }));
-      return res.status(200).json({ ok: true, status: 'VERIFIED', count: repos.length, repos });
     }
     if (action === 'read_file') {
       const repo = NXA_REPOS.get(String(body.repo || '').trim().toLowerCase());
