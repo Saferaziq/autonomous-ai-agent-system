@@ -5,7 +5,7 @@ import devDownloadRoute from '../lib/ujang/dev-download-route.js';
 import { applyStrictCors, verifyOwnerSession, checkRuntimeStops } from '../lib/ujang/security.js';
 import { decryptSecret } from './connectors.js';
 import operations from '../lib/ujang/operations.js';
-import { cancelTask, deleteRecord, createAgent, createSkill, queueDevGoal } from '../lib/ujang/agent-runtime-actions.js';
+import { cancelTask, deleteRecord, createAgent, createSkill, queueDevGoal, upsertProduct, syncProducts } from '../lib/ujang/agent-runtime-actions.js';
 
 async function resolveProviderKey({ sbUrl, sbAnon, bearer, ownerId, provider }) {
   const p = String(provider || 'gemini').toLowerCase();
@@ -36,7 +36,7 @@ async function resolveProviderKey({ sbUrl, sbAnon, bearer, ownerId, provider }) 
 
 const OWNER_WRITE_TABLES = new Set([
   'ujang_tasks', 'ujang_workflows', 'ujang_approvals', 'ujang_audit_logs',
-  'ujang_agents', 'ujang_skills', 'nxa_dev_goals'
+  'ujang_agents', 'ujang_skills', 'nxa_dev_goals', 'ujang_projects'
 ]);
 
 async function ownerRest({ sbUrl, sbAnon, bearer, table, query = '', method = 'GET', body, prefer }) {
@@ -252,6 +252,19 @@ export default async function handler(req, res) {
       payload: body, ownerId: user.id,
       ownerRest, writeAuditLog, sbUrl, sbAnon, bearer
     });
+    return res.status(result.statusCode).json(result.body);
+  }
+
+  if (action === 'upsert_product') {
+    const result = await upsertProduct({
+      payload: body.product || body, ownerId: user.id,
+      ownerRest, ownerRpc, writeAuditLog, sbUrl, sbAnon, bearer
+    });
+    return res.status(result.statusCode).json(result.body);
+  }
+
+  if (action === 'sync_products') {
+    const result = await syncProducts({ ownerRpc, sbUrl, sbAnon, bearer });
     return res.status(result.statusCode).json(result.body);
   }
 

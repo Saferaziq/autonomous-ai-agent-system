@@ -1,0 +1,8 @@
+# Prevent legacy static HTML shells from overriding vercel.json rewrites (/ and /ujang.html -> /nxa-autonomous.html)
+# while keeping the files 100% untouched in Git.
+ujang.html
+public/ujang.html
+hrd.html
+public/hrd.html
+index.html
+public/index.html

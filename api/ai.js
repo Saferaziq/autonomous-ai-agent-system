@@ -66,6 +66,33 @@ async function fetchPriorityMemory(c, ownerId) {
   }
 }
 
+async function fetchProductContext(c, ownerId) {
+  try {
+    const rows = await adminFetch(
+      c,
+      `ujang_projects?owner_id=eq.${encodeURIComponent(ownerId)}&is_product_offer=eq.true&status=neq.ARCHIVED&order=updated_at.desc&limit=10&select=title,product_name,product_tagline,description,product_flow,product_advantages,target_audience,pricing_summary,selling_price_idr,cta_link,status`
+    );
+    if (!Array.isArray(rows) || !rows.length) return '';
+    const blocks = rows.map((p, idx) => {
+      const name = String(p.product_name || p.title || '').trim();
+      const parts = [`${idx + 1}. ${name} (${p.status || 'ACTIVE'})`];
+      if (p.product_tagline) parts.push(`   Tagline: ${String(p.product_tagline).trim().slice(0, 180)}`);
+      if (p.description) parts.push(`   Deskripsi: ${String(p.description).trim().slice(0, 320)}`);
+      if (p.product_flow) parts.push(`   Alur Produk: ${String(p.product_flow).trim().slice(0, 420)}`);
+      if (p.product_advantages) parts.push(`   Kelebihan: ${String(p.product_advantages).trim().slice(0, 360)}`);
+      if (p.target_audience) parts.push(`   Target Pasar: ${String(p.target_audience).trim().slice(0, 200)}`);
+      if (p.pricing_summary || Number(p.selling_price_idr) > 0) {
+        parts.push(`   Harga/Paket: ${p.pricing_summary ? String(p.pricing_summary).trim().slice(0, 160) : 'Rp ' + Number(p.selling_price_idr).toLocaleString('id-ID')}`);
+      }
+      if (p.cta_link) parts.push(`   Link/CTA: ${String(p.cta_link).trim().slice(0, 200)}`);
+      return parts.join('\n');
+    });
+    return `\n\nKATALOG PRODUK PENAWARAN NXA (TER-SINKRON KE AGEN, TOOLS & SKILL — GUNAKAN UNTUK PEMASARAN & PENJELASAN ALUR/KEUNGGULAN):\n${blocks.join('\n')}`;
+  } catch (_) {
+    return '';
+  }
+}
+
 async function callSingleMentor(c, ownerId, mentorKey, prompt, systemInstruction, providerHint = '', timeoutMs = 40000) {
   const startMs = Date.now();
   const keyLower = String(mentorKey || 'gemini-2.5-flash').toLowerCase();
@@ -282,12 +309,15 @@ async function handleMultiMentor(req, res, c, user, body) {
 
 
   try {
-    const priorityMem = await fetchPriorityMemory(c, user.id);
+    const [priorityMem, productCtx] = await Promise.all([
+      fetchPriorityMemory(c, user.id),
+      fetchProductContext(c, user.id)
+    ]);
     const attContext = Array.isArray(attachments) && attachments.length
       ? '\n\nKonteks Lampiran:\n' + attachments.map(a => `--- ${a.name} ---\n${String(a.content || '').slice(0, 6000)}`).join('\n')
       : '';
     const fullPrompt = `${String(prompt).slice(0, 24000)}${attContext}`;
-    const sysPrompt = `Anda adalah mentor arsitek NXA. Jawab akurat, implementable, dan patuhi aturan anti-simulasi: jangan pernah mengklaim status VERIFIED atau FINAL tanpa bukti nyata.${priorityMem}`;
+    const sysPrompt = `Anda adalah mentor arsitek NXA. Jawab akurat, implementable, dan patuhi aturan anti-simulasi: jangan pernah mengklaim status VERIFIED atau FINAL tanpa bukti nyata.${priorityMem}${productCtx}`;
     const activeList = mode === 'SINGLE' ? [mentors[0] || 'gemini-2.5-flash'] : mentors.slice(0, 3);
     const fallbackChain = ['gemini-2.5-flash', 'llama-3.3-70b-versatile', 'deepseek-flash'];
 
@@ -467,11 +497,13 @@ export default async function handler(req, res) {
     return send(res, 413, { ok: false, status: 'FAILED', reason: 'Context exceeds 30,000 characters' });
   }
 
-  const priorityMem = body.workflow ? "" : await fetchPriorityMemory(c, user.id);
+  const [priorityMem, productCtx] = body.workflow
+    ? ["", ""]
+    : await Promise.all([fetchPriorityMemory(c, user.id), fetchProductContext(c, user.id)]);
   const sysParts = clean.filter(m => m.role === 'system').map(m => m.content);
   const systemBase = 'Anda adalah NXA, asisten operasional NexaFlow Digital Solution. Nama produk lengkapnya NXA Autonomous OS. Perkenalkan diri sebagai NXA. Patuhi fakta terverifikasi dan larangan simulasi.';
   const chatSystem = sysParts.length ? '\n\n' + sysParts.join('\n') : '';
-  const sysInstruction = systemBase + priorityMem + chatSystem;
+  const sysInstruction = systemBase + priorityMem + productCtx + chatSystem;
   const convoText = clean
     .filter(m => m.role !== 'system')
     .map(m => `${m.role.toUpperCase()}: ${m.content}`)
