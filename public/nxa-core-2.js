@@ -251,8 +251,13 @@ function openTelegramAccount(trigger) {
       });
       const result = await response.json().catch(()=>null);
       if (session !== h() || !dialog.open) return;
-      const info = response.ok && result?.status === "CONNECTED" && typeof result.username === "string" ? "@" + result.username : "";
+      const info = response.ok && typeof result?.title === "string" && result.title
+        ? result.title
+        : (response.ok && result?.status === "CONNECTED" && typeof result.username === "string" ? "@" + result.username : "");
       status.textContent = (Object.hasOwn(labels,result?.status) ? labels[result.status] : (response.ok ? "Status Telegram belum terbaca." : "Cek Telegram gagal (HTTP " + response.status + ").")) + (info ? " · " + info : "");
+      if (result?.ok && ["CONNECTED","GROUP_MEMBERSHIP_VERIFIED","DISCONNECTED"].includes(result?.status)) {
+        void P.loadRegistry(true);
+      }
       if (action === "begin" && result?.ok) {
         fields.api_hash.value = "";
         fields.phone.value = "";
@@ -333,9 +338,12 @@ function openSocialCredentials(trigger, platform, name) {
       dialog.close();
       return;
     }
-    status.textContent = result?.ok === true && result.status === "SOCIAL_CREDENTIALS_SAVED"
-      ? "Kredensial tersimpan terenkripsi. Koneksi akun belum diverifikasi."
-      : "Penyimpanan belum terkonfirmasi. Periksa format, sesi NXA, STOP, dan Vault.";
+    if (result?.ok === true && result.status === "SOCIAL_CREDENTIALS_SAVED") {
+      status.textContent = "Tahap 1 selesai: Token tersimpan terenkripsi di Vault. Tahap 2: uji koneksi / terima webhook agar status menjadi ACTIVE.";
+      void P.loadRegistry(true);
+    } else {
+      status.textContent = result?.reason || "Penyimpanan belum terkonfirmasi. Periksa format, sesi NXA, STOP, dan Vault.";
+    }
   };
   dialog.addEventListener("cancel", event => { if (submit.disabled) event.preventDefault(); });
   dialog.addEventListener("close", () => {
@@ -349,7 +357,23 @@ function openSocialCredentials(trigger, platform, name) {
   fields[0][1].focus();
 }
 
-function ta(e){const a=b("Login dan koneksi akun");a.append(l("Google \xB7 Masuk ke NXA","Google meminta izin Gmail dan Drive saat masuk."),C(w?"Buka login Google di Chat":"Buka Chat produksi untuk login Google",w?"#chat":x+"/#chat"),l("Login GitHub dan email","Belum ada alur login yang terverifikasi untuk dashboard ini. Status integrasi GitHub tidak sama dengan login NXA."));const t=s.registry.integrations?.result?.data,d=b("Google Workspace dan GitHub"),i=(n,k)=>U(n).find(f=>k.includes(f.code));for(const n of"GitHub:github,Google Workspace:google-workspace|google_workspace".split(",")){const[k,f]=n.split(":"),g=i(t?.connectors,f.split("|"));d.append(l(k,g?.status?"Catatan konektor: "+g.status+" \xB7 "+I(g.at):"Belum ada status koneksi yang terbaca."))}d.append(c("Status dari registri, bukan pengujian OAuth baru. Kotak masuk dan file tidak dibaca."));const p = b("Media sosial");
+function ta(e){
+  const a=b("Tahap 1 · Login Akun NXA");
+  a.append(
+    l("Google · Masuk ke NXA","Masuk lewat Chat NXA untuk mengaktifkan sesi Owner serta izin baca Gmail & Drive."),
+    C(w?"Buka login Google di Chat":"Buka Chat produksi untuk login Google",w?"#chat":x+"/#chat"),
+    l("GitHub & Email lain","Status integrasi GitHub memakai konektor API terpisah dari login akun dashboard.")
+  );
+  const t=s.registry.integrations?.result?.data;
+  const d=b("Tahap 2 · Registri Workspace & GitHub");
+  const i=(n,k)=>U(n).find(f=>k.includes(f.code));
+  for(const n of"GitHub:github,Google Workspace:google-workspace|google_workspace".split(",")){
+    const[k,f]=n.split(":"),g=i(t?.connectors,f.split("|"));
+    d.append(l(k,g?.status?"Terhubung ("+g.status+") · "+I(g.at):"Belum terhubung di registri."));
+  }
+  d.append(c("Status dibaca dari registri konektor NXA."));
+  const p = b("Tahap 3 · Media Sosial (Koneksi → Verifikasi → Percakapan)");
+  p.append(c("Alur per platform: (1) Hubungkan akun atau simpan token akses ke Vault → (2) Verifikasi status / webhook → (3) Pantau percakapan masuk."));
   const platforms = [
     ["Telegram", "telegram"],
     ["Instagram", "instagram"],
@@ -362,21 +386,30 @@ function ta(e){const a=b("Login dan koneksi akun");a.append(l("Google \xB7 Masuk
   ];
   for (const [name, platform, alias] of platforms) {
     const record = i(t?.social, [platform, alias].filter(Boolean));
-    const row = l(name, record?.status
-      ? "Catatan akun: " + record.status + (record.at ? " · Uji tercatat " + I(record.at) : "")
-      : "Belum ada akun terverifikasi di panel ini.", true);
+    const isActive = record?.status === "ACTIVE" || record?.status === "CONNECTED";
+    const statusText = isActive
+      ? "Terhubung (" + record.status + ")" + (record.at ? " · Uji tercatat " + I(record.at) : "")
+      : record?.status
+        ? "Status: " + record.status + (record.at ? " · " + I(record.at) : "")
+        : (platform === "telegram"
+            ? "Belum tersinkron · Klik 1. Hubungkan / Cek Akun Telegram untuk verifikasi."
+            : "Belum terhubung · Klik 1. Masukkan Token Akses terlebih dahulu.");
+    const row = l(name, statusText, true);
     const actions = u("div", undefined, "links");
-    const button = A(platform === "telegram" ? "Hubungkan akun Telegram" : "Masukkan token akses",
+    const button = A(platform === "telegram" ? "1. Hubungkan / Cek Akun Telegram" : "1. Masukkan Token Akses",
       () => platform === "telegram" ? openTelegramAccount(button) : openSocialCredentials(button, platform, name));
     button.disabled = !w || !h();
-    const inbox = A("Lihat percakapan " + name, () => openSocialInbox(inbox, platform, name));
+    const inbox = A("2. Lihat Percakapan " + name, () => openSocialInbox(inbox, platform, name));
     inbox.disabled = !w || !h();
-    actions.append(inbox, button);
+    actions.append(button, inbox);
     row.append(actions);
     p.append(row);
   }
   if (!w || !h()) p.append(c(w ? "Masuk melalui Chat NXA untuk membuka Vault." : "Vault tersedia pada dashboard produksi."));
-  p.append(c("Penyimpanan kredensial tersedia melalui Vault. Login akun, verifikasi sambungan, dan pengiriman merupakan langkah terpisah."));
-  const r=b("API Key AI (Utama & Cadangan)"),o=A("Kelola API Key AI (Utama & Cadangan)",n=>E(n));o.disabled=!h(),r.append(c("Simpan API key Google Gemini (utama) serta cadangan Groq, DeepSeek, OpenAI, Anthropic, dan OpenRouter secara terenkripsi."),o),h()||r.append(c(w?"Login Google di Chat untuk membuka Vault.":"Input dinonaktifkan di preview."));const m=u("div",void 0,"grid g2");m.append(B(),r,d,p,a),e.append(m)}function j(){const e=b("Rilis worker produksi"),a=u("div",void 0,"links");return a.append(C("Lihat commit rilis",y.releaseUrl),C("Bukti uji produksi #65",y.smokeUrl)),e.append(l("Konfigurasi produksi \xB7 "+y.sha,"Uji rilis tercatat "+K(y.verifiedAt)+". Ini catatan rilis, bukan status worker saat ini."),a),e}function na(e,a){const t=u("div",void 0,"grid g2"),d=b("Batas Gemini Free Tier"),i=J(),p=u("div",void 0,"links");p.append(C("Bukti uji kuota di staging",y.quotaTestUrl)),d.append(l("Gemini 3.5 Flash-Lite \xB7 US$0","Maksimal 6 panggilan per run dan 40 per hari. Kuota harian direset pukul 00.00 WIB. Jika batas tercapai, worker berhenti tanpa fallback berbayar."),l("Reservasi hari ini",i?i.reserved+" / 40 \xB7 Tersisa "+i.remaining+" slot \xB7 Reset "+I(i.reset_at):"Belum terbaca. Angka kosong bukan berarti kuota belum dipakai."),c("Angka ini menghitung reservasi, termasuk permintaan provider yang gagal. Ini bukan tagihan atau jumlah respons sukses."),p);const r=b("Audit Supabase"),o=b("Aturan operasional");r.append(l("Worker hanya bisa menambah dan membaca log","INSERT dan SELECT diizinkan. UPDATE, DELETE, dan TRUNCATE ditolak pada tabel jejak audit.")),t.append(d,r),o.append(l("Boleh otomatis","Pembuatan agen/skill/workflow/dev goal untuk Owner, riset publik, build/test repo lab, serta Draft PR di bawah guard STOP & isolasi."),l("Kendali Owner & infrastruktur","Kontrol Master/Emergency STOP, antrean persetujuan Owner, RLS terisolasi Supabase, batas 12/12 fungsi Vercel Hobby, dan Cloudflare cron aktif."),l("Di luar lingkup NXA","Kas, HRD, ASNET, ADDR, dan PT Adi Sanggoro tidak boleh diakses atau digabung.")),e.append(j(),t,$(a),o)}function ia(){const e=b("Peluang untuk dipush");if(e.append(c("Draf untuk ditinjau; tidak menjalankan build, outreach, atau deploy.")),s.opp.state==="login"||s.opp.state==="preview")e.append(c(s.opp.state==="login"?"Masuk melalui Chat NXA untuk membaca draf.":"Data produksi hanya tersedia pada domain NXA."));else if(s.opp.state==="error")e.append(c("Draf belum dapat dimuat. Gunakan Muat ulang untuk mencoba lagi."));else if(s.opp.state!=="ready")e.append(c("Memuat draf peluang\u2026"));else if(!s.opp.items.length)e.append(c(s.opp.omitted?"Belum ada draf yang memenuhi verifikasi sumber.":"Belum ada draf peluang tersimpan di produksi."));else{for(const a of s.opp.items){if(a?.status!=="DRAFT"||!Number.isInteger(a.score?.value)||!a.score?.dimensions||!Array.isArray(a.evidence_sources))continue;const t=l(a.topic,a.problem,!0),d=u("p",void 0,"opp-badge");d.append(D("0 0 24 24",["M4 5h16v14H4zM8 12h8"],"opp-icon"),document.createTextNode("DRAFT \xB7 "+(a.requires_validation===!0?"Perlu validasi":a.score.label)+" \xB7 "+a.score.value+"/100")),t.append(d);const i=V(a),p=Object.hasOwn(reviewPaths,i?.status)?i.status:"UNREVIEWED",r=u("p",void 0,"opp-review-badge");r.append(D("0 0 24 24",[reviewPaths[p]],"opp-icon"),u("span","Review: "+W(i))),t.append(r,v("Calon pembeli:",a.target_buyer)),t.append(v("Rincian skor:",Object.entries(X).map(([n,k])=>k+" "+a.score.dimensions[n].points+"/25").join(" \xB7 ")),v("Alasan:",a.score.ranking_reason),v("Langkah berikutnya:",a.next_action),v("Kriteria berhenti:",a.kill_criteria));const o=A("Riwayat dan sumber ("+a.evidence_sources.length+")",n=>F(a,n,detailCtx));o.dataset.opportunityId=a.id,o.setAttribute("aria-haspopup","dialog");const m=u("div",void 0,"links");m.append(o),z()&&m.append(A("Jadikan Dev Goal",n=>q(n,`[Peluang: ${a.topic}] ${a.next_action}
+  const r=b("Tahap 1 · API Key AI (Utama & Cadangan)"),o=A("Kelola API Key AI (Utama & Cadangan)",n=>E(n));o.disabled=!h(),r.append(c("Simpan API key Google Gemini (utama) serta cadangan Groq, DeepSeek, OpenAI, Anthropic, dan OpenRouter secara terenkripsi."),o),h()||r.append(c(w?"Login Google di Chat untuk membuka Vault.":"Input dinonaktifkan di preview."));
+  const m=u("div",void 0,"grid g2");
+  m.append(a,r,B(),d,p);
+  e.append(m);
+}function j(){const e=b("Rilis worker produksi"),a=u("div",void 0,"links");return a.append(C("Lihat commit rilis",y.releaseUrl),C("Bukti uji produksi #65",y.smokeUrl)),e.append(l("Konfigurasi produksi \xB7 "+y.sha,"Uji rilis tercatat "+K(y.verifiedAt)+". Ini catatan rilis, bukan status worker saat ini."),a),e}function na(e,a){const t=u("div",void 0,"grid g2"),d=b("Batas Gemini Free Tier"),i=J(),p=u("div",void 0,"links");p.append(C("Bukti uji kuota di staging",y.quotaTestUrl)),d.append(l("Gemini 3.5 Flash-Lite \xB7 US$0","Maksimal 6 panggilan per run dan 40 per hari. Kuota harian direset pukul 00.00 WIB. Jika batas tercapai, worker berhenti tanpa fallback berbayar."),l("Reservasi hari ini",i?i.reserved+" / 40 \xB7 Tersisa "+i.remaining+" slot \xB7 Reset "+I(i.reset_at):"Belum terbaca. Angka kosong bukan berarti kuota belum dipakai."),c("Angka ini menghitung reservasi, termasuk permintaan provider yang gagal. Ini bukan tagihan atau jumlah respons sukses."),p);const r=b("Audit Supabase"),o=b("Aturan operasional");r.append(l("Worker hanya bisa menambah dan membaca log","INSERT dan SELECT diizinkan. UPDATE, DELETE, dan TRUNCATE ditolak pada tabel jejak audit.")),t.append(d,r),o.append(l("Boleh otomatis","Pembuatan agen/skill/workflow/dev goal untuk Owner, riset publik, build/test repo lab, serta Draft PR di bawah guard STOP & isolasi."),l("Kendali Owner & infrastruktur","Kontrol Master/Emergency STOP, antrean persetujuan Owner, RLS terisolasi Supabase, batas 12/12 fungsi Vercel Hobby, dan Cloudflare cron aktif."),l("Di luar lingkup NXA","Kas, HRD, ASNET, ADDR, dan PT Adi Sanggoro tidak boleh diakses atau digabung.")),e.append(j(),t,$(a),o)}function ia(){const e=b("Peluang untuk dipush");if(e.append(c("Draf untuk ditinjau; tidak menjalankan build, outreach, atau deploy.")),s.opp.state==="login"||s.opp.state==="preview")e.append(c(s.opp.state==="login"?"Masuk melalui Chat NXA untuk membaca draf.":"Data produksi hanya tersedia pada domain NXA."));else if(s.opp.state==="error")e.append(c("Draf belum dapat dimuat. Gunakan Muat ulang untuk mencoba lagi."));else if(s.opp.state!=="ready")e.append(c("Memuat draf peluang\u2026"));else if(!s.opp.items.length)e.append(c(s.opp.omitted?"Belum ada draf yang memenuhi verifikasi sumber.":"Belum ada draf peluang tersimpan di produksi."));else{for(const a of s.opp.items){if(a?.status!=="DRAFT"||!Number.isInteger(a.score?.value)||!a.score?.dimensions||!Array.isArray(a.evidence_sources))continue;const t=l(a.topic,a.problem,!0),d=u("p",void 0,"opp-badge");d.append(D("0 0 24 24",["M4 5h16v14H4zM8 12h8"],"opp-icon"),document.createTextNode("DRAFT \xB7 "+(a.requires_validation===!0?"Perlu validasi":a.score.label)+" \xB7 "+a.score.value+"/100")),t.append(d);const i=V(a),p=Object.hasOwn(reviewPaths,i?.status)?i.status:"UNREVIEWED",r=u("p",void 0,"opp-review-badge");r.append(D("0 0 24 24",[reviewPaths[p]],"opp-icon"),u("span","Review: "+W(i))),t.append(r,v("Calon pembeli:",a.target_buyer)),t.append(v("Rincian skor:",Object.entries(X).map(([n,k])=>k+" "+a.score.dimensions[n].points+"/25").join(" \xB7 ")),v("Alasan:",a.score.ranking_reason),v("Langkah berikutnya:",a.next_action),v("Kriteria berhenti:",a.kill_criteria));const o=A("Riwayat dan sumber ("+a.evidence_sources.length+")",n=>F(a,n,detailCtx));o.dataset.opportunityId=a.id,o.setAttribute("aria-haspopup","dialog");const m=u("div",void 0,"links");m.append(o),z()&&m.append(A("Jadikan Dev Goal",n=>q(n,`[Peluang: ${a.topic}] ${a.next_action}
 Masalah: ${a.problem}
 Target pembeli: ${a.target_buyer}`))),t.append(m),e.append(t)}s.opp.omitted&&e.append(c("Sebagian draf disembunyikan karena tidak memenuhi pemeriksaan."))}return e}Object.assign(P,{addVaultDialog:E,workspaceControls:B,finishWorkspace:ea,hasWorkspacePending:T,integrationsCards:ta,releaseCard:j,governanceCards:na,opportunityPanel:ia})})();
