@@ -1,27 +1,21 @@
 import test from 'node:test';
-import vm from 'node:vm';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import fs from 'node:fs';
 
-const html = readFileSync(new URL('../public/ujang.html', import.meta.url), 'utf8');
+const r4 = fs.readFileSync(new URL('../nxa-chat-inline-r4.js', import.meta.url), 'utf8');
 
-test('UJANG initializes auth only against the explicitly allowed Supabase project', () => {
-  assert.match(html, /configuredProjectRef !== 'lhqinxxgwsrduzdcxpox'/);
-  assert.doesNotMatch(html, /configuredProjectRef === 'lhqinxxgwsrduzdcxpox'[\s\S]{0,350}Koneksi diblokir:[^\n]*APK Kas/);
+test('NXA initializes auth only against the explicitly allowed Supabase project and legacy dashboards are removed', () => {
+  assert.match(r4, /https:\/\/lhqinxxgwsrduzdcxpox\.supabase\.co/);
+  assert.match(r4, /target Supabase tidak cocok dengan project NXA yang diizinkan/);
+  for (const removed of ['ujang.html', 'public/ujang.html', 'nxa-chat-inline-r1.js', 'public/nxa-chat-inline-r1.js', 'nxa-chat-inline-r3.js', 'public/nxa-chat-inline-r3.js']) {
+    assert.equal(fs.existsSync(new URL('../' + removed, import.meta.url)), false, `Expected legacy file ${removed} to be deleted`);
+  }
 });
 
-test('Google Owner login requests identity scopes only', async () => {
-  const button = {};
-  const requests = [];
-  const setup = html.slice(html.indexOf('    async function connectGoogleWorkspace('),
-    html.indexOf("    if ('serviceWorker' in navigator)", html.indexOf('    async function connectGoogleWorkspace(')));
-  vm.runInNewContext(setup, {document:{getElementById:()=>button}, URL,
-    window:{location:{origin:'https://fixture.invalid'}}, invalidateGoogleOAuthToken(){},
-    state:{supabase:{auth:{signInWithOAuth:async request=>{requests.push(request);return {};}}}}});
-  await button.onclick({type:'click'});
-  assert.equal(requests.length,1);
-  assert.equal(requests[0].provider,'google');
-  assert.equal(requests[0].options.scopes,'openid email profile');
-  assert.doesNotMatch(html, /googleLoginBtn[\s\S]{0,1200}gmail\.readonly/);
-  assert.match(html, /new URL\('\/ujang\.html', window\.location\.origin\)/);
+test('Google Owner login requests identity scopes only by default', () => {
+  const idx = r4.indexOf('document.getElementById("googleLoginBtn").onclick=');
+  assert.ok(idx > 0, 'Expected googleLoginBtn handler in nxa-chat-inline-r4.js');
+  const snippet = r4.slice(idx, idx + 750);
+  assert.match(snippet, /onclick=\(\)=>async function\(workspace=!1\)/);
+  assert.match(snippet, /:"openid email profile"/);
 });

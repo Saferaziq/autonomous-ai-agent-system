@@ -8,7 +8,7 @@ const NXA_REPOS = new Map([
 ]);
 const API_ROOT = 'https://api.github.com';
 const BLOCKED_SEGMENT = /(?:^|[._-])(?:kas|kasir|hrd|asnet|addr|adi[._-]+sanggoro|payroll|secrets?|credentials?)(?:$|[._-])/i;
-const ROOT_FILES = new Set(['ujang.html', 'manifest-ujang.json', 'vercel.json', 'wrangler.toml']);
+const ROOT_FILES = new Set(['nxa-autonomous.html', 'manifest-ujang.json', 'vercel.json', 'wrangler.toml']);
 const READ_DIRS = ['api/', 'lib/ujang/', 'worker/', 'cloudflare/', 'tests/'];
 
 function safePath(path) {

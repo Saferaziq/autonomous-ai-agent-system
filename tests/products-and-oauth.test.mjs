@@ -9,10 +9,13 @@ const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const ownerId = '11111111-2222-4333-8444-555555555555';
 const base = { sbUrl: 'https://lhqinxxgwsrduzdcxpox.supabase.co', sbAnon: 'anon', bearer: 'tok' };
 
-test('Gmail & Drive OAuth callback stays on live NXA dashboard via .vercelignore + vercel.json rewrite', () => {
+test('Gmail & Drive OAuth callback stays on live NXA dashboard with legacy dashboards deleted', () => {
+  for (const deleted of ['ujang.html', 'public/ujang.html', 'nxa-chat-inline-r1.js', 'public/nxa-chat-inline-r1.js', 'nxa-chat-inline-r3.js', 'public/nxa-chat-inline-r3.js']) {
+    assert.equal(fs.existsSync(new URL('../' + deleted, import.meta.url)), false, `Legacy file ${deleted} must not exist`);
+  }
   const ignore = read('.vercelignore');
-  for (const legacyHtml of ['ujang.html', 'public/ujang.html', 'hrd.html', 'public/hrd.html', 'index.html', 'public/index.html']) {
-    assert.match(ignore, new RegExp(`^${legacyHtml.replace('.', '\\.')}$`, 'm'));
+  for (const isolatedHtml of ['hrd.html', 'public/hrd.html', 'index.html', 'public/index.html']) {
+    assert.match(ignore, new RegExp(`^${isolatedHtml.replace('.', '\\.')}$`, 'm'));
   }
   const vercelCfg = JSON.parse(read('vercel.json'));
   const ujangRewrite = vercelCfg.rewrites.find(r => r.source === '/ujang.html');
