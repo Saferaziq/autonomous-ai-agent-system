@@ -88,3 +88,17 @@ test('public page reader returns bounded evidence and rejects a redirect to a pr
  await assert.rejects(readPublicPage('https://nexaflow-kas.vercel.app/',{resolveHost,request}),/URL_BLOCKED/);
  assert.deepEqual(hosts,['example.com','example.com']);
 });
+
+test('ISP fallback labels reviewed official references separately from live results', async () => {
+ const { searchPublicSources } = await import('../lib/ujang/search-sources.js');
+ const originalFetch = globalThis.fetch;
+ globalThis.fetch = async () => new Response('', {status:503});
+ try {
+  const result = await searchPublicSources('layanan pelanggan dan tiket gangguan untuk ISP kecil Indonesia');
+  assert.equal(result.status,'RESULTS_FOUND');
+  assert.equal(result.results.length,2);
+  assert.ok(result.results.every(item => item.category==='reviewed_official_reference' &&
+   item.source_kind==='reference' && /belum terverifikasi/.test(item.snippet)));
+  assert.equal((await searchPublicSources('kerajinan tanah liat')).status,'EMPTY');
+ } finally { globalThis.fetch=originalFetch; }
+});
