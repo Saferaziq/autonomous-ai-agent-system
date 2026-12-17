@@ -1,4 +1,127 @@
-(()=>{"use strict";const L=window.__nxaBoot,M=window.__nxaOps,P=window.__nxaCore,s=window.__nxaState,{LIVE:x,isLive:w,node:u,link:C,glyph:D,timestampWib:I,copy:v,card:b,empty:c,details:l,time:K,records:U,oppLabels:X,canonicalReview:V,reviewText:W,showOpportunityDetail:F,CW:oa,GOV_RELEASE:y}=L,{sessionInfo:z,session:h,mkBtn:A,fld:H,controlsCard:$,openCreateDevGoalDialog:q}=M,{quotaSnapshot:J,localFetch:Y}=P;function E(e){const a=h();if(!a)return;const t=u("dialog",void 0,"opp-dialog");t.setAttribute("aria-labelledby","vault-heading");const d=u("h3","Simpan API key Chat NXA");d.id="vault-heading";const i=A("Tutup",()=>t.close()),p=c("Key disimpan terenkripsi melalui Vault. Menyimpan key mengganti key Gemini Chat sebelumnya. Tidak mengubah key atau kuota worker cloud."),r=u("form",void 0,"vault-form"),o=Object.assign(u("input"),{type:"password",required:!0,maxLength:256,autocomplete:"off",spellcheck:!1}),m=u("button","Simpan ke Vault","btn");m.type="submit";const n=u("p");n.setAttribute("role","status");let k=!1;r.append(H("Gemini API key",o),m,n),r.onsubmit=async f=>{if(f.preventDefault(),k||a!==h()||!w){o.value="",n.textContent="Sesi belum tersedia. Masuk ulang lewat Chat NXA.";return}const g=o.value.trim();if(!/^AIza[A-Za-z0-9_-]{25,100}$/.test(g)){n.textContent="Format Gemini API key tidak valid.";return}o.value="",k=m.disabled=o.disabled=i.disabled=!0,n.textContent="Menyimpan ke Vault\u2026";const O=await Y("/api/connectors",a,AbortSignal.timeout(12e3),{action:"vault_save",secret_key:"GEMINI_API_KEY",label:"Gemini Chat NXA",category:"AI_PROVIDER",value:g});if(k=m.disabled=o.disabled=i.disabled=!1,a!==h()){t.close();return}n.textContent=O?.ok===!0&&O.secret_key==="GEMINI_API_KEY"?"Disimpan terenkripsi. Koneksi provider belum diuji.":"Penyimpanan belum terkonfirmasi. Periksa sesi dan konfigurasi Vault."},t.addEventListener("cancel",f=>{k&&f.preventDefault()}),t.addEventListener("close",()=>{o.value="",t.remove(),e.isConnected&&e.focus()},{once:!0}),t.append(d,p,r,i),document.body.append(t),t.showModal(),o.focus()}const _="nxa.workspace.pending",N={gmail:"Gmail",drive:"Google Drive"},S={},G=new URLSearchParams(location.hash.slice(1)),R=new URLSearchParams(location.search),Q=G.get("provider_token")||"",Z=G.has("access_token")||G.has("provider_token")||R.has("code")||G.has("error")||R.has("error"),T=()=>{try{return!!sessionStorage.getItem(_)}catch{return!1}},aa=["/ujang.html","/","/nxa-autonomous.html"].includes(location.pathname)&&(Z||T());function B(){const e=b("Sambungkan akun Google");e.append(l("Gmail dan Google Drive","Pilih layanan, lalu setujui izin di layar resmi Google. Gmail baca-saja; Drive hanya metadata. NXA tidak mengirim email atau mengakses isi file untuk tes sambungan."));const a=u("div",void 0,"workspace-actions"),t=u("p",void 0,"empty");t.setAttribute("role","status");for(const[d,i]of Object.entries(N)){const p=A("Sambungkan "+i,async()=>{if(!(!h()||p.disabled)){for(const r of a.children)r.disabled=!0;t.textContent="Membuka persetujuan Google untuk "+i+"\u2026";try{if(await s.loadChat(),!window.NXAWorkspaceBridge)throw new Error("BRIDGE_UNAVAILABLE");await window.NXAWorkspaceBridge.connect(d)}catch{t.textContent="Belum bisa membuka Google. Pastikan sesi NXA masih aktif, lalu coba lagi.";for(const r of a.children)r.disabled=!h()}}});p.disabled=!h(),a.append(p),S[d]&&e.append(l(i,S[d]))}return e.append(a,t),h()||e.append(c(w?"Masuk ke Chat NXA untuk menyambungkan akun.":"Tombol OAuth nonaktif di preview; sambungan hanya tersedia di domain produksi.")),e}async function ea(){if(!w)return;let e=null;try{const t=sessionStorage.getItem(_);t&&(e=JSON.parse(t))}catch{}if(!aa&&!e)return;if(e)try{sessionStorage.removeItem(_)}catch{}if(!e||!Object.hasOwn(N,e?.service)||!Number.isFinite(e.at)||Date.now()-e.at>6e5||Date.now()<e.at||typeof e.owner!="string"){if(location.pathname==="/ujang.html")try{await s.loadChat(),await new Promise(t=>setTimeout(t,900)),history.replaceState(null,"","/#chat")}catch{}return}s.route="integrations",s.show();let a="UNCONFIRMED";try{await s.loadChat(),a=await window.NXAWorkspaceBridge?.complete({...e,providerToken:Q})||a}catch{}S[e.service]=a==="VERIFIED"?"Terhubung & tercatat AKTIF di registri konektor NXA.":a==="PERMISSION_REQUIRED"?"Izin Google belum dicentang. Klik Sambungkan ulang dan centang izin baca.":"Izin belum terkonfirmasi. Coba sambungkan ulang dan cek persetujuan Google.";try{history.replaceState(null,"","/#integrations")}catch{location.hash="integrations"}s.route="integrations",await Promise.allSettled([loadRegistry(!0),loadLiveOps(!0)]),s.show()}
+(()=>{"use strict";const L=window.__nxaBoot,M=window.__nxaOps,P=window.__nxaCore,s=window.__nxaState,{LIVE:x,isLive:w,node:u,link:C,glyph:D,timestampWib:I,copy:v,card:b,empty:c,details:l,time:K,records:U,oppLabels:X,canonicalReview:V,reviewText:W,showOpportunityDetail:F,CW:oa,GOV_RELEASE:y}=L,{sessionInfo:z,session:h,mkBtn:A,fld:H,controlsCard:$,openCreateDevGoalDialog:q}=M,{quotaSnapshot:J,localFetch:Y}=P;function E(e){const a=h();if(!a)return;const t=u("dialog",void 0,"opp-dialog");t.setAttribute("aria-labelledby","vault-heading");const d=u("h3","Simpan API key Chat NXA");d.id="vault-heading";const i=A("Tutup",()=>t.close()),p=c("Key disimpan terenkripsi melalui Vault. Menyimpan key mengganti key Gemini Chat sebelumnya. Tidak mengubah key atau kuota worker cloud."),r=u("form",void 0,"vault-form"),o=Object.assign(u("input"),{type:"password",required:!0,maxLength:256,autocomplete:"off",spellcheck:!1}),m=u("button","Simpan ke Vault","btn");m.type="submit";const n=u("p");n.setAttribute("role","status");let k=!1;r.append(H("Gemini API key",o),m,n),r.onsubmit=async f=>{if(f.preventDefault(),k||a!==h()||!w){o.value="",n.textContent="Sesi belum tersedia. Masuk ulang lewat Chat NXA.";return}const g=o.value.trim();if(!/^AIza[A-Za-z0-9_-]{25,100}$/.test(g)){n.textContent="Format Gemini API key tidak valid.";return}o.value="",k=m.disabled=o.disabled=i.disabled=!0,n.textContent="Menyimpan ke Vault\u2026";const O=await Y("/api/connectors",a,AbortSignal.timeout(12e3),{action:"vault_save",secret_key:"GEMINI_API_KEY",label:"Gemini Chat NXA",category:"AI_PROVIDER",value:g});if(k=m.disabled=o.disabled=i.disabled=!1,a!==h()){t.close();return}n.textContent=O?.ok===!0&&O.secret_key==="GEMINI_API_KEY"?"Disimpan terenkripsi. Koneksi provider belum diuji.":"Penyimpanan belum terkonfirmasi. Periksa sesi dan konfigurasi Vault."},t.addEventListener("cancel",f=>{k&&f.preventDefault()}),t.addEventListener("close",()=>{o.value="",t.remove(),e.isConnected&&e.focus()},{once:!0}),t.append(d,p,r,i),document.body.append(t),t.showModal(),o.focus()}const _="nxa.workspace.pending",N={gmail:"Gmail",drive:"Google Drive"},S={},G=new URLSearchParams(location.hash.slice(1)),R=new URLSearchParams(location.search),Q=G.get("provider_token")||"",Z=G.has("access_token")||G.has("provider_token")||R.has("code")||G.has("error")||R.has("error"),T=()=>{try{return!!sessionStorage.getItem(_)}catch{return!1}},aa=["/ujang.html","/","/nxa-autonomous.html"].includes(location.pathname)&&(Z||T());
+async function readIntegration(kind, id) {
+  await s.loadChat();
+  if (!window.NXAIntegrationInbox) throw Error("INTEGRATION_UNAVAILABLE");
+  return window.NXAIntegrationInbox.read(kind, id);
+}
+
+const integrationError = error => ({
+  OWNER_REQUIRED: "Masuk dengan akun Google Owner untuk melihat data.",
+  GOOGLE_REAUTH_REQUIRED: "Izin Google belum tersedia atau sesi Google berakhir. Masuk kembali dengan Google dan setujui izin.",
+  GOOGLE_UNAVAILABLE: "Google belum merespons. Coba lagi.",
+  SOCIAL_UNAVAILABLE: "Percakapan belum bisa dibaca. Coba lagi."
+})[error?.message] || "Data belum bisa dibaca. Coba lagi.";
+
+function integrationDialog(trigger, title) {
+  const dialog = u("dialog", undefined, "opp-dialog");
+  const label = u("h3", title);
+  label.id = "integration-inbox-title";
+  dialog.setAttribute("aria-labelledby", label.id);
+  const status = u("p");
+  status.setAttribute("role", "status");
+  const content = u("div");
+  dialog.append(label, A("Tutup", () => dialog.close()), status, content);
+  dialog.addEventListener("close", () => {
+    dialog.remove();
+    if (trigger.isConnected) trigger.focus();
+  }, { once: true });
+  document.body.append(dialog);
+  dialog.showModal();
+  let sequence = 0;
+  return (fetchItems, render) => {
+    const request = ++sequence;
+    const session = h();
+    content.replaceChildren();
+    status.textContent = "Memuat…";
+    return Promise.resolve().then(fetchItems).then(items => {
+      if (!dialog.open || request !== sequence) return;
+      if (h() !== session) return dialog.close();
+      status.textContent = "";
+      render(items, content);
+    }).catch(error => {
+      if (dialog.open && request === sequence) status.textContent = integrationError(error);
+    });
+  };
+}
+
+function openGmailInbox(trigger) {
+  const load = integrationDialog(trigger, "Email masuk");
+  const header = (message, name) => message?.payload?.headers?.find(item => item.name.toLowerCase() === name)?.value;
+  function showList(important) {
+    return load(() => readIntegration("gmail-list", important), (threads, content) => {
+      content.append(A(important ? "Semua email masuk" : "Email penting dan bisnis", () => showList(!important)));
+      if (!threads.length) content.append(c("Tidak ada email pada tampilan ini."));
+      for (const thread of threads) {
+        const subject = header(thread.latest, "subject") || "Percakapan email";
+        const preview = thread.latest?.snippet || thread.snippet || "";
+        const item = l(subject, preview, true);
+        item.append(A("Buka percakapan email", () => showThread(thread.id, important)));
+        content.append(item);
+      }
+    });
+  }
+  function showThread(id, important) {
+    return load(() => readIntegration("gmail-thread", id), (thread, content) => {
+      content.append(A("Kembali ke email masuk", () => showList(important)));
+      for (const message of thread.messages || []) {
+        const subject = header(message, "subject") || "Email";
+        const sender = header(message, "from");
+        content.append(l(subject, [sender, message.plainText || message.snippet].filter(Boolean).join(" · "), true));
+      }
+    });
+  }
+  return showList(true);
+}
+
+function openSocialInbox(trigger, platform, name) {
+  const load = integrationDialog(trigger, "Percakapan " + name);
+  const showList = () => load(() => readIntegration("social-list", { platform }), (threads, content) => {
+    if (!threads.length) content.append(c("Belum ada percakapan " + name + " yang tercatat di NXA."));
+    for (const thread of threads) {
+      const contact = thread.contact_name || "Kontak";
+      const row = l(contact, thread.last_message_preview || "Pratinjau belum tersedia.", true);
+      row.append(A("Buka percakapan", () => load(() => readIntegration("social-thread", { platform, id: thread.id }), (messages, detail) => {
+        detail.append(A("Kembali ke daftar percakapan", showList));
+        if (!messages.length) detail.append(c("Belum ada pesan tersimpan."));
+        for (const message of [...messages].reverse()) {
+          const direction = String(message.direction || "").toLowerCase();
+          detail.append(l(direction === "outbound" ? "Pesan keluar" : direction === "inbound" ? contact : "Pesan",
+            message.body || "Pesan tanpa teks.", true));
+        }
+      })));
+      content.append(row);
+    }
+  });
+  return showList();
+}
+
+let googleConnectionCheck;
+function B() {
+  const card = b("Gmail dan Google Drive");
+  const session = h();
+  const gmail = A("Buka email masuk", () => openGmailInbox(gmail));
+  gmail.disabled = true;
+  const status = u("p", session ? "Memeriksa izin Google…" : "Masuk dengan Google untuk membuka Gmail dan Drive.", "empty");
+  status.setAttribute("role", "status");
+  card.append(status, gmail, C(session ? "Buka Chat NXA" : "Masuk dengan Google", "#chat"));
+  if (w && session) {
+    const now = Date.now();
+    if (googleConnectionCheck?.session !== session || now - googleConnectionCheck.at > 30000) {
+      googleConnectionCheck = { session, at: now, result: readIntegration("google-status") };
+    }
+    googleConnectionCheck.result.then(([mail, drive]) => {
+      if (h() !== session) return;
+      const summary = entry => entry.connected
+        ? "Terhubung" + (entry.email ? " · " + entry.email : "")
+        : integrationError({ message: entry.error });
+      status.textContent = "";
+      status.append(u("span", "Gmail: " + summary(mail)), u("br"), u("span", "Google Drive: " + summary(drive)));
+      gmail.disabled = !mail.connected;
+    }).catch(error => { if (h() === session) status.textContent = integrationError(error); });
+  }
+  return card;
+}
+async function ea(){if(!w)return;let e=null;try{const t=sessionStorage.getItem(_);t&&(e=JSON.parse(t))}catch{}if(!aa&&!e)return;if(e)try{sessionStorage.removeItem(_)}catch{}if(!e||!Object.hasOwn(N,e?.service)||!Number.isFinite(e.at)||Date.now()-e.at>6e5||Date.now()<e.at||typeof e.owner!="string"){if(location.pathname==="/ujang.html")try{await s.loadChat(),await new Promise(t=>setTimeout(t,900)),history.replaceState(null,"","/#chat")}catch{}return}s.route="integrations",s.show();let a="UNCONFIRMED";try{await s.loadChat(),a=await window.NXAWorkspaceBridge?.complete({...e,providerToken:Q})||a}catch{}S[e.service]=a==="VERIFIED"?"Terhubung & tercatat AKTIF di registri konektor NXA.":a==="PERMISSION_REQUIRED"?"Izin Google belum dicentang. Klik Sambungkan ulang dan centang izin baca.":"Izin belum terkonfirmasi. Coba sambungkan ulang dan cek persetujuan Google.";try{history.replaceState(null,"","/#integrations")}catch{location.hash="integrations"}s.route="integrations",await Promise.allSettled([loadRegistry(!0),loadLiveOps(!0)]),s.show()}
 const socialCredentialFields = {
   telegram: [["api_id", "Telegram API ID"], ["api_hash", "Telegram API hash"]],
   discord: [["token", "Token bot Discord"]],
@@ -80,7 +203,7 @@ function openSocialCredentials(trigger, platform, name) {
   fields[0][1].focus();
 }
 
-function ta(e){const a=b("Login dan koneksi akun");a.append(l("Google \xB7 Masuk ke NXA","Gunakan tombol Google yang sudah ada di Chat. Login ini tidak memberi akses Gmail atau Drive."),C(w?"Buka login Google di Chat":"Buka Chat produksi untuk login Google",w?"#chat":x+"/#chat"),l("Login GitHub dan email","Belum ada alur login yang terverifikasi untuk dashboard ini. Status integrasi GitHub tidak sama dengan login NXA."));const t=s.registry.integrations?.result?.data,d=b("Google Workspace dan GitHub"),i=(n,k)=>U(n).find(f=>k.includes(f.code));for(const n of"GitHub:github,Gmail:gmail,Google Drive:drive|google-drive|google_drive,Google Workspace:google-workspace|google_workspace".split(",")){const[k,f]=n.split(":"),g=i(t?.connectors,f.split("|"));d.append(l(k,g?.status?"Catatan konektor: "+g.status+" \xB7 "+I(g.at):"Belum ada status koneksi yang terbaca."))}d.append(c("Status dari registri, bukan pengujian OAuth baru. Kotak masuk dan file tidak dibaca."));const p = b("Media sosial");
+function ta(e){const a=b("Login dan koneksi akun");a.append(l("Google \xB7 Masuk ke NXA","Google meminta izin Gmail dan Drive saat masuk."),C(w?"Buka login Google di Chat":"Buka Chat produksi untuk login Google",w?"#chat":x+"/#chat"),l("Login GitHub dan email","Belum ada alur login yang terverifikasi untuk dashboard ini. Status integrasi GitHub tidak sama dengan login NXA."));const t=s.registry.integrations?.result?.data,d=b("Google Workspace dan GitHub"),i=(n,k)=>U(n).find(f=>k.includes(f.code));for(const n of"GitHub:github,Google Workspace:google-workspace|google_workspace".split(",")){const[k,f]=n.split(":"),g=i(t?.connectors,f.split("|"));d.append(l(k,g?.status?"Catatan konektor: "+g.status+" \xB7 "+I(g.at):"Belum ada status koneksi yang terbaca."))}d.append(c("Status dari registri, bukan pengujian OAuth baru. Kotak masuk dan file tidak dibaca."));const p = b("Media sosial");
   const platforms = [
     ["Telegram", "telegram"],
     ["Instagram", "instagram"],
@@ -100,7 +223,9 @@ function ta(e){const a=b("Login dan koneksi akun");a.append(l("Google \xB7 Masuk
     const button = A(platform === "telegram" ? "Masukkan API ID dan API hash" : "Masukkan token akses",
       () => openSocialCredentials(button, platform, name));
     button.disabled = !w || !h();
-    actions.append(button);
+    const inbox = A("Lihat percakapan " + name, () => openSocialInbox(inbox, platform, name));
+    inbox.disabled = !w || !h();
+    actions.append(inbox, button);
     row.append(actions);
     p.append(row);
   }
