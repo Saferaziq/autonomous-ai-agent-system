@@ -133,6 +133,62 @@ export default async function handler(req, res) {
       return res.status(200).json({ok:true,status:'GATEWAY_KEY_SAVED'});
     }
 
+
+    if (action === 'social_credentials_save') {
+      res.setHeader('Cache-Control', 'no-store');
+      if (req.method !== 'POST') return res.status(405).json({ ok: false, status: 'METHOD_NOT_ALLOWED' });
+
+      const platforms = {
+        telegram: 'Telegram',
+        instagram: 'Instagram',
+        facebook: 'Facebook',
+        linkedin: 'LinkedIn',
+        tiktok: 'TikTok',
+        whatsapp_business: 'WhatsApp Business',
+        discord: 'Discord',
+        google_business_profile: 'Google Business Profile'
+      };
+      const { platform, credentials } = body;
+      if (typeof platform !== 'string' || !Object.hasOwn(platforms, platform)) {
+        return res.status(400).json({ ok: false, status: 'SOCIAL_PLATFORM_INVALID' });
+      }
+
+      let value;
+      if (platform === 'telegram') {
+        const { api_id, api_hash } = credentials || {};
+        if (typeof api_id !== 'string' || !/^[1-9][0-9]{0,9}$/.test(api_id) || Number(api_id) > 2147483647 ||
+            typeof api_hash !== 'string' || !/^[a-f0-9]{32}$/i.test(api_hash)) {
+          return res.status(400).json({ ok: false, status: 'SOCIAL_CREDENTIALS_INVALID' });
+        }
+        value = JSON.stringify({ api_id: Number(api_id), api_hash });
+      } else {
+        const token = credentials?.token;
+        if (typeof token !== 'string' || !/^[!-~]{8,4096}$/.test(token)) {
+          return res.status(400).json({ ok: false, status: 'SOCIAL_CREDENTIALS_INVALID' });
+        }
+        value = token;
+      }
+
+      let sealed;
+      try { sealed = encryptSecret(value); }
+      catch { return res.status(503).json({ ok: false, status: 'SOCIAL_VAULT_NOT_CONFIGURED' }); }
+      const saved = await fetch(`${sbUrl}/rest/v1/ujang_secrets_vault?on_conflict=owner_id,secret_key`, {
+        method: 'POST',
+        headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify({
+          owner_id: user.id,
+          secret_key: 'NXA_SOCIAL_' + platform.toUpperCase(),
+          category: 'SOCIAL',
+          label: platforms[platform],
+          ...sealed,
+          masked_hint: '••••••',
+          updated_at: new Date().toISOString()
+        })
+      });
+      if (!saved.ok) return res.status(503).json({ ok: false, status: 'SOCIAL_VAULT_WRITE_FAILED' });
+      return res.status(200).json({ ok: true, status: 'SOCIAL_CREDENTIALS_SAVED' });
+    }
+
     if (action === 'vault_list') {
       const r = await fetch(
         `${sbUrl}/rest/v1/ujang_secrets_vault?select=id,secret_key,category,label,masked_hint,updated_at&owner_id=eq.${encodeURIComponent(user.id)}&order=updated_at.desc`,
@@ -146,6 +202,7 @@ export default async function handler(req, res) {
     if (action === 'vault_save') {
       const secretKey = String(body.secret_key || '').trim().toUpperCase().replace(/[^A-Z0-9_]/g, '_');
       const plain = String(body.value || '').trim();
+      if (secretKey.startsWith('NXA_SOCIAL_')) return res.status(403).json({ ok: false, status: 'USE_SOCIAL_CREDENTIALS_PANEL' });
       if (secretKey === UJANG_GATEWAY_SECRET) return res.status(403).json({ok:false,status:'USE_GATEWAY_KEY_PANEL'});
       if (['TELEGRAM_USER_ACCOUNT','TELEGRAM_BOT_TOKEN','TELEGRAM_CHANNEL_ID','TELEGRAM_WEBHOOK_SECRET'].includes(secretKey))
         return res.status(403).json({ok:false,status:'USE_TELEGRAM_ACCOUNT_PANEL'});
