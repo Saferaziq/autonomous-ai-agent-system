@@ -12,41 +12,53 @@
   t.setAttribute("aria-labelledby","vault-heading");
   const d=u("h3","Vault API Key AI (Utama & Cadangan)");d.id="vault-heading";
   const i=A("Tutup",()=>t.close());
-  const p=c("Key disimpan terenkripsi melalui Vault. Jika provider utama error 503/limit, NXA otomatis failover ke provider cadangan yang sudah terpasang.");
-  const listBox=u("div",void 0,"vault-saved-list");
-  listBox.textContent="Memuat status key tersimpan\u2026";
+  const p=c("Isi satu atau beberapa API key sekaligus lalu klik Simpan. Kosongkan kolom yang tidak ingin diubah. Key disimpan terenkripsi untuk auto-failover.");
+  const r=u("form",void 0,"vault-form");
+  const rows=[];
+  for(const sp of specs){
+    const inp=Object.assign(u("input"),{type:"password",maxLength:256,autocomplete:"off",spellcheck:!1,placeholder:sp.hint+" (opsional)"});
+    const badge=u("small","Memuat status\u2026");
+    const fldEl=H(sp.label,inp);
+    fldEl.append(badge);
+    r.append(fldEl);
+    rows.push({sp,inp,badge});
+  }
   const loadSaved=async()=>{
     const res=await Y("/api/connectors",a,AbortSignal.timeout(8e3),{action:"vault_list"});
     if(a!==h()||!t.isConnected)return;
-    if(!res?.ok||!Array.isArray(res.secrets)){listBox.textContent="Status key belum terbaca.";return}
-    const aiRows=res.secrets.filter(x=>specs.some(sp=>sp.key===x.secret_key)||x.category==="AI_PROVIDER");
-    listBox.textContent=aiRows.length
-      ?"Tersimpan: "+aiRows.map(x=>x.secret_key+(x.masked_hint?" ("+x.masked_hint+")":"")).join(" · ")
-      :"Belum ada API key provider AI tersimpan di Vault.";
+    if(!res?.ok||!Array.isArray(res.secrets)){for(const row of rows)row.badge.textContent="Status belum terbaca.";return}
+    for(const row of rows){
+      const found=res.secrets.find(x=>x.secret_key===row.sp.key);
+      row.badge.textContent=found?"Tersimpan: "+(found.masked_hint||"aktif"):"Belum tersimpan";
+    }
   };
-  const r=u("form",void 0,"vault-form");
-  const sel=u("select");
-  for(const sp of specs){const opt=u("option",sp.label);opt.value=sp.key;sel.append(opt)}
-  const o=Object.assign(u("input"),{type:"password",required:!0,maxLength:256,autocomplete:"off",spellcheck:!1,placeholder:"AIza..."});
-  sel.onchange=()=>{const sp=specs.find(x=>x.key===sel.value);o.placeholder=sp?sp.hint:"API key";};
-  const m=u("button","Simpan ke Vault","btn");m.type="submit";
+  const m=u("button","Simpan Semua yang Diisi","btn");m.type="submit";
   const n=u("p");n.setAttribute("role","status");
   let k=!1;
-  r.append(H("Provider AI",sel),H("API Key",o),m,n);
+  r.append(m,n);
   r.onsubmit=async f=>{
-    if(f.preventDefault(),k||a!==h()||!w){o.value="",n.textContent="Sesi belum tersedia. Masuk ulang lewat Chat NXA.";return}
-    const sp=specs.find(x=>x.key===sel.value)||specs[0];
-    const g=o.value.trim();
-    if(!sp.re.test(g)){n.textContent="Format "+sp.key+" tidak valid (harus diawali "+sp.hint+").";return}
-    o.value="",k=sel.disabled=m.disabled=o.disabled=i.disabled=!0,n.textContent="Menyimpan "+sp.key+" ke Vault\u2026";
-    const O=await Y("/api/connectors",a,AbortSignal.timeout(12e3),{action:"vault_save",secret_key:sp.key,label:sp.label,category:"AI_PROVIDER",value:g});
-    if(k=sel.disabled=m.disabled=o.disabled=i.disabled=!1,a!==h()){t.close();return}
-    if(O?.ok===!0&&O.secret_key===sp.key){n.textContent=sp.key+" disimpan terenkripsi ("+(O.masked_hint||"OK")+"). Siap dipakai failover.";void loadSaved()}
-    else{n.textContent=O?.reason||"Penyimpanan belum terkonfirmasi. Periksa sesi dan konfigurasi Vault."}
+    if(f.preventDefault(),k||a!==h()||!w){n.textContent="Sesi belum tersedia. Masuk ulang lewat Chat NXA.";return}
+    const filled=rows.map(row=>({...row,val:row.inp.value.trim()})).filter(x=>x.val.length>0);
+    if(!filled.length){n.textContent="Isi minimal 1 kolom API key terlebih dahulu.";return}
+    for(const item of filled){
+      if(!item.sp.re.test(item.val)){n.textContent="Format "+item.sp.key+" tidak valid (harus diawali "+item.sp.hint+").";return}
+    }
+    k=m.disabled=i.disabled=!0;for(const row of rows)row.inp.disabled=!0;
+    n.textContent="Menyimpan "+filled.length+" API key ke Vault\u2026";
+    const savedKeys=[],failedMsgs=[];
+    for(const item of filled){
+      const O=await Y("/api/connectors",a,AbortSignal.timeout(12e3),{action:"vault_save",secret_key:item.sp.key,label:item.sp.label,category:"AI_PROVIDER",value:item.val});
+      if(a!==h()){t.close();return}
+      if(O?.ok===!0&&O.secret_key===item.sp.key){item.inp.value="";savedKeys.push(item.sp.key+(O.masked_hint?" ("+O.masked_hint+")":""))}
+      else{failedMsgs.push(item.sp.key+": "+(O?.reason||"gagal"))}
+    }
+    k=m.disabled=i.disabled=!1;for(const row of rows)row.inp.disabled=!1;
+    n.textContent=(savedKeys.length?"Tersimpan: "+savedKeys.join(", ")+". ":"")+(failedMsgs.length?"Gagal: "+failedMsgs.join("; "):"Siap dipakai auto-failover.");
+    if(savedKeys.length)void loadSaved();
   };
   t.addEventListener("cancel",f=>{k&&f.preventDefault()});
-  t.addEventListener("close",()=>{o.value="",t.remove(),e.isConnected&&e.focus()},{once:!0});
-  t.append(d,p,listBox,r,i);document.body.append(t);t.showModal();void loadSaved();o.focus();
+  t.addEventListener("close",()=>{for(const row of rows)row.inp.value="";t.remove(),e.isConnected&&e.focus()},{once:!0});
+  t.append(d,p,r,i);document.body.append(t);t.showModal();void loadSaved();rows[0].inp.focus();
 }const _="nxa.workspace.pending",N={gmail:"Gmail",drive:"Google Drive"},S={},G=new URLSearchParams(location.hash.slice(1)),R=new URLSearchParams(location.search),Q=G.get("provider_token")||"",Z=G.has("access_token")||G.has("provider_token")||R.has("code")||G.has("error")||R.has("error"),T=()=>{try{return!!sessionStorage.getItem(_)}catch{return!1}},aa=["/ujang.html","/","/nxa-autonomous.html"].includes(location.pathname)&&(Z||T());
 async function readIntegration(kind, id) {
   await s.loadChat();
