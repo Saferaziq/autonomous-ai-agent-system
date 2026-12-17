@@ -99,7 +99,7 @@ async function callSingleMentor(c, ownerId, mentorKey, prompt, systemInstruction
   const selectedProvider = String(providerHint || '').toLowerCase();
   if (keyLower === REMOVED_GATEWAY_TRIAL) throw providerFailure('GATEWAY_MODEL_REMOVED');
 
-  if (selectedProvider === 'openai' || keyLower.startsWith('gpt')) {
+  if (selectedProvider === 'openai' || keyLower.startsWith('gpt') || /^o[134]-/.test(keyLower)) {
     const apiKey = await resolveProviderKey(c, ownerId, 'OPENAI_API_KEY', ['OPENAI_API_KEY', 'openai']);
     if (!apiKey) throw new Error('OPENAI_API_KEY belum terpasang di env maupun ujang_secrets_vault.');
     const r = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -326,7 +326,14 @@ async function handleMultiMentor(req, res, c, user, body) {
     const fullPrompt = `${String(prompt).slice(0, 24000)}${attContext}`;
     const sysPrompt = `Anda adalah mentor arsitek NXA. Jawab akurat, implementable, dan patuhi aturan anti-simulasi: jangan pernah mengklaim status VERIFIED atau FINAL tanpa bukti nyata.${priorityMem}${productCtx}`;
     const activeList = mode === 'SINGLE' ? [mentors[0] || 'gemini-2.5-flash'] : mentors.slice(0, 3);
-    const fallbackChain = ['gemini-2.5-flash', 'llama-3.3-70b-versatile', 'deepseek-flash'];
+    const fallbackChain = [
+      'gemini-2.5-flash',
+      'llama-3.3-70b-versatile',
+      'deepseek-chat',
+      'gpt-4o-mini',
+      'claude-3-5-haiku-latest',
+      'deepseek/deepseek-chat-v3-0324:free'
+    ];
 
     const results = [];
     for (let i = 0; i < activeList.length; i++) {
@@ -517,10 +524,19 @@ export default async function handler(req, res) {
     .join('\n\n');
 
   const preferred = String(body.model || process.env.UJANG_AI_MODEL || '').trim();
-  const baseChain = ['gemini-2.5-flash', 'llama-3.3-70b-versatile', 'deepseek-flash'];
+  const backupModel = String(body.backup_model || '').trim();
+  const baseChain = [
+    'gemini-2.5-flash',
+    'llama-3.3-70b-versatile',
+    'deepseek-chat',
+    'gpt-4o-mini',
+    'claude-3-5-haiku-latest',
+    'deepseek/deepseek-chat-v3-0324:free'
+  ];
+  const ordered = [preferred, backupModel, ...baseChain].filter(Boolean);
   const candidateModels = body.strict_provider
     ? (preferred ? [preferred] : baseChain.slice(0, 1))
-    : (preferred ? [preferred, ...baseChain.filter(m => m !== preferred)] : baseChain);
+    : [...new Set(ordered)];
 
   try {
     const reply = await callWithAutoFallback(c, user.id, candidateModels, convoText, sysInstruction, body.provider || '');

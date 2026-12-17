@@ -38,10 +38,22 @@ test('Gmail & Drive OAuth callback stays on live NXA dashboard with legacy dashb
   assert.equal(patchedR4.includes('belum dapat menyelesaikan'), false, 'Generic chat failure message must not be used');
   assert.match(patchedR4, /Gagal memproses permintaan: " \+ \(rawErrReason \|\|/);
   assert.match(patchedR4, /Tool "\+safeTool\+" gagal/);
+  assert.match(patchedR4, /selectPrimaryModelBtn/);
+  assert.match(patchedR4, /selectBackupModelBtn/);
+  assert.match(patchedR4, /backup_model: state\.aiConfig\.backupModel/);
 
   const core2 = read('nxa-core-2.js');
+  assert.equal(core2, read('public/nxa-core-2.js'));
   assert.match(core2, /initProviderToken|provider_token/);
   assert.match(core2, /replaceState/);
+  for (const k of ['GEMINI_API_KEY', 'GROQ_API_KEY', 'DEEPSEEK_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENROUTER_API_KEY', 'vault_list']) {
+    assert.ok(core2.includes(k), `Expected ${k} in nxa-core-2.js Vault modal`);
+  }
+
+  const apiAi = read('api/ai.js');
+  for (const m of ['gemini-2.5-flash', 'llama-3.3-70b-versatile', 'deepseek-chat', 'gpt-4o-mini', 'claude-3-5-haiku-latest', 'deepseek/deepseek-chat-v3-0324:free', 'backup_model']) {
+    assert.ok(apiAi.includes(m), `Expected ${m} in api/ai.js`);
+  }
 });
 
 test('upsertProduct & syncProducts save structured product offering, sync to agents/skills, and block isolated domains', async () => {
