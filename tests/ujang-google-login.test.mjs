@@ -12,10 +12,12 @@ test('NXA initializes auth only against the explicitly allowed Supabase project 
   }
 });
 
-test('Google Owner login requests identity scopes only by default', () => {
+test('Google Owner login requests read-only Workspace consent in the same sign-in', () => {
   const idx = r4.indexOf('document.getElementById("googleLoginBtn").onclick=');
-  assert.ok(idx > 0, 'Expected googleLoginBtn handler in nxa-chat-inline-r4.js');
-  const snippet = r4.slice(idx, idx + 750);
-  assert.match(snippet, /onclick=\(\)=>async function\(workspace=!1\)/);
-  assert.match(snippet, /:"openid email profile"/);
+  assert.ok(idx > 0);
+  const snippet = r4.slice(idx, r4.indexOf('(window.NXAWorkspaceBridge', idx));
+  assert.match(snippet, /provider: "google"/);
+  assert.match(snippet, /scopes: "openid email profile https:\/\/www\.googleapis\.com\/auth\/gmail\.readonly https:\/\/www\.googleapis\.com\/auth\/drive\.metadata\.readonly"/);
+  assert.match(snippet, /prompt: "select_account consent"/);
+  assert.doesNotMatch(r4, /signInWithPassword\(/);
 });

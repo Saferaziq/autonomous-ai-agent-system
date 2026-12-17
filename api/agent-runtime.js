@@ -248,6 +248,8 @@ export default async function handler(req, res) {
   }
 
   if (action === 'queue_dev_goal') {
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.method !== 'POST') return res.status(405).json({ ok: false, status: 'METHOD_NOT_ALLOWED' });
     const result = await queueDevGoal({
       payload: body, ownerId: user.id,
       ownerRest, writeAuditLog, sbUrl, sbAnon, bearer
