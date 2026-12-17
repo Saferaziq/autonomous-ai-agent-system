@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Readable } from 'node:stream';
 import {readdirSync, readFileSync} from 'node:fs';
 const file=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('special view routes first; normal feed and browser behavior stay on their old handlers',()=>{
@@ -63,3 +64,27 @@ test('NXA dashboard and inline chat runtime align with NXA capabilities and pres
 });
 
 
+
+test('public page reader returns bounded evidence and rejects a redirect to a private address', async () => {
+ const {readPublicPage}=await import('../lib/ujang/browse-route.js');
+ const hosts=[];
+ const resolveHost=async host=>[{address:host==='private.example.com'?'10.0.0.1':'93.184.216.34'}];
+ const request=async (url,address)=>{
+  hosts.push(url.hostname);
+  assert.equal(address,'93.184.216.34');
+  if(url.pathname==='/redirect')return Object.assign(Readable.from([]),{
+   statusCode:302,headers:{location:'https://private.example.com/'}
+  });
+  return Object.assign(Readable.from([Buffer.from('<title>Public page</title><script>hidden()</script><p>Evidence</p>')]),{
+   statusCode:200,headers:{'content-type':'text/html'}
+  });
+ };
+ const result=await readPublicPage('https://example.com/',{resolveHost,request});
+ assert.equal(result.status,'VERIFIED');
+ assert.equal(result.title,'Public page');
+ assert.match(result.text,/Evidence/);
+ assert.doesNotMatch(result.text,/hidden/);
+ await assert.rejects(readPublicPage('https://example.com/redirect',{resolveHost,request}),/URL_BLOCKED/);
+ await assert.rejects(readPublicPage('https://nexaflow-kas.vercel.app/',{resolveHost,request}),/URL_BLOCKED/);
+ assert.deepEqual(hosts,['example.com','example.com']);
+});
