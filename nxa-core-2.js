@@ -221,7 +221,11 @@ function openTelegramAccount(trigger) {
     PASSWORD_REQUIRED:"Masukkan sandi 2FA, lalu verifikasi kembali.",
     GROUP_MEMBERSHIP_VERIFIED:"Keanggotaan grup terverifikasi",
     TELEGRAM_LOGIN_EXPIRED:"Login kedaluwarsa. Minta kode baru.",
-    TELEGRAM_SESSION_EXISTS:"Sesi akun atau permintaan login sudah ada. Cek status untuk melanjutkan."};
+    TELEGRAM_SESSION_EXISTS:"Sesi akun atau permintaan login sudah ada. Gunakan Cek koneksi.",
+    TELEGRAM_ACCOUNT_NOT_VERIFIED:"Sesi tersimpan, tetapi Telegram belum memverifikasi akun.",
+    TELEGRAM_SESSION_EXPIRED:"Sesi ditolak Telegram karena kedaluwarsa.",
+    TELEGRAM_VAULT_READ_FAILED:"Sesi belum dapat dibaca. Jangan putuskan akun.",
+    TELEGRAM_ACCOUNT_SERVICE_UNAVAILABLE:"Layanan akun Telegram belum tersedia. Coba Cek koneksi kembali."};
   let busy = false;
   let disconnectArmed = false;
   const close = A("Tutup",()=>dialog.close());
@@ -240,10 +244,15 @@ function openTelegramAccount(trigger) {
     busy = true;
     status.textContent = "Memeriksa Telegram…";
     try {
-      const result = await Y("/api/social-inbox?action=telegram_account",session,AbortSignal.timeout(25000),body);
+      const response = await fetch("/api/social-inbox?action=telegram_account", {
+        method:"POST", headers:{Authorization:"Bearer "+session,"Content-Type":"application/json"},
+        body:JSON.stringify(body), credentials:"same-origin", redirect:"error", cache:"no-store",
+        signal:AbortSignal.timeout(25000)
+      });
+      const result = await response.json().catch(()=>null);
       if (session !== h() || !dialog.open) return;
-      const info = result?.title || (result?.username ? "@" + result.username : "");
-      status.textContent = (labels[result?.status] || result?.status || "Permintaan akun belum terkonfirmasi.") + (info ? " · " + info : "");
+      const info = response.ok && result?.status === "CONNECTED" && typeof result.username === "string" ? "@" + result.username : "";
+      status.textContent = (Object.hasOwn(labels,result?.status) ? labels[result.status] : (response.ok ? "Status Telegram belum terbaca." : "Cek Telegram gagal (HTTP " + response.status + ").")) + (info ? " · " + info : "");
       if (action === "begin" && result?.ok) {
         fields.api_hash.value = "";
         fields.phone.value = "";
