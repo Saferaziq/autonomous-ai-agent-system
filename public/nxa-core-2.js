@@ -133,6 +133,76 @@ const socialCredentialFields = {
   google_business_profile: [["token", "OAuth access token Google Business Profile"]]
 };
 
+function openTelegramAccount(trigger) {
+  const session = h();
+  if (!w || !session) return;
+  const dialog = u("dialog", undefined, "opp-dialog");
+  const heading = u("h3", "Hubungkan akun Telegram");
+  heading.id = "telegram-account-heading";
+  dialog.setAttribute("aria-labelledby", heading.id);
+  const form = u("form", undefined, "vault-form");
+  form.onsubmit = event => event.preventDefault();
+  const fields = {};
+  for (const [key, label, type, length] of [
+    ["api_id","API ID","text",10], ["api_hash","API hash","password",32],
+    ["phone","Nomor Telegram (+kode negara)","tel",16], ["code","Kode login Telegram","password",10],
+    ["password","Sandi 2FA (jika diminta)","password",256], ["group","Username supergroup publik","text",33]
+  ]) {
+    const input = Object.assign(u("input"), {type,maxLength:length,autocomplete:"off",spellcheck:false});
+    if (key === "api_id" || key === "code") input.inputMode = "numeric";
+    fields[key] = input;
+    form.append(H(label,input));
+  }
+  const status = u("p");
+  status.setAttribute("role","status");
+  const labels = {CONNECTED:"Akun Telegram terverifikasi",DISCONNECTED:"Akun belum terhubung.",
+    CODE_REQUIRED:"Masukkan kode yang dikirim Telegram, lalu verifikasi.",
+    PASSWORD_REQUIRED:"Masukkan sandi 2FA, lalu verifikasi kembali.",
+    GROUP_MEMBERSHIP_VERIFIED:"Keanggotaan grup terverifikasi",
+    TELEGRAM_LOGIN_EXPIRED:"Login kedaluwarsa. Minta kode baru.",
+    TELEGRAM_SESSION_EXISTS:"Sesi akun atau permintaan login sudah ada. Cek status untuk melanjutkan."};
+  let busy = false;
+  const close = A("Tutup",()=>dialog.close());
+  const actions = u("div",undefined,"links");
+  async function call(action) {
+    if (busy || session !== h()) return;
+    if (action === "disconnect" && !window.confirm("Cabut sesi Telegram yang dipakai NXA?")) return;
+    const keys = {begin:["api_id","api_hash","phone"],complete:["code","password"],group_status:["group"]};
+    const body = {account_action:action};
+    for (const key of keys[action] || []) body[key] = fields[key].value;
+    busy = true;
+    status.textContent = "Memeriksa Telegram…";
+    try {
+      const result = await Y("/api/social-inbox?action=telegram_account",session,AbortSignal.timeout(25000),body);
+      if (session !== h() || !dialog.open) return;
+      const info = result?.title || (result?.username ? "@" + result.username : "");
+      status.textContent = (labels[result?.status] || result?.status || "Permintaan akun belum terkonfirmasi.") + (info ? " · " + info : "");
+      if (action === "begin" && result?.ok) {
+        fields.api_hash.value = "";
+        fields.phone.value = "";
+      }
+    } catch {
+      if (dialog.open) status.textContent = "Permintaan Telegram gagal. Periksa sesi NXA.";
+    } finally {
+      fields.code.value = "";
+      fields.password.value = "";
+      busy = false;
+    }
+  }
+  for (const [action, label] of [["begin","Minta kode"],["complete","Verifikasi login"],["status","Cek koneksi"],
+    ["group_status","Cek keanggotaan grup"],["cancel","Batalkan login"],["disconnect","Putuskan akun"]]) {
+    const button = A(label,()=>call(action));
+    button.type = "button";
+    actions.append(button);
+  }
+  form.append(actions,status);
+  dialog.addEventListener("close",()=>{form.reset();dialog.remove();if(trigger.isConnected) trigger.focus();},{once:true});
+  dialog.append(heading,c("Gunakan API ID dan API hash dari my.telegram.org. Masukkan kode Telegram dan sandi 2FA hanya di panel ini."),form,close);
+  document.body.append(dialog);
+  dialog.showModal();
+  void call("status");
+}
+
 function openSocialCredentials(trigger, platform, name) {
   const session = h();
   if (!w || !session) return;
@@ -220,8 +290,8 @@ function ta(e){const a=b("Login dan koneksi akun");a.append(l("Google \xB7 Masuk
       ? "Catatan akun: " + record.status + (record.at ? " · Uji tercatat " + I(record.at) : "")
       : "Belum ada akun terverifikasi di panel ini.", true);
     const actions = u("div", undefined, "links");
-    const button = A(platform === "telegram" ? "Masukkan API ID dan API hash" : "Masukkan token akses",
-      () => openSocialCredentials(button, platform, name));
+    const button = A(platform === "telegram" ? "Hubungkan akun Telegram" : "Masukkan token akses",
+      () => platform === "telegram" ? openTelegramAccount(button) : openSocialCredentials(button, platform, name));
     button.disabled = !w || !h();
     const inbox = A("Lihat percakapan " + name, () => openSocialInbox(inbox, platform, name));
     inbox.disabled = !w || !h();
