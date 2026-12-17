@@ -264,12 +264,13 @@ window.NXAIntegrationInbox = Object.freeze({
         throw Error("OWNER_REQUIRED");
     };
     await stillOwner();
-    const google = async (url) => {
+    const google = async (url, timeout = 10000) => {
       const token = initial.provider_token || state.googleToken;
       if (!token) throw Error("GOOGLE_REAUTH_REQUIRED");
       const result = await fetch(url, { headers: { Authorization: "Bearer " + token },
-        cache: "no-store", redirect: "error", signal });
+        cache: "no-store", redirect: "error", signal: AbortSignal.timeout(timeout) });
       if (result.status === 401 || result.status === 403) throw Error("GOOGLE_REAUTH_REQUIRED");
+      if (result.status === 429) throw Error("GOOGLE_RATE_LIMITED");
       if (!result.ok) throw Error("GOOGLE_UNAVAILABLE");
       return result.json();
     };
@@ -298,7 +299,7 @@ window.NXAIntegrationInbox = Object.freeze({
         query.append("metadataHeaders", "From");
         query.append("metadataHeaders", "Subject");
       }
-      const thread = await google(gmail + "threads/" + id + "?" + query);
+      const thread = await google(gmail + "threads/" + encodeURIComponent(id) + "?" + query, preview ? 3500 : 10000);
       if (preview) return thread.messages?.at(-1);
       return { messages: (thread.messages || []).slice(-50).map(message => ({
         snippet: message.snippet,
@@ -313,12 +314,22 @@ window.NXAIntegrationInbox = Object.freeze({
         ? { connected: true, email: service.value.emailAddress || service.value.user?.emailAddress }
         : { connected: false, error: service.reason.message });
     } else if (kind === "gmail-list") {
-      const filter = id ? "in:inbox {is:important subject:penawaran subject:invoice subject:proyek subject:proposal subject:quotation subject:meeting subject:order}" : "in:inbox";
-      const list = await google(gmail + "threads?" + new URLSearchParams({ q: filter, maxResults: "15" }));
-      const threads = (list.threads || []).filter(thread => validGmailId(thread.id));
-      result = await Promise.all(threads.map(async thread => ({
-        ...thread, latest: await readThread(thread.id, true).catch(() => null)
-      })));
+      const params = new URLSearchParams({maxResults:"12",fields:"threads(id,snippet),nextPageToken"});
+      params.append("labelIds","INBOX");
+      if (id === true) params.append("labelIds","IMPORTANT");
+      const list = await google(gmail + "threads?" + params);
+      const threads = (Array.isArray(list.threads) ? list.threads : []).filter(thread => validGmailId(thread?.id)).slice(0,12);
+      // Show the list even if Gmail cannot return some previews; avoid a burst of 12 concurrent calls.
+      result = threads.map(thread => ({id:thread.id,snippet:thread.snippet,latest:null}));
+      let index = 0;
+      await Promise.all(Array.from({length:Math.min(3,result.length)}, async () => {
+        let slot;
+        while ((slot = index++) < result.length) {
+          const row = result[slot];
+          try { row.latest = await readThread(row.id, true); }
+          catch (error) { if (error?.message === "GOOGLE_REAUTH_REQUIRED") throw error; }
+        }
+      }));
     } else if (kind === "gmail-thread" && validGmailId(id)) {
       result = await readThread(id);
     } else if (kind === "social-list" || kind === "social-thread") {

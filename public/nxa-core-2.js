@@ -69,11 +69,12 @@ async function readIntegration(kind, id) {
 const integrationError = error => ({
   OWNER_REQUIRED: "Masuk dengan akun Google Owner untuk melihat data.",
   GOOGLE_REAUTH_REQUIRED: "Izin Google belum tersedia atau sesi Google berakhir. Masuk kembali dengan Google dan setujui izin.",
-  GOOGLE_UNAVAILABLE: "Google belum merespons. Coba lagi.",
+  GOOGLE_UNAVAILABLE: "Google belum merespons. Coba lagi atau buka Gmail langsung.",
+  GOOGLE_RATE_LIMITED: "Gmail sedang membatasi permintaan. Coba lagi sebentar.",
   SOCIAL_UNAVAILABLE: "Percakapan belum bisa dibaca. Coba lagi."
 })[error?.message] || "Data belum bisa dibaca. Coba lagi.";
 
-function integrationDialog(trigger, title) {
+function integrationDialog(trigger, title, fallback = null) {
   const dialog = u("dialog", undefined, "opp-dialog");
   const label = u("h3", title);
   label.id = "integration-inbox-title";
@@ -81,7 +82,9 @@ function integrationDialog(trigger, title) {
   const status = u("p");
   status.setAttribute("role", "status");
   const content = u("div");
-  dialog.append(label, A("Tutup", () => dialog.close()), status, content);
+  dialog.append(label, A("Tutup", () => dialog.close()));
+  if (fallback) dialog.append(fallback);
+  dialog.append(status, content);
   dialog.addEventListener("close", () => {
     dialog.remove();
     if (trigger.isConnected) trigger.focus();
@@ -106,11 +109,11 @@ function integrationDialog(trigger, title) {
 }
 
 function openGmailInbox(trigger) {
-  const load = integrationDialog(trigger, "Email masuk");
-  const header = (message, name) => message?.payload?.headers?.find(item => item.name.toLowerCase() === name)?.value;
+  const load = integrationDialog(trigger, "Email masuk", C("Buka Gmail langsung", "https://mail.google.com/mail/u/0/#inbox"));
+  const header = (message, name) => message?.payload?.headers?.find(item => typeof item?.name === "string" && item.name.toLowerCase() === name)?.value;
   function showList(important) {
     return load(() => readIntegration("gmail-list", important), (threads, content) => {
-      content.append(A(important ? "Semua email masuk" : "Email penting dan bisnis", () => showList(!important)));
+      content.append(A(important ? "Semua email masuk" : "Email penting", () => showList(!important)));
       if (!threads.length) content.append(c("Tidak ada email pada tampilan ini."));
       for (const thread of threads) {
         const subject = header(thread.latest, "subject") || "Percakapan email";
@@ -131,7 +134,7 @@ function openGmailInbox(trigger) {
       }
     });
   }
-  return showList(true);
+  return showList(false);
 }
 
 function openSocialInbox(trigger, platform, name) {
