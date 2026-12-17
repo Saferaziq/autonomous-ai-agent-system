@@ -200,8 +200,37 @@ test("createSkill and queueDevGoal write Owner-scoped records and audit", async 
 
   assert.equal(s.statusCode, 200);
   assert.equal(s.body.status, "VERIFIED");
-  assert.equal(g.statusCode, 200);
-  assert.equal(g.body.status, "VERIFIED");
+  assert.equal(g.statusCode, 201);
+  assert.equal(g.body.status, "QUEUED");
+  assert.equal(g.body.goal_id, g.body.devGoal.id);
+  assert.equal(g.body.auditRecorded, true);
   assert.deepEqual(tables, ["ujang_skills", "nxa_dev_goals"]);
 });
 
+
+test("concurrent dev goal submissions reuse the owner's persisted ID", async () => {
+  const rows = new Map();
+  let audits = 0;
+  const ownerRest = async ({ method, query, body }) => {
+    if (method === "POST") {
+      assert.equal(query, "on_conflict=id");
+      if (rows.has(body.id)) return { ok: true, status: 201, data: [] };
+      rows.set(body.id, body);
+      return { ok: true, status: 201, data: [body] };
+    }
+    const filters = new URLSearchParams(query);
+    assert.equal(filters.get("owner_id"), "eq." + ownerId);
+    const row = rows.get(filters.get("id").slice(3));
+    return { ok: true, status: 200, data: row ? [row] : [] };
+  };
+  const args = { ...base, ownerId, payload: { goal: "Validate NXA runtime", checks: ["python-test"] },
+    ownerRest, writeAuditLog: async () => { audits++; return { ok: true }; } };
+  const [first, second] = await Promise.all([queueDevGoal(args), queueDevGoal(args)]);
+  assert.equal(first.body.goal_id, second.body.goal_id);
+  assert.deepEqual([first.statusCode, second.statusCode].sort(), [200, 201]);
+  assert.equal(rows.size, 1);
+  assert.equal(audits, 1);
+  const unknown = await queueDevGoal({ ...args, ownerRest: async () => ({ ok: true, status: 201, data: [{ status: "QUEUED" }] }) });
+  assert.equal(unknown.body.status, "QUEUE_RECEIPT_UNVERIFIED");
+  assert.equal(unknown.body.ok, false);
+});
