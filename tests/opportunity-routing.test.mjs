@@ -102,3 +102,37 @@ test('ISP fallback labels reviewed official references separately from live resu
   assert.equal((await searchPublicSources('kerajinan tanah liat')).status,'EMPTY');
  } finally { globalThis.fetch=originalFetch; }
 });
+
+test('chat retries transient AI inference only, and stops after two attempts to recover', async () => {
+ const vm = await import('node:vm');
+ const source = file('nxa-chat-inline-r4.js');
+ const begin = source.indexOf('async function requestNxaAi(');
+ const end = source.indexOf('async function runRawAiOnce(', begin);
+ assert.ok(begin >= 0 && end > begin);
+ const retry = vm.runInNewContext(source.slice(begin, end) + '\nrequestNxaAi', { AbortSignal });
+ const unavailable = {ok:false,status:502,json:async()=>({
+   ok:false,retryable:true,failure_code:'PROVIDER_UNAVAILABLE',fallback_unconfigured:true
+ })};
+ let count=0;
+ const progress=[];
+ const options={
+   request: async()=>++count < 3 ? unavailable : {ok:true,status:200,json:async()=>({ok:true,text:'ready'})},
+   pause: async()=>{},
+   progress: attempt=>progress.push(attempt)
+ };
+ assert.equal((await retry({},'test-token',options)).text,'ready');
+ assert.deepEqual(progress,[1,2]);
+ count=0;
+ await assert.rejects(retry({},'test-token',{...options,request:async()=>{count++;return unavailable;}}),
+   error=>error.code==='PROVIDER_UNAVAILABLE' && /2 percobaan ulang/.test(error.message));
+ assert.equal(count,3);
+ count=0;
+ await assert.rejects(retry({},'test-token',{...options,request:async()=>{count++;return {ok:false,status:403,json:async()=>({status:'BLOCKED'})};}}),
+   error=>error.code==='CHAT_BLOCKED');
+ assert.equal(count,1);
+ count=0;
+ let allowed=true;
+ await assert.rejects(retry({},'test-token',{...options,current:()=>allowed,pause:async()=>{allowed=false;},
+   request:async()=>{count++;return unavailable;}}), error=>error.code==='CHAT_BLOCKED');
+ assert.equal(count,1);
+});
