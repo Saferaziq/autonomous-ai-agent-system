@@ -192,7 +192,7 @@ test("createAgent, createSkill, and queueDevGoal block isolated domains before a
 
 test("createSkill and queueDevGoal write Owner-scoped records and audit", async () => {
   const tables = [];
-  const ownerRest = async args => { tables.push(args.table); return { ok: true, status: 201, data: [{ id: "rec-1", ...args.body }] }; };
+  const ownerRest = async args => { tables.push(args.table); if (args.method === "GET") return { ok: true, data: [] }; return { ok: true, status: 201, data: [{ id: "rec-1", ...args.body }] }; };
   const writeAuditLog = async () => ({ ok: true });
 
   const s = await createSkill({ ...base, ownerId, payload: { name: "DDoS Rate Limit Audit", category: "SECURITY_QA" }, ownerRest, writeAuditLog });
@@ -202,6 +202,6 @@ test("createSkill and queueDevGoal write Owner-scoped records and audit", async 
   assert.equal(s.body.status, "VERIFIED");
   assert.equal(g.statusCode, 200);
   assert.equal(g.body.status, "VERIFIED");
-  assert.deepEqual(tables, ["ujang_skills", "nxa_dev_goals"]);
+  assert.deepEqual(tables, ["ujang_skills", "nxa_dev_goals", "nxa_dev_goals"]);
 });
 
