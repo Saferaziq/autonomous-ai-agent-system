@@ -169,7 +169,7 @@ test("createAgent inserts Owner-scoped agent into ujang_agents and audits", asyn
   assert.equal(result.body.status, "VERIFIED");
   assert.equal(calls[0].table, "ujang_agents");
   assert.equal(calls[0].body.owner_id, ownerId);
-  assert.equal(calls[0].body.status, "ACTIVE");
+  assert.equal(calls[0].body.status, "STANDBY");
   assert.equal(audits[0].eventType, "RUNTIME_CREATE_AGENT");
   assert.equal(classifyRisk("create_agent").requireApproval, false);
   assert.equal(classifyRisk("transfer_ownership").requireApproval, true);

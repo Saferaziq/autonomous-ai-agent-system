@@ -34,6 +34,10 @@ test('Gmail & Drive OAuth callback stays on live NXA dashboard with legacy dashb
   assert.match(patchedR4, /product_catalog_summary/);
   assert.match(patchedR4, /upsert_product/);
   assert.match(patchedR4, /sync_products/);
+  assert.equal(read('nxa-chat-inline-r4.js'), read('public/nxa-chat-inline-r4.js'));
+  assert.equal(patchedR4.includes('belum dapat menyelesaikan'), false, 'Generic chat failure message must not be used');
+  assert.match(patchedR4, /Gagal memproses permintaan: " \+ \(rawErrReason \|\|/);
+  assert.match(patchedR4, /Tool "\+safeTool\+" gagal/);
 
   const core2 = read('nxa-core-2.js');
   assert.match(core2, /initProviderToken|provider_token/);

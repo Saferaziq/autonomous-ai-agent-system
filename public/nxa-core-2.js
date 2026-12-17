@@ -162,11 +162,17 @@ function openTelegramAccount(trigger) {
     TELEGRAM_LOGIN_EXPIRED:"Login kedaluwarsa. Minta kode baru.",
     TELEGRAM_SESSION_EXISTS:"Sesi akun atau permintaan login sudah ada. Cek status untuk melanjutkan."};
   let busy = false;
+  let disconnectArmed = false;
   const close = A("Tutup",()=>dialog.close());
   const actions = u("div",undefined,"links");
   async function call(action) {
     if (busy || session !== h()) return;
-    if (action === "disconnect" && !window.confirm("Cabut sesi Telegram yang dipakai NXA?")) return;
+    if (action === "disconnect" && !disconnectArmed) {
+      disconnectArmed = true;
+      status.textContent = "Klik Cabut Sesi sekali lagi untuk konfirmasi mencabut sesi Telegram NXA.";
+      return;
+    }
+    disconnectArmed = false;
     const keys = {begin:["api_id","api_hash","phone"],complete:["code","password"],group_status:["group"]};
     const body = {account_action:action};
     for (const key of keys[action] || []) body[key] = fields[key].value;
