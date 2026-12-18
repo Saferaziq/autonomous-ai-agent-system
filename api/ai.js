@@ -52,6 +52,8 @@ async function resolveProviderKey(c, ownerId, envName, vaultKeyNames) {
   return null;
 }
 
+const PRODUCT_MARKETING_POLICY = "Untuk pemasaran, katalog penawaran aktif milik Owner menentukan produk yang boleh dipasarkan, termasuk NexaFlow Karyawan & HRD jika sudah ditandai sebagai penawaran. Gunakan materi pemasaran yang diberikan Owner atau ada di katalog. Perlindungan proyek HRD dan Kas tetap melarang akses atau perubahan aplikasi, kode, infrastruktur, kredensial, dan data internalnya. Jika produk belum ada di katalog yang dimuat, nyatakan statusnya belum terkonfirmasi dan bantu menyiapkan entri tanpa mengarang harga, fitur, atau tautan. Tetap patuhi persetujuan Owner untuk publikasi dan komunikasi eksternal.";
+
 async function fetchPriorityMemory(c, ownerId) {
   try {
     const rows = await adminFetch(
@@ -324,7 +326,7 @@ async function handleMultiMentor(req, res, c, user, body) {
       ? '\n\nKonteks Lampiran:\n' + attachments.map(a => `--- ${a.name} ---\n${String(a.content || '').slice(0, 6000)}`).join('\n')
       : '';
     const fullPrompt = `${String(prompt).slice(0, 24000)}${attContext}`;
-    const sysPrompt = `Anda adalah mentor arsitek NXA. Jawab akurat, implementable, dan patuhi aturan anti-simulasi: jangan pernah mengklaim status VERIFIED atau FINAL tanpa bukti nyata.${priorityMem}${productCtx}`;
+    const sysPrompt = `Anda adalah mentor arsitek NXA. Jawab akurat, implementable, dan patuhi aturan anti-simulasi: jangan pernah mengklaim status VERIFIED atau FINAL tanpa bukti nyata.${priorityMem}${productCtx}\n\n${PRODUCT_MARKETING_POLICY}`;
     const activeList = mode === 'SINGLE' ? [mentors[0] || 'gemini-2.5-flash'] : mentors.slice(0, 3);
     const fallbackChain = [
       'gemini-2.5-flash',
@@ -517,7 +519,7 @@ export default async function handler(req, res) {
   const sysParts = clean.filter(m => m.role === 'system').map(m => m.content);
   const systemBase = 'Anda adalah NXA, asisten operasional NexaFlow Digital Solution. Nama produk lengkapnya NXA Autonomous OS. Perkenalkan diri sebagai NXA. Patuhi fakta terverifikasi dan larangan simulasi.';
   const chatSystem = sysParts.length ? '\n\n' + sysParts.join('\n') : '';
-  const sysInstruction = systemBase + priorityMem + productCtx + chatSystem;
+  const sysInstruction = [systemBase + priorityMem + productCtx + chatSystem, PRODUCT_MARKETING_POLICY].join('\n\n');
   const convoText = clean
     .filter(m => m.role !== 'system')
     .map(m => `${m.role.toUpperCase()}: ${m.content}`)
