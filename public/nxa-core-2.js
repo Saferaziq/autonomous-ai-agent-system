@@ -529,7 +529,56 @@ function openSocialCredentials(trigger, platform, name) {
     dialog.remove();
     if (trigger.isConnected) trigger.focus();
   }, { once: true });
-  dialog.append(heading, help, form, close);
+  dialog.append(heading, help);
+  if (platform === "instagram") {
+    const call = body => Y("/api/instagram/setup", session, AbortSignal.timeout(18000), body);
+    const note = u("p");
+    note.setAttribute("role","status");
+    const tokenBox = Object.assign(u("input"),{readOnly:true,hidden:true,autocomplete:"off"});
+    const copy = A("Salin token verifikasi", async () => {
+      const result = await call({action:"verify"});
+      if (!dialog.open || session!==h()) return;
+      if (!result?.token) {note.textContent="Token belum tersedia. Periksa sesi Owner dan konfigurasi Vercel.";return}
+      try {
+        await navigator.clipboard.writeText(result.token);
+        note.textContent="Token disalin. Tempel di kolom Verifikasi token di Meta.";
+      } catch {
+        tokenBox.value=result.token; tokenBox.hidden=false; tokenBox.select();
+        note.textContent="Salin token yang dipilih, lalu tempel di Meta.";
+      }
+    });
+    const login = A("Login dengan Instagram",async () => {
+      if(session!==h() || login.disabled) return;
+      const popup=window.open("about:blank","_blank","popup,width=580,height=740");
+      if(!popup){note.textContent="Izinkan pop-up untuk login.";return}
+      login.disabled=true;
+      const start=await call({action:"start"});
+      if(!start?.url || session!==h() || !dialog.open){
+        popup.close(); login.disabled=false;
+        note.textContent=start?.error==="META_APP_SECRET_MISSING"?"META_APP_SECRET belum diatur di Vercel.":"Login belum tersedia. Periksa sesi Owner.";
+        return;
+      }
+      const cleanup=()=>{clearTimeout(timer);window.removeEventListener("message",receive);popup.close();login.disabled=false};
+      async function receive(event){
+        if(event.origin!==location.origin || event.source!==popup || event.data?.type!=="nxa-ig" || event.data.state!==start.state) return;
+        cleanup();
+        if(!event.data.code || session!==h()){note.textContent="Login dibatalkan atau sesi berubah.";return}
+        login.disabled=true;
+        note.textContent="Menyimpan akses Instagram…";
+        const result=await call({action:"exchange",code:event.data.code,state:start.state});
+        login.disabled=false;
+        note.textContent=result?.ok?"Token tersimpan di Vault. Izin akun dan DM belum diuji.":"Login belum terkonfirmasi. Periksa konfigurasi Meta.";
+        if(result?.ok) void P.loadRegistry(true);
+      }
+      const timer=setTimeout(()=>{cleanup();note.textContent="Waktu login habis. Silakan ulangi."},600000);
+      dialog.addEventListener("close",cleanup,{once:true});
+      window.addEventListener("message",receive);
+      popup.location.replace(start.url);
+    });
+    dialog.addEventListener("close",()=>{tokenBox.value=""},{once:true});
+    dialog.append(u("h4","Verifikasi webhook Meta"),u("p",location.origin+"/api/instagram/webhook"),copy,tokenBox,note,login,u("h4","Token akses manual"));
+  }
+  dialog.append(form, close);
   document.body.append(dialog);
   dialog.showModal();
   fields[0][1].focus();

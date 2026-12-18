@@ -1,6 +1,18 @@
 {
   "rewrites": [
     {
+      "source": "/api/instagram/webhook",
+      "destination": "/api/browse?ig_route=webhook"
+    },
+    {
+      "source": "/api/instagram/callback",
+      "destination": "/api/browse?ig_route=callback"
+    },
+    {
+      "source": "/api/instagram/setup",
+      "destination": "/api/browse?ig_route=setup"
+    },
+    {
       "source": "/",
       "destination": "/nxa-autonomous.html"
     },
