@@ -36,7 +36,7 @@ const ANTI_TAKEOVER_PATTERNS = [
 
 const DIVISION_ALLOWED_TOOLS = {
   SALES_CRM: new Set([
-    'web_search', 'browse_url', 'crm_action', 'gmail_list', 'gmail_read',
+    'web_search', 'instagram_market_research', 'browse_url', 'crm_action', 'gmail_list', 'gmail_read',
     'gmail_draft', 'drive_search', 'drive_create', 'drive_read',
     'supabase_query', 'handoff_task', 'update_task', 'save_memory', 'operations_registry', 'marketing_brief', 'isp_outreach_draft', 'lead_pipeline_summary', 'ga4_traffic_summary', 'ujang_task_summary',
     'product_catalog_summary', 'upsert_product', 'sync_products'
@@ -56,7 +56,7 @@ const DIVISION_ALLOWED_TOOLS = {
     'web_search', 'browse_url', 'handoff_task', 'update_task', 'save_memory'
   ]),
   RESEARCH_CORE: new Set([
-    'web_search', 'browse_url', 'drive_search', 'drive_create', 'drive_read',
+    'web_search', 'instagram_market_research', 'browse_url', 'drive_search', 'drive_create', 'drive_read',
     'save_memory', 'supabase_query', 'handoff_task', 'update_task', 'operations_registry', 'ga4_traffic_summary',
     'product_catalog_summary', 'upsert_product', 'sync_products'
   ])
@@ -78,7 +78,7 @@ export function computePayloadHash(action, args = {}) {
   return crypto.createHash('sha256').update(canonical).digest('hex');
 }
 
-const reads = new Set(['connector_status','telegram_inbox_status','supabase_query','web_search','gmail_list','gmail_read','drive_search','drive_read','browse_url','operations_registry','marketing_brief','isp_outreach_draft','lead_pipeline_summary','ujang_task_summary','ujang_flow_status','ga4_traffic_summary','product_catalog_summary']);
+const reads = new Set(['connector_status','telegram_inbox_status','supabase_query','web_search','instagram_market_research','gmail_list','gmail_read','drive_search','drive_read','browse_url','operations_registry','marketing_brief','isp_outreach_draft','lead_pipeline_summary','ujang_task_summary','ujang_flow_status','ga4_traffic_summary','product_catalog_summary']);
 const AUTONOMOUS_NXA_TOOLS = new Set(['create_agent', 'create_skill', 'queue_dev_goal', 'upsert_product', 'sync_products']);
 export function classifyRisk(action, args = {}) {
   const a = String(action || '').trim();
@@ -173,6 +173,13 @@ export default async function handler(req, res) {
   // 2. Division Role-Based Access Control (Tahap 5 Agent Integration)
   if (division !== 'MASTER' && !Object.hasOwn(DIVISION_ALLOWED_TOOLS,division)) {
     return res.status(403).json({ok:false,allowed:false,status:'UNKNOWN_DIVISION'});
+  }
+  if(action==='instagram_market_research'){
+    const mode=args.mode||'own',value=args.query;
+    const valid=Object.keys(args).every(k=>['mode','query'].includes(k))&&['own','activity','hashtag','business'].includes(mode)&&
+      (['own','activity'].includes(mode)?(value===undefined||value===''):
+      typeof value==='string'&&(mode==='business'?/^@?[A-Za-z0-9_][A-Za-z0-9_.]{0,29}$/.test(value):/^#?[\p{L}\p{N}_]{1,60}$/u.test(value)));
+    if(!valid)return res.status(400).json({ok:false,allowed:false,status:'INVALID_RESEARCH_INPUT',execution_id:executionId});
   }
   if (action === 'telegram_inbox_status' && Object.keys(args).length !== 0) {
     return res.status(400).json({ok:false,allowed:false,status:'INVALID_TELEGRAM_STATUS_ARGUMENTS'});

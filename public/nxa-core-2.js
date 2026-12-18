@@ -138,6 +138,49 @@ function openGmailInbox(trigger) {
 }
 
 // Instagram uses the official, account-scoped provider inbox; other providers retain the existing registry inbox.
+function openInstagramMarket(trigger){
+  const owner=socialSessionIdentity(z());if(!w||!owner)return;
+  const dialog=u("dialog",undefined,"opp-dialog");
+  const title=u("h3","Riset Pasar Instagram");title.id="ig-market-title";dialog.setAttribute("aria-labelledby",title.id);
+  const close=A("Tutup",()=>dialog.close());
+  const form=u("form",undefined,"vault-form"),mode=u("select"),query=Object.assign(u("input"),{type:"text",maxLength:61,autocomplete:"off",placeholder:"#hashtag atau @username"});
+  for(const [key,label] of [["own","Analisis akun sendiri"],["hashtag","Riset hashtag"],["business","Profil bisnis / kompetitor"],["activity","Aktivitas webhook"]]){
+    const option=u("option",label);option.value=key;mode.append(option);
+  }
+  const field=H("Hashtag / username bisnis",query);
+  const submit=u("button","Jalankan riset","btn");submit.type="submit";
+  const status=u("p");status.setAttribute("role","status");const output=u("div");
+  const sync=()=>{const required=["business","hashtag"].includes(mode.value);field.hidden=!required;query.required=required;query.disabled=!required;if(!required)query.value=""};
+  mode.addEventListener("change",sync);form.append(H("Jenis riset",mode),field,submit);
+  const number=x=>x==null?"Tidak tersedia":String(x);
+  const render=data=>{
+    output.replaceChildren();status.textContent=data.status+" · Meta Graph API · "+(data.checked_at?I(data.checked_at):"");
+    if(data.account){output.append(l("@"+data.account.username,"Pengikut "+number(data.account.followers)+" · Jumlah konten "+number(data.account.posts),true));if(data.account.source)output.append(C("Buka profil publik",data.account.source))}
+    if(data.source)output.append(C("Lihat hashtag",data.source));
+    if(data.analysis){const an=data.analysis;output.append(l("Sampel konten",number(an.sample_size)+" · "+number(an.posts_with_visible_counts)+" dengan jumlah suka dan komentar",true),l("Median interaksi",number(an.median_interactions),true));
+      if(an.median_interactions_per_100_followers!=null)output.append(l("Median interaksi per 100 pengikut",number(an.median_interactions_per_100_followers),true));
+      if(an.sample_posts_by_day&&Object.keys(an.sample_posts_by_day).length)output.append(l("Sebaran tanggal konten dalam sampel",Object.entries(an.sample_posts_by_day).sort().map(([day,count])=>day+": "+count).join(" · "),true));
+      if(an.frequent_hashtags?.length)output.append(l("Hashtag berulang",an.frequent_hashtags.map(t=>t.tag+" ("+t.count+")").join(", "),true));
+      for(const post of an.strongest_posts?.length?an.strongest_posts:(data.posts||[]).slice(0,5)){const item=l(post.type,"Suka "+number(post.likes)+" · Komentar "+number(post.comments)+" · "+(post.date?I(post.date):""),true);if(post.caption)item.append(u("p",post.caption));if(post.source)item.append(C("Lihat konten asli",post.source));output.append(item)}
+    }
+    if(data.insights)output.append(l("Insight reach",number(data.insights.reach)+" · "+data.insights.reach_status+" · Media "+data.insights.media_status,true));
+    if(data.counts){output.append(l("Event tercatat",String(data.sample_size),true));for(const [key,count] of Object.entries(data.counts))output.append(l(key.replace("INSTAGRAM_",""),String(count),true));if(data.comment_samples?.length)output.append(l("Sampel teks komentar (disamarkan)",data.comment_samples.join(" · "),true))}
+    if(data.note)output.append(c(data.note));
+  };
+  form.onsubmit=async event=>{
+    event.preventDefault();if(submit.disabled)return;
+    const info=z();if(socialSessionIdentity(info)!==owner){status.textContent="Sesi Owner berubah. Buka kembali panel.";return}
+    const payload={action:"research",mode:mode.value,...(["business","hashtag"].includes(mode.value)?{query:query.value.trim()}:{})};
+    submit.disabled=true;mode.disabled=true;query.disabled=true;status.textContent="Mengambil data resmi dari Meta…";output.replaceChildren();
+    try{const res=await fetch("/api/instagram/setup",{method:"POST",headers:{Authorization:"Bearer "+info.token,"Content-Type":"application/json"},body:JSON.stringify(payload),credentials:"same-origin",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(30000)});
+      const data=await res.json().catch(()=>null);
+      if(!dialog.open||socialSessionIdentity(z())!==owner)return;
+      if(!res.ok||!data?.ok){status.textContent=(data?.reason||"Data riset belum tersedia.")+(data?.status?" · "+data.status:"")+(data?.meta_code!=null?" · kode Meta "+data.meta_code:"");return}
+      render(data);
+    }catch{if(dialog.open)status.textContent="Permintaan riset belum berhasil. Coba kembali."}finally{submit.disabled=false;mode.disabled=false;sync()}
+  };
+  dialog.addEventListener("close",()=>{dialog.remove();if(trigger.isConnected)trigger.focus()},{once:true});dialog.append(title,close,form,status,output);document.body.append(dialog);dialog.showModal();sync();
+}
 function openInstagramInbox(trigger){
   const ownerSession=socialSessionIdentity(z());
   if(!w||!ownerSession)return;
@@ -780,6 +823,7 @@ function ta(e){
     const inbox = A("Lihat percakapan " + name, () => openSocialInbox(inbox, platform, name));
     inbox.disabled = !w || !h();
     actions.append(button, inbox);
+    if(platform==="instagram"){const research=A("Riset pasar Instagram",()=>openInstagramMarket(research));research.disabled=!w||!h();actions.append(research)}
     row.append(actions);
     p.append(row);
   }
