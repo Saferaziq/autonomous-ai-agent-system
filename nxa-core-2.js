@@ -137,7 +137,87 @@ function openGmailInbox(trigger) {
   return showList(false);
 }
 
+// Instagram uses the official, account-scoped provider inbox; other providers retain the existing registry inbox.
+function openInstagramInbox(trigger){
+  const ownerSession=socialSessionIdentity(z());
+  if(!w||!ownerSession)return;
+  const liveToken=()=>{const info=z();return socialSessionIdentity(info)===ownerSession?info.token:null};
+  const dialog=u("dialog",undefined,"opp-dialog");
+  const title=u("h3","Percakapan Instagram · @nxaautonomous");
+  title.id="nxa-instagram-inbox-title";dialog.setAttribute("aria-labelledby",title.id);
+  const close=A("Tutup",()=>dialog.close());
+  const status=u("p");status.setAttribute("role","status");
+  const detail=u("div");
+  dialog.append(title,close,status,detail);
+  dialog.addEventListener("close",()=>{dialog.remove();if(trigger.isConnected)trigger.focus()},{once:true});
+  document.body.append(dialog);dialog.showModal();
+  let sequence=0,busy=false,sendPending=false;
+  const messages={TOKEN_MISSING:"Token Instagram belum tersimpan.",TOKEN_INVALID:"Token tidak valid atau kedaluwarsa.",VAULT_UNAVAILABLE:"Vault tidak dapat dibaca.",META_DENIED:"Meta menolak akses DM. Periksa izin instagram_manage_messages, akses pesan, dan App Review.",RATE_LIMITED:"Meta membatasi permintaan. Tunggu sebentar.",META_UNREACHABLE:"Meta tidak merespons.",THREAD_NOT_FOUND:"Percakapan tidak tersedia pada akun ini.",REPLY_WINDOW_CLOSED:"Waktu balasan 24 jam sudah berakhir atau pengirim belum dapat diverifikasi.",CONFIRMATION_REQUIRED:"Konfirmasi dan isi pesan diperlukan.",SEND_STATUS_UNKNOWN:"Status kirim belum diketahui. Muat ulang percakapan dan periksa sebelum mengirim ulang.",INVALID_RESPONSE:"Respons Meta tidak dapat dibaca."};
+  function explain(data){
+    return (messages[data?.status]||"Permintaan belum berhasil. Periksa sesi Owner atau akses Meta.")+(Number.isInteger(data?.meta_code)?" (kode Meta "+data.meta_code+")":"");
+  }
+  async function call(body){
+    const token=liveToken();if(!token)return {ok:false,status:"OWNER_REQUIRED"};
+    try{
+      const res=await fetch("/api/instagram/setup",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(body),credentials:"same-origin",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(body.action==="reply"?35000:25000)});
+      const data=await res.json().catch(()=>null);
+      return data||{ok:false,status:body.action==="reply"?"SEND_STATUS_UNKNOWN":"META_UNREACHABLE"};
+    }catch{return {ok:false,status:body.action==="reply"?"SEND_STATUS_UNKNOWN":"META_UNREACHABLE"}}
+  }
+  function valid(request){return dialog.open&&request===sequence&&!!liveToken()}
+  async function loadList(){
+    if(sendPending)return;
+    const request=++sequence;busy=true;status.textContent="Memuat percakapan dari Meta…";detail.replaceChildren();
+    const data=await call({action:"inbox"});busy=false;
+    if(!valid(request))return;
+    status.textContent=data.ok?"Akses DM: terverifikasi oleh Meta.":explain(data);
+    detail.append(A("Muat ulang",loadList));
+    if(!data.ok)return;
+    if(!data.threads?.length)detail.append(c("Meta belum mengembalikan percakapan pada akun ini. Coba kirim DM dari akun penguji yang disetujui."));
+    for(const item of data.threads||[]){
+      const name=item.contact?.name||"Kontak Instagram";
+      const row=l(name,item.updated_at?I(item.updated_at):"",true);
+      row.append(A("Buka percakapan",()=>loadThread(item.id)));detail.append(row);
+    }
+    if(data.more) detail.append(c("Menampilkan maksimal 50 percakapan pertama."));
+  }
+  async function loadThread(id,notice=""){
+    if(sendPending)return;
+    const request=++sequence;busy=true;status.textContent="Memuat pesan dari Meta…";detail.replaceChildren();
+    const data=await call({action:"thread",conversation_id:id});busy=false;
+    if(!valid(request))return;
+    detail.append(A("Kembali ke daftar",loadList),A("Muat ulang pesan",()=>loadThread(id)));
+    if(!data.ok){status.textContent=explain(data);return}
+    const thread=data.thread;
+    status.textContent=notice||"Pesan dari Instagram · maksimal 20 pesan terbaru.";
+    for(const message of [...(thread.messages||[])].sort((a,b)=>(Date.parse(a.created_at)||0)-(Date.parse(b.created_at)||0))){
+      detail.append(l(message.direction==="OUTBOUND"?"@nxaautonomous":message.sender||thread.contact?.name||"Kontak", [message.body||"Pesan tanpa teks / lampiran",message.created_at?I(message.created_at):""].filter(Boolean).join(" · "),true));
+    }
+    if(!thread.can_reply){detail.append(c("Balasan belum tersedia. Meta membatasi balasan standar ke 24 jam sejak pesan masuk terakhir."));return}
+    const form=u("form",undefined,"vault-form");
+    const input=Object.assign(u("textarea"),{required:true,maxLength:1000,rows:3,placeholder:"Tulis balasan…"});
+    const send=u("button","Kirim balasan","btn");send.type="submit";
+    form.append(H("Balasan kepada "+(thread.contact?.name||"kontak Instagram"),input),send);
+    form.onsubmit=async event=>{
+      event.preventDefault();if(sendPending||busy||!liveToken()||!input.value.trim())return;
+      if(!window.confirm("Kirim balasan ini ke "+(thread.contact?.name||"kontak Instagram")+"?"))return;
+      sendPending=true;send.disabled=true;input.disabled=true;close.disabled=true;
+      status.textContent="Mengirim melalui Meta…";
+      const result=await call({action:"reply",conversation_id:id,text:input.value.trim(),confirmed:true});
+      sendPending=false;close.disabled=false;
+      if(!valid(request))return;
+      if(result.status==="SENT"){input.value="";await loadThread(id,"Meta mengonfirmasi pesan dikirim. Status dibaca penerima belum diketahui.");return}
+      status.textContent=explain(result);
+      if(result.status==="SEND_STATUS_UNKNOWN"){detail.append(c("Jangan kirim ulang sebelum memeriksa percakapan terbaru."));return}
+      send.disabled=false;input.disabled=false;
+    };
+    detail.append(form);
+  }
+  dialog.addEventListener("cancel",event=>{if(sendPending)event.preventDefault()});
+  void loadList();
+}
 function openSocialInbox(trigger, platform, name) {
+  if(platform==="instagram")return openInstagramInbox(trigger);
   const load = integrationDialog(trigger, "Percakapan " + name);
   const showList = () => load(() => readIntegration("social-list", { platform }), (threads, content) => {
     if (!threads.length) content.append(c("Belum ada percakapan " + name + " yang tercatat di NXA."));
@@ -572,6 +652,15 @@ function openSocialCredentials(trigger, platform, name) {
     const call = body => {const token=currentToken();return token?Y("/api/instagram/setup",token,AbortSignal.timeout(18000),body):Promise.resolve(null)};
     const note = u("p");
     note.setAttribute("role","status");
+    const webhookCheck=A("Cek status webhook DM",async()=>{
+      webhookCheck.disabled=true;
+      const result=await call({action:"webhook_status"});
+      webhookCheck.disabled=false;
+      if(!dialog.open||!currentToken())return;
+      note.textContent=result?.ok?(result.signature_configured&&result.storage_ready
+        ?(result.last_webhook_at?"Webhook siap · pesan terakhir: "+I(result.last_webhook_at):"Webhook siap menerima pesan. Belum ada pesan masuk tercatat.")
+        :(!result.signature_configured?"META_APP_SECRET belum dikonfigurasi di Vercel.":"Penyimpanan webhook belum siap.")):"Status webhook belum dapat diperiksa.";
+    });
     const testButton = A("Uji koneksi Instagram", async () => {
       if(!currentToken()||testButton.disabled||submit.disabled) return;
       testButton.disabled=true;submit.disabled=true;
@@ -623,7 +712,7 @@ function openSocialCredentials(trigger, platform, name) {
       popup.location.replace(start.url);
     });
     dialog.addEventListener("close",()=>{tokenBox.value=""},{once:true});
-    dialog.append(u("h4","Verifikasi webhook Meta"),u("p",location.origin+"/api/instagram/webhook"),copy,tokenBox,note,login,testButton,u("h4","Token akses manual"));
+    dialog.append(u("h4","Verifikasi webhook Meta"),u("p",location.origin+"/api/instagram/webhook"),copy,tokenBox,note,login,testButton,webhookCheck,u("h4","Token akses manual"));
   }
   dialog.append(form, close);
   document.body.append(dialog);
