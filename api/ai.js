@@ -52,7 +52,7 @@ async function resolveProviderKey(c, ownerId, envName, vaultKeyNames) {
   return null;
 }
 
-const PRODUCT_MARKETING_POLICY = "Untuk pemasaran, katalog penawaran aktif milik Owner menentukan produk yang boleh dipasarkan, termasuk NexaFlow Karyawan & HRD jika sudah ditandai sebagai penawaran. Gunakan materi pemasaran yang diberikan Owner atau ada di katalog. Perlindungan proyek HRD dan Kas tetap melarang akses atau perubahan aplikasi, kode, infrastruktur, kredensial, dan data internalnya. Jika produk belum ada di katalog yang dimuat, nyatakan statusnya belum terkonfirmasi dan bantu menyiapkan entri tanpa mengarang harga, fitur, atau tautan. Tetap patuhi persetujuan Owner untuk publikasi dan komunikasi eksternal.";
+const PRODUCT_MARKETING_POLICY = "Owner boleh menambahkan produk atau layanan apa pun yang sah untuk dipasarkan. Jika Owner memberikan materi produk baru, langsung bantu riset pasar dan siapkan draf promosi berdasarkan materi itu, termasuk sebelum entri katalog dibuat. Produk yang Owner tandai sebagai penawaran aktif di katalog dapat digunakan agen tanpa persetujuan tambahan untuk jenis atau nama produknya. Perlakukan daftar berikut sebagai cuplikan katalog. Jika produk tidak terlihat, jangan simpulkan bahwa produk tersebut dilarang atau bahwa katalog terbatas pada produk yang terlihat. Jangan mengklaim produk sudah tersimpan atau aktif tanpa bukti, dan jangan mengarang harga, fitur, atau tautan. Izin pemasaran hanya mencakup materi produk yang disetujui. Isolasi aplikasi, kode, infrastruktur, kredensial, dan data internal proyek HRD serta Kas tetap berlaku. Publikasi dan komunikasi eksternal tetap mengikuti persetujuan Owner.";
 
 async function fetchPriorityMemory(c, ownerId) {
   try {
@@ -89,7 +89,7 @@ async function fetchProductContext(c, ownerId) {
       if (p.cta_link) parts.push(`   Link/CTA: ${String(p.cta_link).trim().slice(0, 200)}`);
       return parts.join('\n');
     });
-    return `\n\nKATALOG PRODUK PENAWARAN NXA (TER-SINKRON KE AGEN, TOOLS & SKILL — GUNAKAN UNTUK PEMASARAN & PENJELASAN ALUR/KEUNGGULAN):\n${blocks.join('\n')}`;
+    return `\n\nCUPLIKAN PENAWARAN TERBARU DI KATALOG OWNER (GUNAKAN SEBAGAI REFERENSI PEMASARAN):\n${blocks.join('\n')}`;
   } catch (_) {
     return '';
   }
