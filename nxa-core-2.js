@@ -240,10 +240,13 @@ function openInstagramInbox(trigger){
     const form=u("form",undefined,"vault-form");
     const input=Object.assign(u("textarea"),{required:true,maxLength:1000,rows:3,placeholder:"Tulis balasan…"});
     const send=u("button","Kirim balasan","btn");send.type="submit";
+    let replyArmed=false;
+    input.oninput=()=>{replyArmed=false};
     form.append(H("Balasan kepada "+(thread.contact?.name||"kontak Instagram"),input),send);
     form.onsubmit=async event=>{
       event.preventDefault();if(sendPending||busy||!liveToken()||!input.value.trim())return;
-      if(!window.confirm("Kirim balasan ini ke "+(thread.contact?.name||"kontak Instagram")+"?"))return;
+      if(!replyArmed){replyArmed=true;status.textContent="Klik Kirim balasan sekali lagi untuk konfirmasi mengirim ke "+(thread.contact?.name||"kontak Instagram")+".";return}
+      replyArmed=false;
       sendPending=true;send.disabled=true;input.disabled=true;close.disabled=true;
       status.textContent="Mengirim melalui Meta…";
       const result=await call({action:"reply",conversation_id:id,text:input.value.trim(),confirmed:true});

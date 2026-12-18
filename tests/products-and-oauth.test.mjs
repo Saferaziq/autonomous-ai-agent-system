@@ -97,8 +97,32 @@ test('upsertProduct & syncProducts save structured product offering, sync to age
   assert.equal(syncRes.statusCode, 200);
   assert.equal(syncRes.body.synced_products, 2);
 
+  for (const allowedProduct of [
+    {
+      product_name: 'NexaFlow Kasir',
+      product_tagline: 'Sistem Kasir Modern, QR Self-Order, Kitchen Display, dan Dashboard Owner',
+      description: 'Sistem Point of Sale (POS) berbasis cloud untuk operasional kafe dan restoran.'
+    },
+    {
+      product_name: 'NexaFlow Karyawan & HRD',
+      product_tagline: 'Sistem Manajemen SDM, Operasional Karyawan, dan Kas Internal Terpadu',
+      description: 'Karyawan mengajukan kas/reimbursement dan absensi via mobile.'
+    }
+  ]) {
+    const okRes = await upsertProduct({
+      ...base,
+      ownerId,
+      payload: allowedProduct,
+      ownerRest: async args => { calls.push(args); return { ok: true, status: 201, data: [{ id: 'prod-ok', ...args.body }] }; },
+      ownerRpc: async args => { rpcs.push(args); return { ok: true, status: 200, data: { ok: true, synced_products: 2, synced_agents: 31, synced_skills: 313 } }; },
+      writeAuditLog: async args => { audits.push(args); return { ok: true }; }
+    });
+    assert.equal(okRes.statusCode, 200);
+    assert.equal(okRes.body.status, 'VERIFIED');
+  }
+
   let blockedDbCalls = 0;
-  for (const forbidden of ['Kasir Toko', 'HRD Payroll', 'ASNET Fiber', 'ADDR Internal', 'PT Adi Sanggoro']) {
+  for (const forbidden of ['ASNET Fiber', 'ADDR Internal', 'PT Adi Sanggoro', 'kas_entries dump', 'hrd_settings backup', 'payslips export', 'employees data']) {
     const blocked = await upsertProduct({
       ...base,
       ownerId,
@@ -123,6 +147,12 @@ test('Migration, AI prompt context, operations registry, and dashboard tabs expo
   assert.match(sql, /ADD COLUMN IF NOT EXISTS product_advantages/);
   assert.match(sql, /CREATE OR REPLACE FUNCTION public\.sync_nxa_products_to_agents\(\)/);
   assert.match(sql, /SECURITY INVOKER/);
+
+  const fixSql = read('supabase/migrations/20261218143000_fix_sync_nxa_products_guard.sql');
+  assert.match(fixSql, /CREATE OR REPLACE FUNCTION public\.sync_nxa_products_to_agents\(\)/);
+  assert.match(fixSql, /SECURITY INVOKER/);
+  assert.match(fixSql, /asnet\|addr\|kas_entries\|hrd_settings/);
+  assert.equal(/kas\(ir\)\?/.test(fixSql), false);
 
   assert.match(read('api/ai.js'), /fetchProductContext/);
   assert.match(read('lib/ujang/operations.js'), /case 'product_catalog_summary':/);
