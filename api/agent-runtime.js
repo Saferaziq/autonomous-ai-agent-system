@@ -1,3 +1,4 @@
+import { runBackendHealth } from '../lib/ujang/backend-health.js';
 import autonomousFeed from '../lib/ujang/nxa-autonomous-feed.js';
 import serviceStatusRoute from '../lib/ujang/service-status-route.js';
 import terminalRoute from '../lib/ujang/dev-terminal-route.js';
@@ -123,6 +124,17 @@ export default async function handler(req, res) {
 
   const action = String(body.action || 'health_summary').trim();
   const headers = { apikey: sbAnon, Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' };
+
+  if (action === 'backend_health_check') {
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.method !== 'POST') {
+      res.setHeader('Allow', 'POST');
+      return res.status(405).json({ ok: false, status: 'METHOD_NOT_ALLOWED' });
+    }
+    // The RPC checks the Owner, linked agent/skill, and STOP again on every attempt.
+    const result = await runBackendHealth(body.request_id, auth);
+    return res.status(result.http).json(result.data);
+  }
 
   // Owner Runtime Controls on live ujang_connector_runtime_controls (master_stop) & ujang_settings (emergency_stopped)
   if (action === 'toggle_master_stop') {
