@@ -371,6 +371,8 @@ window.NXAIntegrationInbox = Object.freeze({
 
 function nxaPublicChatCommand(prompt) {
   const value = String(prompt || "").trim();
+  const healthRequest = /^(?:(?:nxa|tolong)[,\s]+)*(?:jalankan\s+(?:skill\s+)?(?:backend_health_check|pengecekan backend)(?:\s+(?:melalui|lewat|dengan)\s+autofix-agent)?|(?:cek|periksa)\s+backend\s+(?:nxa\s+)?(?:melalui|lewat|dengan)\s+autofix-agent)(?:[.!?](?:\s.*)?)?$/i;
+  if (healthRequest.test(value)) return { action: "backend_health_check" };
   const needsCampaignAnalysis = /\b(?:riset|analisis|analisa|cari|telusuri)\b/i.test(value)
     && /\b(?:pasarkan|pemasaran|promosi|kampanye|caption|draf|draft|konten|strategi|publikasikan)\b/i.test(value);
   if (needsCampaignAnalysis) return null;
@@ -394,6 +396,46 @@ function nxaPublicChatCommand(prompt) {
 }
 
 async function runNxaPublicChatCommand(command, alive) {
+  if (command.action === "backend_health_check") {
+    if (!alive() || state.stopStateUnknown || state.emergencyStopped) {
+      return "Pengecekan backend dihentikan oleh kontrol STOP.";
+    }
+    setThinkingRoad("tool", "AutoFix-Agent sedang membaca status backend NXA.");
+    try {
+      const { data } = await state.supabase.auth.getSession();
+      const session = data?.session;
+      if (!alive() || !session?.access_token || session.user?.id !== state.user?.id) {
+        return "Sesi Owner belum terverifikasi.";
+      }
+      const requestId = crypto.randomUUID();
+      const response = await fetch("/api/agent-runtime", {
+        method: "POST",
+        cache: "no-store",
+        redirect: "error",
+        signal: AbortSignal.timeout(15000),
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+        body: JSON.stringify({ action: "backend_health_check", request_id: requestId })
+      });
+      const result = await response.json();
+      if (!alive()) return "Sesi Owner berubah.";
+      if (!response.ok || !result.ok || result.execution_id !== requestId) {
+        return "Pengecekan backend belum terverifikasi. " +
+          (typeof result.reason === "string" ? result.reason : "Coba lagi setelah layanan tersedia.");
+      }
+      const heartbeat = { FRESH: "terkini", STALE: "terlambat", MISSING: "belum tercatat", INVALID_TIME: "waktu tidak valid" };
+      const when = result.heartbeat_at ? new Date(result.heartbeat_at).toLocaleString("id-ID", {timeZone:"Asia/Jakarta"}) + " WIB" : "";
+      return [
+        "AutoFix-Agent · backend_health_check",
+        "Hasil: " + (result.status === "HEALTHY" ? "Sehat" : "Perlu perhatian"),
+        "API NXA dan pembacaan Supabase: merespons",
+        "Heartbeat github-cron-worker: " + (heartbeat[result.heartbeat_status] || "belum terverifikasi") + (when ? " · " + when : ""),
+        "ID eksekusi: " + result.execution_id,
+        "Percobaan sambungan: " + result.attempts
+      ].join("\n");
+    } catch {
+      return "Pengecekan backend belum terverifikasi karena sambungan terputus atau melebihi batas waktu.";
+    }
+  }
   if(command.action==="instagram_help")return "Sebutkan satu hashtag (misalnya #umkmindonesia) atau username bisnis publik (misalnya @namausaha) agar NXA dapat melakukan riset melalui API resmi Instagram. Untuk data akun sendiri, gunakan: Analisis insight Instagram.";
   if(command.action==="instagram"){
     if(!alive()||state.stopStateUnknown||state.emergencyStopped)return "Riset Instagram ditahan oleh kontrol STOP.";
