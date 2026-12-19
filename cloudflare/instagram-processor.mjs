@@ -41,7 +41,7 @@ export async function processInstagramInbox(env,{db,checkSafety,generateText,sen
     });
     if(!response.ok) throw new Error(`META_SEND_HTTP_${response.status}`);
     const result=await response.json();
-    if(!result?.message_id && !result?.message_id?.length && !result?.recipient_id)
+    if(typeof result?.message_id!=="string" || !result.message_id.trim())
       throw new Error("META_SEND_UNCONFIRMED");
     await db(env,"ujang_social_events",`id=eq.${encodeURIComponent(event.id)}&owner_id=eq.${owner}`,{
       method:"PATCH",body:{processing_status:"PROCESSED",processed_at:new Date().toISOString()}
