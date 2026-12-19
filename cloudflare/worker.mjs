@@ -1,5 +1,6 @@
 import {safeDraft} from "../lib/ujang/flow-text.mjs";
 import {instagramWebhook} from "./instagram-webhook.mjs";
+import {persistInstagramEvents} from "./instagram-ingress.mjs";
 const VERCEL_ORIGIN = "https://autonomous-ai-agent-system.vercel.app";
 const MAX_TASK_ATTEMPTS = 3;
 // This shared Supabase project contains UJANG tables alongside isolated apps.
@@ -29,7 +30,9 @@ const ALLOWED_TABLES = new Set([
   "ujang_tasks",
   "ujang_agents",
   "ujang_audit_logs",
-  "ujang_worker_heartbeats"
+  "ujang_worker_heartbeats",
+  "ujang_social_accounts",
+  "ujang_social_events"
 ]);
 
 function table(env, name) {
@@ -389,7 +392,7 @@ export async function invokeNodeHandler(request, handler) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === "/api/instagram-webhook") return instagramWebhook(request, env);
+    if (url.pathname === "/api/instagram-webhook") return instagramWebhook(request, env, event => persistInstagramEvents(env, event, db));
     if (["/api/telegram-webhook", "/api/telegram-register"].includes(url.pathname))
       return Response.json({ok:false,status:"TELEGRAM_BOT_RETIRED"},{status:410});
     const nativeAI = url.pathname === "/api/ai" && env.UJANG_NATIVE_AI_ENABLED === "true";
