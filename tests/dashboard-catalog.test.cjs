@@ -11,7 +11,10 @@ function setup({valid=true}={}){
    calls.push([url,options]);
    const map={
     ujang_agents:[{agent_code:'LAB-1',name:'Riset NXA',status:'ACTIVE',description:'private'}],
-    ujang_skills:[{skill_code:'SK-22',name:'Analisis klinik',status:'DRAFT'}],
+    nxa_skill_readiness:[
+     {skill_code:'SK-22',name:'Analisis klinik',status:'DRAFT',version:'1.0.0',qa_status:'ISOLATED_PASSED'},
+     {skill_code:'SK-23',name:'Analisis pasar',status:'ACTIVE',version:'1.0.1',qa_status:'UNKNOWN'}
+    ],
     ujang_connectors:[{slug:'github',name:'GitHub',status:'VERIFIED'},{slug:'telegram',name:'Telegram',status:'VERIFIED'}],
     ujang_social_accounts:[{provider:'instagram',status:'ACTIVE',display_name:'should not be included'},{provider:'asnet',status:'ACTIVE'}]
    };
@@ -24,6 +27,8 @@ test('directory reads only owner rows, constrained columns and GET',async()=>{
  assert.equal(r.code,200);
  assert.equal(r.body.data.agents[0].label,'Riset NXA');
  assert.equal(r.body.data.skills[0].code,'SK-22');
+ assert.equal(r.body.data.skills[0].qa_status,'ISOLATED_PASSED');
+ assert.equal(r.body.data.skills[1].qa_status,'UNVERIFIED');
  assert.equal(f.calls.length,2);
  for(const [url,opt] of f.calls){
   assert.equal(url.searchParams.get('owner_id'),'eq.'+owner);

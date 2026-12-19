@@ -68,3 +68,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f database/testing/ujang_social_ops_staging.sql && psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261212100000_ujang_social_inbox_agent_workflow_foundation.sql
       - name: Verify social inbox, agent trace, workflow persistence and RLS
         run: bash tests/social-ops-postgres-integration.sh
+      - name: Verify version-bound skill readiness and activation in an isolated database
+        run: |
+          createdb nxa_skill_qa_staging
+          psql -v ON_ERROR_STOP=1 -d nxa_skill_qa_staging -f tests/nxa-skill-readiness.sql
