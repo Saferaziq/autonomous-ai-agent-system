@@ -1,6 +1,7 @@
 import {safeDraft} from "../lib/ujang/flow-text.mjs";
 import {instagramWebhook} from "./instagram-webhook.mjs";
 import {persistInstagramEvents} from "./instagram-ingress.mjs";
+import {processInstagramInbox} from "./instagram-processor.mjs";
 const VERCEL_ORIGIN = "https://autonomous-ai-agent-system.vercel.app";
 const MAX_TASK_ATTEMPTS = 3;
 // This shared Supabase project contains UJANG tables alongside isolated apps.
@@ -452,6 +453,6 @@ export default {
   },
 
   async scheduled(_event, env, ctx) {
-    ctx.waitUntil(Promise.all([scheduledRun(env),flowTick(env)]));
+    ctx.waitUntil(Promise.all([scheduledRun(env),flowTick(env),processInstagramInbox(env,{db,checkSafety,generateText,send:fetch}).catch(error=>console.error("INSTAGRAM_PROCESSOR_HALTED",error.message))]));
   }
 };
