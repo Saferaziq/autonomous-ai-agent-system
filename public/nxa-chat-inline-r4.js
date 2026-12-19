@@ -371,6 +371,20 @@ window.NXAIntegrationInbox = Object.freeze({
 
 function nxaPublicChatCommand(prompt) {
   const value = String(prompt || "").trim();
+  const market = value.match(/^riset pasar nxa\s*:\s*(.+)$/i);
+  if (market) {
+    const [product, region, ...segments] = market[1].split("|").map(part => part.trim());
+    return segments.length === 3 && [product,region,...segments].every(Boolean)
+      ? { action:"market_research", args:{product,region,segments} }
+      : { action:"market_help" };
+  }
+  const campaign = value.match(/^(draf kampanye dari riset|analitik kampanye)\s+([a-f0-9-]{36})$/i);
+  if (campaign) return { action:campaign[1].toLowerCase().startsWith("draf")?"marketing_brief":"campaign_analytics",
+    args:{research_id:campaign[2]} };
+  const outcome = value.match(/^catat hasil kampanye\s+([a-f0-9-]{36})\s*\|\s*(linkedin|instagram|website|email|direct_b2b)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)$/i);
+  if(outcome)return {action:"campaign_outcome",args:{research_id:outcome[1],channel:outcome[2].toLowerCase(),
+    qualified:Number(outcome[3]),demos:Number(outcome[4]),sales:Number(outcome[5])}};
+  if (/^(?:riset pasar nxa|draf kampanye dari riset|analitik kampanye|catat hasil kampanye)\b/i.test(value)) return {action:"market_help"};
   const healthRequest = /^(?:(?:nxa|tolong)[,\s]+)*(?:jalankan\s+(?:skill\s+)?(?:backend_health_check|pengecekan backend)(?:\s+(?:melalui|lewat|dengan)\s+autofix-agent)?|(?:cek|periksa)\s+backend\s+(?:nxa\s+)?(?:melalui|lewat|dengan)\s+autofix-agent)(?:[.!?](?:\s.*)?)?$/i;
   if (healthRequest.test(value)) return { action: "backend_health_check" };
   const needsCampaignAnalysis = /\b(?:riset|analisis|analisa|cari|telusuri)\b/i.test(value)
@@ -396,6 +410,68 @@ function nxaPublicChatCommand(prompt) {
 }
 
 async function runNxaPublicChatCommand(command, alive) {
+  if (command.action === "market_help") return [
+    "Riset pasar NXA: Nama produk | Wilayah | Segmen 1 | Segmen 2 | Segmen 3",
+    "Draf kampanye dari riset ID_RISET",
+    "Catat hasil kampanye ID_RISET | Kanal | Prospek layak | Demo | Penjualan",
+    "Analitik kampanye ID_RISET"
+  ].join("\n");
+  if (["market_research","marketing_brief","campaign_analytics","campaign_outcome"].includes(command.action)) {
+    if (!alive() || state.emergencyStopped || state.stopStateUnknown) return "Permintaan ditahan oleh kontrol STOP.";
+    if (command.action === "campaign_outcome" && state.opMode === "friend") {
+      return "Gunakan mode EXEC atau AUTO untuk mencatat hasil kampanye.";
+    }
+    setThinkingRoad("tool", command.action === "market_research" ? "Memeriksa katalog dan mencari sumber untuk tiga segmen." : "Memproses data kampanye dari riset yang tersimpan.");
+    try {
+      const {data} = await state.supabase.auth.getSession();
+      const session = data?.session;
+      if(!alive() || !session?.access_token || session.user?.id !== state.user?.id) return "Sesi Owner belum terverifikasi.";
+      const args = command.action === "market_research" ? {...command.args,request_id:crypto.randomUUID()} : command.args;
+      const response = await fetch("/api/operations",{
+        method:"POST",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(27000),
+        headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},
+        body:JSON.stringify({action:command.action,args})
+      });
+      const result = await response.json();
+      if(!alive())return "Sesi Owner berubah.";
+      if(!response.ok || !result.ok) return result.reason || "Riset atau kampanye belum terverifikasi.";
+      if(command.action === "market_research") {
+        const r = result.report;
+        return [
+          "Riset tersimpan · ID " + result.research_id, r.product.name + " · " + r.region, r.methodology,
+          ...r.segments.map(row => [
+            row.segment + " · " + row.sources.length + " cuplikan · " + row.independent_hosts + " domain relevan",
+            row.evidence_status === "INSUFFICIENT_EVIDENCE" ? "Bukti belum cukup untuk prioritas." : "Hipotesis dengan sumber awal.",
+            ...row.sources.slice(0, 4).map(x => "- " + x.title + (x.published_at ? " · " + x.published_at.slice(0,10) : "") + "\n" + x.url),
+            ...row.query_status.filter(q=>q.status!=="RESULTS_FOUND").map(q=>q.type+" · "+(q.status==="EMPTY"?"tidak ada hasil relevan":"sumber belum merespons"))
+          ].join("\n")),
+          "Draf kampanye dari riset " + result.research_id
+        ].join("\n\n");
+      }
+      if(command.action === "marketing_brief") return [
+        result.status === "DRAFT_ONLY" ? "Draf kampanye · perlu persetujuan Owner" : "Draf validasi kebutuhan",
+        "ID riset: "+result.research_id,
+        result.target ? "Segmen pilot: "+result.target+" · "+result.region : "Segmen prioritas belum ditetapkan.",
+        result.message, "Pengambil keputusan: "+result.decision_maker,
+        "Harga katalog: "+(result.pricing || "belum tersedia")+" · margin "+(result.margin_status==="UNVERIFIED"?"belum terverifikasi":"lolos pemeriksaan katalog"),
+        "CTA: "+result.cta,
+        "Eksperimen 14 hari · ukur prospek layak, demo, dan penjualan.",
+        ...result.links.map(x=>x.channel+" · "+x.url),
+        ...result.sources.map(x=>x.title+" · "+x.url)
+      ].join("\n");
+      if(command.action === "campaign_outcome") return "Hasil kumulatif dari Owner tersimpan · "+result.channel+
+        "\nProspek layak "+result.qualified+" · demo "+result.demos+" · penjualan "+result.sales+"\nID riset: "+result.research_id;
+      const ga = result.ga4?.status;
+      return [
+        "Analitik kampanye · "+result.research_id,
+        ga==="VERIFIED" ? "GA4 "+result.ga4.days+" hari · "+result.ga4.sessions+" sesi · "+result.ga4.active_users+" pengguna aktif"
+          : "GA4: "+(ga==="NO_DATA"?"belum ada data UTM kampanye":ga==="NEEDS_CONFIG"?"belum dikonfigurasi":"belum terverifikasi"),
+        ...(result.channels.length ? result.channels.map(x=>x.channel+
+          " · "+x.qualified+" prospek layak · "+x.demos+" demo · "+x.sales+" penjualan · dilaporkan Owner")
+          : ["Prospek, demo, dan penjualan belum terukur."])
+      ].join("\n");
+    } catch { return "Data riset atau kampanye belum terverifikasi karena koneksi gagal atau melebihi batas waktu."; }
+  }
   if (command.action === "backend_health_check") {
     if (!alive() || state.stopStateUnknown || state.emergencyStopped) {
       return "Pengecekan backend dihentikan oleh kontrol STOP.";
