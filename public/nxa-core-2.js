@@ -295,6 +295,27 @@ function B() {
   status.setAttribute("role", "status");
   card.append(status, gmail, C(session ? "Buka Chat NXA" : "Masuk dengan Google", "#chat"));
   if (w && session) {
+    const links = u("div", undefined, "links");
+    async function reconnectGoogle(service, button) {
+      if (h() !== session) return;
+      button.disabled = true;
+      const notice = u("p", "Membuka persetujuan Google…");
+      notice.setAttribute("role", "status");
+      card.append(notice);
+      try {
+        await s.loadChat();
+        if (h() !== session) return;
+        if (!window.NXAWorkspaceBridge?.connect) throw Error("INTEGRATION_UNAVAILABLE");
+        await window.NXAWorkspaceBridge.connect(service);
+      } catch (error) {
+        if (h() === session) notice.textContent = integrationError(error);
+        button.disabled = false;
+      }
+    }
+    const reconnectGmail = A("Sambungkan ulang Gmail", () => reconnectGoogle("gmail", reconnectGmail));
+    const reconnectDrive = A("Sambungkan ulang Google Drive", () => reconnectGoogle("drive", reconnectDrive));
+    links.append(reconnectGmail, reconnectDrive);
+    card.append(links);
     const now = Date.now();
     if (googleConnectionCheck?.session !== session || now - googleConnectionCheck.at > 30000) {
       googleConnectionCheck = { session, at: now, result: readIntegration("google-status") };
@@ -823,6 +844,24 @@ function ta(e){
       () => platform === "telegram" ? openTelegramAccount(button) : openSocialCredentials(button, platform, name));
     button.disabled = !w || !h();
     if (platform === "telegram") button.id = "telegram-manage-account";
+    if (platform === "whatsapp_business" && w && h()) {
+      const session = h();
+      const readiness = u("p", "Memeriksa kesiapan webhook WhatsApp…");
+      readiness.setAttribute("role", "status");
+      row.append(readiness);
+      void fetch("/api/social-inbox?action=whatsapp_webhook_status", {
+        headers: { Authorization: "Bearer " + session }, cache: "no-store",
+        redirect: "error", signal: AbortSignal.timeout(8000)
+      }).then(async response => {
+        const data = await response.json();
+        if (h() !== session) return;
+        readiness.textContent = response.ok && data.status === "NOT_CONFIGURED"
+          ? "Webhook WhatsApp Business belum dikonfigurasi di server."
+          : "Penerimaan pesan dari webhook WhatsApp Business belum terverifikasi.";
+      }).catch(() => {
+        if (h() === session) readiness.textContent = "Status webhook WhatsApp Business belum bisa dibaca.";
+      });
+    }
     const inbox = A("Lihat percakapan " + name, () => openSocialInbox(inbox, platform, name));
     inbox.disabled = !w || !h();
     actions.append(button, inbox);
