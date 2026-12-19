@@ -383,6 +383,7 @@ function nxaPublicChatCommand(prompt) {
   const market = value.match(/^riset pasar nxa\s*:\s*(.+)$/i);
   if (market) {
     const [product, region, ...segments] = market[1].split("|").map(part => part.trim());
+    if (product && region === undefined) return { action:"market_research", args:{product} };
     return segments.length === 3 && [product,region,...segments].every(Boolean)
       ? { action:"market_research", args:{product,region,segments} }
       : { action:"market_help" };
@@ -438,6 +439,7 @@ function formatNxaMarketingDraft(result) {
 }
 async function runNxaPublicChatCommand(command, alive) {
   if (command.action === "market_help") return [
+    "Riset pasar NXA: Nama produk (untuk profil publik yang sudah disetujui)",
     "Riset pasar NXA: Nama produk | Wilayah | Segmen 1 | Segmen 2 | Segmen 3",
     "Draf kampanye dari riset ID_RISET",
     "Catat hasil kampanye ID_RISET | Kanal | Prospek layak | Demo | Penjualan",
