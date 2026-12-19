@@ -4,14 +4,16 @@ export async function persistInstagramEvents(env,event,db) {
   const owner=encodeURIComponent(env.UJANG_OWNER_USER_ID);
   let persisted=0;
   for(const entry of event.entry) {
-    const recipient=String(entry.id||"");
-    if(!/^[0-9]{1,32}$/.test(recipient)) throw new Error("INVALID_ACCOUNT_ID");
+    const accountId=String(entry.id||"");
+    if(!/^[0-9]{1,32}$/.test(accountId)) throw new Error("INVALID_ACCOUNT_ID");
     const accounts=await db(env,"ujang_social_accounts",
-      `select=id&owner_id=eq.${owner}&provider=eq.INSTAGRAM&external_account_id=eq.${encodeURIComponent(recipient)}&status=eq.CONNECTED&limit=1`);
+      `select=id&owner_id=eq.${owner}&provider=eq.INSTAGRAM&external_account_id=eq.${encodeURIComponent(accountId)}&status=eq.CONNECTED&limit=1`);
     if(!Array.isArray(accounts)||accounts.length!==1) throw new Error("INSTAGRAM_ACCOUNT_NOT_REGISTERED");
     for(const item of entry.messaging||[]) {
       // Do not treat delivery receipts or echo messages as inbound customer DMs.
       if(!item.message?.mid || item.message.is_echo===true) continue;
+      const recipient=String(item.recipient?.id||accountId);
+      if(recipient!==accountId) throw new Error("INSTAGRAM_RECIPIENT_MISMATCH");
       const sender=String(item.sender?.id||"");
       if(!/^[0-9]{1,32}$/.test(sender)) continue;
       const mid=String(item.message.mid);
