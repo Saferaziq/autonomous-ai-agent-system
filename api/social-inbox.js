@@ -72,6 +72,13 @@ export default async function handler(req, res) {
   if (!auth.ok) return res.status(auth.status).json({ ok: false, status: auth.code, reason: auth.reason });
   const { user, bearer, sbUrl, sbAnon } = auth;
   const action = String(req.query?.action || 'conversations');
+  if (action === 'whatsapp_webhook_status') {
+    res.setHeader('Cache-Control', 'no-store');
+    // Readiness only. A successful provider delivery must still be observed in the inbox.
+    const configured = Boolean(process.env.SUPABASE_URL?.trim() &&
+      process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() && process.env.UJANG_OWNER_USER_ID?.trim());
+    return res.status(200).json({ ok: true, status: configured ? 'UNVERIFIED' : 'NOT_CONFIGURED' });
+  }
   if (action === 'telegram_inbox_status') {
     const headers = {apikey:sbAnon, Authorization:'Bearer ' + bearer};
     const latest = async (table, select) => {
