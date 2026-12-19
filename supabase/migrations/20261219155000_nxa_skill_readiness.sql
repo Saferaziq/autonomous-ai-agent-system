@@ -93,7 +93,7 @@ revoke all on public.nxa_skill_readiness from public, anon, authenticated;
 grant select on public.nxa_skill_readiness to authenticated;
 
 create function public.nxa_require_skill_activation_evidence()
-returns trigger language plpgsql security definer set search_path = pg_catalog
+returns trigger language plpgsql security invoker set search_path = pg_catalog
 as $$
 begin
   if new.status is distinct from 'ACTIVE' then return new; end if;
