@@ -134,6 +134,56 @@ export default async function handler(req, res) {
     }
 
 
+    // Verify the saved TikTok Marketing API token with a real, read-only Ad Insight report.
+    // No campaign writes, OAuth app secrets, or organic messaging permissions are involved.
+    if (action === 'tiktok_connection_test') {
+      res.setHeader('Cache-Control', 'no-store');
+      if (req.method !== 'POST') return res.status(405).json({ ok: false, status: 'METHOD_NOT_ALLOWED' });
+      const advertiserId = body.advertiser_id;
+      if (typeof advertiserId !== 'string' || !/^[1-9][0-9]{0,24}$/.test(advertiserId)) {
+        return res.status(400).json({ ok: false, status: 'TIKTOK_ADVERTISER_ID_INVALID' });
+      }
+      const vault = await fetch(
+        `${sbUrl}/rest/v1/ujang_secrets_vault?select=encrypted_value,iv_hex,auth_tag_hex&owner_id=eq.${encodeURIComponent(user.id)}&secret_key=eq.NXA_SOCIAL_TIKTOK&limit=2`,
+        { headers, redirect: 'error', signal: AbortSignal.timeout(5000) }
+      ).catch(() => null);
+      const rows = vault?.ok ? await vault.json().catch(() => null) : null;
+      if (!Array.isArray(rows) || rows.length > 1) return res.status(503).json({ ok: false, status: 'TIKTOK_VAULT_UNAVAILABLE' });
+      if (!rows.length) return res.status(200).json({ ok: false, status: 'TIKTOK_TOKEN_MISSING' });
+      let token;
+      try { token = decryptSecretWithKey(rows[0], getVaultCipherKey()); }
+      catch { return res.status(503).json({ ok: false, status: 'TIKTOK_VAULT_UNAVAILABLE' }); }
+      if (typeof token !== 'string' || !/^[!-~]{8,4096}$/.test(token)) {
+        return res.status(200).json({ ok: false, status: 'TIKTOK_TOKEN_INVALID' });
+      }
+
+      const date = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+      const query = new URLSearchParams({
+        advertiser_id: advertiserId, service_type: 'AUCTION', report_type: 'BASIC',
+        data_level: 'AUCTION_AD', dimensions: JSON.stringify(['ad_id_v2']),
+        metrics: JSON.stringify(['spend']), start_date: date, end_date: date,
+        page: '1', page_size: '10'
+      });
+      const response = await fetch('https://business-api.tiktok.com/open_api/v1.3/report/integrated/get/?' + query, {
+        method: 'GET', headers: { 'Access-Token': token, Accept: 'application/json' },
+        redirect: 'error', signal: AbortSignal.timeout(8000)
+      }).catch(() => null);
+      if (!response) return res.status(200).json({ ok: false, status: 'TIKTOK_UNREACHABLE' });
+      const report = await response.json().catch(() => null);
+      if (!response.ok || report?.code !== 0 || !Array.isArray(report?.data?.list)) {
+        return res.status(200).json({
+          ok: false, status: 'TIKTOK_NOT_VERIFIED', http_status: response.status,
+          ...(Number.isSafeInteger(report?.code) ? { tiktok_code: report.code } : {})
+        });
+      }
+      // An empty list means the account-level reporting request succeeded with no rows.
+      // Never send report data, the token, or upstream error messages to the browser.
+      return res.status(200).json({
+        ok: true, status: 'VERIFIED', scope: 'TIKTOK_AD_INSIGHT_REPORT_ONLY',
+        advertiser_id: advertiserId, checked_at: new Date().toISOString()
+      });
+    }
+
     if (action === 'social_credentials_save') {
       res.setHeader('Cache-Control', 'no-store');
       if (req.method !== 'POST') return res.status(405).json({ ok: false, status: 'METHOD_NOT_ALLOWED' });
@@ -286,6 +336,8 @@ export default async function handler(req, res) {
 
     return res.status(400).json({ ok: false, status: 'FAILED', reason: 'Action tidak dikenal: ' + action });
   } catch (e) {
+    if (action === 'tiktok_connection_test')
+      return res.status(503).json({ ok: false, status: 'TIKTOK_TEST_UNAVAILABLE' });
     if (action === 'gateway_key_status' || action === 'gateway_key_save')
       return res.status(503).json({ok:false,status:'GATEWAY_VAULT_UNAVAILABLE'});
     return res.status(500).json({ ok: false, status: 'FAILED', reason: e.message || 'Connector error' });
