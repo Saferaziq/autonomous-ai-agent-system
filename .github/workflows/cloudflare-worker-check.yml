@@ -2,10 +2,10 @@ name: UJANG Platform Adapter, Worker, and PostgreSQL integration checks
 
 on:
   pull_request:
-    paths: ["api/**", "cloudflare/**", "database/**", "supabase/migrations/**", "tests/**", "wrangler.toml", "ujang.html", "public/ujang.html", ".github/workflows/cloudflare-worker-check.yml"]
+    paths: ["api/**", "lib/ujang/**", "cloudflare/**", "database/**", "supabase/migrations/**", "scripts/ujang-*.mjs", "tests/**", "wrangler.toml", "vercel.json", "nxa-*.js", "nxa-*.css", "nxa-autonomous.html", "public/nxa-*", ".github/workflows/cloudflare-worker-check.yml"]
   push:
     branches: [main, feat/ujang-platform-execution-layer, ujang/phase1-core-engine-hardening, ujang/integration-center-provider-diagnostics, "ujang/**"]
-    paths: ["api/**", "cloudflare/**", "database/**", "supabase/migrations/**", "tests/**", "wrangler.toml", "ujang.html", "public/ujang.html", ".github/workflows/cloudflare-worker-check.yml"]
+    paths: ["api/**", "lib/ujang/**", "cloudflare/**", "database/**", "supabase/migrations/**", "scripts/ujang-*.mjs", "tests/**", "wrangler.toml", "vercel.json", "nxa-*.js", "nxa-*.css", "nxa-autonomous.html", "public/nxa-*", ".github/workflows/cloudflare-worker-check.yml"]
 
 jobs:
   syntax-and-worker-validation:
@@ -22,8 +22,8 @@ jobs:
             echo "Checking $file"
             node --input-type=module --check < "$file"
           done
-      - name: Run runtime, worker, and RPC contract tests
-        run: node --test tests/*.test.mjs
+      - name: Run isolated runtime, worker, dashboard, and RPC contract tests
+        run: node --import ./scripts/ujang-fixture-network.mjs --test tests/*.test.mjs tests/*.test.cjs
       - name: Validate Worker and Wrangler configuration
         run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/ujang-wrangler-dry-run
 

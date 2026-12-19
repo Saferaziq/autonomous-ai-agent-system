@@ -332,7 +332,44 @@ function B() {
   }
   return card;
 }
-async function ea(){if(!w)return;let e=null;try{const t=sessionStorage.getItem(_);t&&(e=JSON.parse(t))}catch{}if(!aa&&!e)return;if(e)try{sessionStorage.removeItem(_)}catch{}if(!e||!Object.hasOwn(N,e?.service)||!Number.isFinite(e.at)||Date.now()-e.at>6e5||Date.now()<e.at||typeof e.owner!="string"){if(location.pathname==="/ujang.html")try{await s.loadChat(),await new Promise(t=>setTimeout(t,900)),history.replaceState(null,"","/#chat")}catch{}return}s.route="integrations",s.show();let a="UNCONFIRMED";try{await s.loadChat(),a=await window.NXAWorkspaceBridge?.complete({...e,providerToken:Q})||a}catch{}S[e.service]=a==="VERIFIED"?"Terhubung & tercatat AKTIF di registri konektor NXA.":a==="PERMISSION_REQUIRED"?"Izin Google belum dicentang. Klik Sambungkan ulang dan centang izin baca.":"Izin belum terkonfirmasi. Coba sambungkan ulang dan cek persetujuan Google.";try{history.replaceState(null,"","/#integrations")}catch{location.hash="integrations"}s.route="integrations",await Promise.allSettled([loadRegistry(!0),loadLiveOps(!0)]),s.show()}
+async function ea() {
+  if (!w) return;
+  let pending;
+  try {
+    const stored = sessionStorage.getItem(_);
+    if (stored) pending = JSON.parse(stored);
+  } catch {}
+  if (!aa && !pending) return;
+  try { sessionStorage.removeItem(_); } catch {}
+  if (!pending || !Object.hasOwn(N, pending.service) || !Number.isFinite(pending.at) ||
+      Date.now() - pending.at > 600000 || Date.now() < pending.at || typeof pending.owner !== "string") {
+    if (location.pathname === "/ujang.html") {
+      try {
+        await s.loadChat();
+        await new Promise(resolve => setTimeout(resolve, 900));
+        history.replaceState(null, "", "/#chat");
+      } catch {}
+    }
+    return;
+  }
+  s.route = "integrations";
+  s.show();
+  let result;
+  try {
+    await s.loadChat();
+    result = await window.NXAWorkspaceBridge?.complete({...pending, providerToken: Q});
+  } catch {}
+  S[pending.service] = ({
+    VERIFIED: "Terhubung & tercatat AKTIF di registri konektor NXA.",
+    VERIFIED_NOT_RECORDED: "Izin Google terverifikasi. Penyimpanan status ke registri NXA belum terkonfirmasi.",
+    PERMISSION_REQUIRED: "Izin Google belum dicentang. Klik Sambungkan ulang dan centang izin baca."
+  })[result] || "Izin belum terkonfirmasi. Coba sambungkan ulang dan cek persetujuan Google.";
+  try { history.replaceState(null, "", "/#integrations"); }
+  catch { location.hash = "integrations"; }
+  s.route = "integrations";
+  await Promise.allSettled([P.loadRegistry(true), M.loadLiveOps(true)]);
+  s.show();
+}
 const socialCredentialFields = {
   telegram: [["api_id", "Telegram API ID"], ["api_hash", "Telegram API hash"]],
   discord: [["token", "Token bot Discord"]],
@@ -874,6 +911,6 @@ function ta(e){
   const m=u("div",void 0,"grid g2");
   m.append(a,r,B(),d,p);
   e.append(m);
-}function j(){const e=b("Rilis worker produksi"),a=u("div",void 0,"links");return a.append(C("Lihat commit rilis",y.releaseUrl),C("Bukti uji produksi #65",y.smokeUrl)),e.append(l("Konfigurasi produksi \xB7 "+y.sha,"Uji rilis tercatat "+K(y.verifiedAt)+". Ini catatan rilis, bukan status worker saat ini."),a),e}function na(e,a){const t=u("div",void 0,"grid g2"),d=b("Batas Gemini Free Tier"),i=J(),p=u("div",void 0,"links");p.append(C("Bukti uji kuota di staging",y.quotaTestUrl)),d.append(l("Gemini 3.5 Flash-Lite \xB7 US$0","Maksimal 6 panggilan per run dan 40 per hari. Kuota harian direset pukul 00.00 WIB. Jika batas tercapai, worker berhenti tanpa fallback berbayar."),l("Reservasi hari ini",i?i.reserved+" / 40 \xB7 Tersisa "+i.remaining+" slot \xB7 Reset "+I(i.reset_at):"Belum terbaca. Angka kosong bukan berarti kuota belum dipakai."),c("Angka ini menghitung reservasi, termasuk permintaan provider yang gagal. Ini bukan tagihan atau jumlah respons sukses."),p);const r=b("Audit Supabase"),o=b("Aturan operasional");r.append(l("Worker hanya bisa menambah dan membaca log","INSERT dan SELECT diizinkan. UPDATE, DELETE, dan TRUNCATE ditolak pada tabel jejak audit.")),t.append(d,r),o.append(l("Boleh otomatis","Pembuatan agen/skill/workflow/dev goal untuk Owner, riset publik, build/test repo lab, serta Draft PR di bawah guard STOP & isolasi."),l("Kendali Owner & infrastruktur","Kontrol Master/Emergency STOP, antrean persetujuan Owner, RLS terisolasi Supabase, batas 12/12 fungsi Vercel Hobby, dan Cloudflare cron aktif."),l("Di luar lingkup NXA","Kas, HRD, ASNET, ADDR, dan PT Adi Sanggoro tidak boleh diakses atau digabung.")),e.append(j(),t,$(a),o)}function ia(){const e=b("Peluang untuk dipush");if(e.append(c("Draf untuk ditinjau; tidak menjalankan build, outreach, atau deploy.")),s.opp.state==="login"||s.opp.state==="preview")e.append(c(s.opp.state==="login"?"Masuk dengan Google (tombol di kanan atas) untuk membaca draf.":"Data produksi hanya tersedia pada domain NXA."));else if(s.opp.state==="error")e.append(c("Draf belum dapat dimuat. Gunakan Muat ulang untuk mencoba lagi."));else if(s.opp.state!=="ready")e.append(c("Memuat draf peluang\u2026"));else if(!s.opp.items.length)e.append(c(s.opp.omitted?"Belum ada draf yang memenuhi verifikasi sumber.":"Belum ada draf peluang tersimpan di produksi."));else{for(const a of s.opp.items){if(a?.status!=="DRAFT"||!Number.isInteger(a.score?.value)||!a.score?.dimensions||!Array.isArray(a.evidence_sources))continue;const t=l(a.topic,a.problem,!0),d=u("p",void 0,"opp-badge");d.append(D("0 0 24 24",["M4 5h16v14H4zM8 12h8"],"opp-icon"),document.createTextNode("DRAFT \xB7 "+(a.requires_validation===!0?"Perlu validasi":a.score.label)+" \xB7 "+a.score.value+"/100")),t.append(d);const i=V(a),p=Object.hasOwn(reviewPaths,i?.status)?i.status:"UNREVIEWED",r=u("p",void 0,"opp-review-badge");r.append(D("0 0 24 24",[reviewPaths[p]],"opp-icon"),u("span","Review: "+W(i))),t.append(r,v("Calon pembeli:",a.target_buyer)),t.append(v("Rincian skor:",Object.entries(X).map(([n,k])=>k+" "+a.score.dimensions[n].points+"/25").join(" \xB7 ")),v("Alasan:",a.score.ranking_reason),v("Langkah berikutnya:",a.next_action),v("Kriteria berhenti:",a.kill_criteria));const o=A("Riwayat dan sumber ("+a.evidence_sources.length+")",n=>F(a,n,detailCtx));o.dataset.opportunityId=a.id,o.setAttribute("aria-haspopup","dialog");const m=u("div",void 0,"links");m.append(o),z()&&m.append(A("Jadikan Dev Goal",n=>q(n,`[Peluang: ${a.topic}] ${a.next_action}
+}function j(){const e=b("Rilis worker produksi"),a=u("div",void 0,"links");return a.append(C("Lihat commit rilis",y.releaseUrl),C("Bukti uji produksi #65",y.smokeUrl)),e.append(l("Konfigurasi produksi \xB7 "+y.sha,"Uji rilis tercatat "+K(y.verifiedAt)+". Ini catatan rilis, bukan status worker saat ini."),a),e}function na(e,a){const t=u("div",void 0,"grid g2"),d=b("Batas Gemini Free Tier"),i=J(),p=u("div",void 0,"links");p.append(C("Bukti uji kuota di staging",y.quotaTestUrl)),d.append(l("Gemini 3.5 Flash-Lite \xB7 US$0","Maksimal 6 panggilan per run dan 40 per hari. Kuota harian direset pukul 00.00 WIB. Jika batas tercapai, worker berhenti tanpa fallback berbayar."),l("Reservasi hari ini",i?i.reserved+" / 40 \xB7 Tersisa "+i.remaining+" slot \xB7 Reset "+I(i.reset_at):"Belum terbaca. Angka kosong bukan berarti kuota belum dipakai."),c("Angka ini menghitung reservasi, termasuk permintaan provider yang gagal. Ini bukan tagihan atau jumlah respons sukses."),p);const r=b("Audit Supabase"),o=b("Aturan operasional");r.append(l("Worker hanya bisa menambah dan membaca log","INSERT dan SELECT diizinkan. UPDATE, DELETE, dan TRUNCATE ditolak pada tabel jejak audit.")),t.append(d,r),o.append(l("Boleh otomatis","Pembuatan agen/skill/workflow/dev goal untuk Owner, riset publik, build/test repo lab, serta Draft PR di bawah guard STOP & isolasi."),l("Kendali Owner & infrastruktur","Kontrol Master/Emergency STOP, antrean persetujuan Owner, RLS terisolasi Supabase, batas 12/12 fungsi Vercel Hobby, dan Cloudflare cron aktif."),l("Di luar lingkup NXA","Kas, HRD, ASNET, ADDR, dan PT Adi Sanggoro tidak boleh diakses atau digabung.")),e.append(j(),t,$(a),o)}function ia(){const e=b("Peluang untuk dipush");if(e.append(c("Draf untuk ditinjau; tidak menjalankan build, outreach, atau deploy.")),s.opp.state==="login"||s.opp.state==="preview")e.append(c(s.opp.state==="login"?"Masuk dengan Google (tombol di kanan atas) untuk membaca draf.":"Data produksi hanya tersedia pada domain NXA."));else if(s.opp.state==="error")e.append(c("Draf belum dapat dimuat. Gunakan Muat ulang untuk mencoba lagi."));else if(s.opp.state!=="ready")e.append(c("Memuat draf peluang\u2026"));else if(!s.opp.items.length)e.append(c(s.opp.omitted?"Belum ada draf yang memenuhi verifikasi sumber.":"Belum ada draf peluang tersimpan di produksi."));else{for(const a of s.opp.items){if(a?.status!=="DRAFT"||!Number.isInteger(a.score?.value)||!a.score?.dimensions||!Array.isArray(a.evidence_sources))continue;const t=l(a.topic,a.problem,!0),d=u("p",void 0,"opp-badge");d.append(D("0 0 24 24",["M4 5h16v14H4zM8 12h8"],"opp-icon"),document.createTextNode("DRAFT \xB7 "+(a.requires_validation===!0?"Perlu validasi":a.score.label)+" \xB7 "+a.score.value+"/100")),t.append(d);const i=V(a),p=Object.hasOwn(P.reviewPaths,i?.status)?i.status:"UNREVIEWED",r=u("p",void 0,"opp-review-badge");r.append(D("0 0 24 24",[P.reviewPaths[p]],"opp-icon"),u("span","Review: "+W(i))),t.append(r,v("Calon pembeli:",a.target_buyer)),t.append(v("Rincian skor:",Object.entries(X).map(([n,k])=>k+" "+a.score.dimensions[n].points+"/25").join(" \xB7 ")),v("Alasan:",a.score.ranking_reason),v("Langkah berikutnya:",a.next_action),v("Kriteria berhenti:",a.kill_criteria));const o=A("Riwayat dan sumber ("+a.evidence_sources.length+")",n=>F(a,n,P.detailCtx));o.dataset.opportunityId=a.id,o.setAttribute("aria-haspopup","dialog");const m=u("div",void 0,"links");m.append(o),z()&&m.append(A("Jadikan Dev Goal",n=>q(n,`[Peluang: ${a.topic}] ${a.next_action}
 Masalah: ${a.problem}
 Target pembeli: ${a.target_buyer}`))),t.append(m),e.append(t)}s.opp.omitted&&e.append(c("Sebagian draf disembunyikan karena tidak memenuhi pemeriksaan."))}return e}Object.assign(P,{addVaultDialog:E,workspaceControls:B,finishWorkspace:ea,hasWorkspacePending:T,integrationsCards:ta,releaseCard:j,governanceCards:na,opportunityPanel:ia})})();

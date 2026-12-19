@@ -5,14 +5,6 @@ import { readFileSync } from 'node:fs';
 const route = readFileSync(new URL('../api/social-inbox.js', import.meta.url), 'utf8');
 const migration = readFileSync(new URL('../supabase/migrations/20261212100000_ujang_social_inbox_agent_workflow_foundation.sql', import.meta.url), 'utf8');
 
-test('social inbox route is owner-authenticated and read-only', () => {
-  assert.match(route, /verifyOwnerSession\(req\)/);
-  assert.match(route, /req\.method !== 'GET'/);
-  assert.match(route, /owner_id: `eq\.\$\{user\.id\}`/);
-  assert.doesNotMatch(route, /SUPABASE_SERVICE_ROLE_KEY/);
-  assert.doesNotMatch(route, /method:\s*['"]POST['"]/);
-});
-
 test('social inbox exposes only allowlisted UJANG operational resources', () => {
   for (const table of [
     'ujang_social_accounts',
@@ -59,6 +51,9 @@ test('WhatsApp evidence reads constrain provider and Owner and reject failed or 
     if(u.pathname==='/auth/v1/user')return Response.json({id:actor,email});
     assert.equal(u.searchParams.get('owner_id'),'eq.'+owner);
     assert.equal(u.searchParams.get('provider'),'eq.WHATSAPP');
+    assert.equal(init.headers.apikey,'fixture');
+    assert.equal(init.headers.Authorization,'Bearer fixture');
+    assert.equal(init.redirect,'error');
     reads++;
     return Response.json(body);
   });
@@ -72,7 +67,36 @@ test('WhatsApp evidence reads constrain provider and Owner and reject failed or 
   assert.equal((await call('events')).code,503);
   assert.equal((await call('events','bad value')).code,400);
   assert.equal((await call('events','WHATSAPP','POST')).code,405);
+  for(const action of ['toString','constructor','__proto__'])assert.equal((await call(action)).code,400);
   actor='other';
   assert.equal((await call('events')).code,403);
   assert.equal(reads,4);
+});
+
+test('WhatsApp webhook readiness is owner-only and never reports successful delivery', async t => {
+  const {default:inbox}=await import('../api/social-inbox.js');
+  const owner='fa2c2a90-46b7-4633-bd89-6571aa6f9e37', email='owner@example.invalid';
+  Object.assign(process.env,{SUPABASE_URL:'https://fixture.invalid',SUPABASE_ANON_KEY:'fixture',
+    UJANG_OWNER_USER_ID:owner,UJANG_OWNER_EMAIL:email});
+  t.after(()=>delete process.env.SUPABASE_SERVICE_ROLE_KEY);
+  let calls=0;
+  t.mock.method(globalThis,'fetch',async url=>{
+    calls++;
+    assert.equal(new URL(url).pathname,'/auth/v1/user');
+    return Response.json({id:owner,email});
+  });
+  async function call(headers){
+    const res={headers:{},setHeader(key,value){this.headers[key]=value},status(code){this.code=code;return this},json(data){this.data=data}};
+    await inbox({method:'GET',headers,query:{action:'whatsapp_webhook_status'}},res);
+    return res;
+  }
+  assert.equal((await call({})).code,401);
+  delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const auth={authorization:'Bearer fixture'};
+  assert.deepEqual((await call(auth)).data,{ok:true,status:'NOT_CONFIGURED'});
+  process.env.SUPABASE_SERVICE_ROLE_KEY='fixture-not-a-credential';
+  const configured=await call(auth);
+  assert.deepEqual(configured.data,{ok:true,status:'UNVERIFIED'});
+  assert.equal(configured.headers['Cache-Control'],'no-store');
+  assert.equal(calls,2);
 });

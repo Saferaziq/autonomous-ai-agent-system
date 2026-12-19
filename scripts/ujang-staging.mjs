@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 const repo=fileURLToPath(new URL('../',import.meta.url));
 const guard=fileURLToPath(new URL('./ujang-fixture-network.mjs',import.meta.url));
 const suites=Object.freeze({
-  chat_smoke:['tests/ujang-chat-ui.test.mjs','tests/ujang-google-login.test.mjs','tests/ujang-core.test.mjs'],
-  connector_fixture:['tests/operations.test.mjs','tests/social-connect-routes.test.mjs','tests/social-inbox-api.test.mjs','tests/social-webhook.test.mjs','tests/platform-adapters.test.mjs'],
+  chat_smoke:['tests/opportunity-routing.test.mjs','tests/ujang-google-login.test.mjs','tests/mobile-chat-workspace.test.cjs','tests/nxa-capabilities.test.mjs'],
+  connector_fixture:['tests/operations.test.mjs','tests/connectors-vault.test.mjs','tests/social-inbox-api.test.mjs','tests/social-webhook.test.mjs','tests/platform-adapters.test.mjs'],
   worker_fixture:['tests/ujang-nexaflow-proposal.pglite.mjs','tests/ujang-scheduler.test.mjs','tests/ujang-worker.test.mjs']
 });
 

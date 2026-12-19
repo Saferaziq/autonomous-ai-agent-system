@@ -59,16 +59,21 @@ test('POST returns 405 and unauthorized GET never reads Supabase; approved GET i
 test('responsive wrapping and native dialog keyboard/focus contract are synchronized',()=>{
  const h=fs.readFileSync('nxa-autonomous.html','utf8');
  assert.equal(h,fs.readFileSync('public/nxa-autonomous.html','utf8'));
- assert.match(h,/overflow-wrap:anywhere/);assert.match(h,/dlg\.showModal\(\);close\.focus\(\)/);
- assert.match(h,/dlg\.addEventListener\('cancel',ev=>\{ev\.preventDefault\(\);dlg\.close\(\)/);
- assert.match(h,/focus\(\{preventScroll:true\}\)/);
- assert.match(h,/Belum ada keputusan atau penyesuaian skor/);
+ const css=fs.readFileSync('nxa-dash-b.css','utf8'), boot=fs.readFileSync('nxa-dash-boot.js','utf8');
+ assert.equal(css,fs.readFileSync('public/nxa-dash-b.css','utf8'));
+ assert.equal(boot,fs.readFileSync('public/nxa-dash-boot.js','utf8'));
+ assert.match(h,/href="\/nxa-dash-b\.css"/);
+ assert.match(h,/src="\/nxa-dash-boot\.js"/);
+ assert.match(css,/\.opp-dialog\{[^}]*overflow-wrap:anywhere/);
+ assert.match(boot,/dlg\.showModal\(\)[;,]close\.focus\(\)/);
+ assert.match(boot,/dlg\.addEventListener\("cancel",ev=>\{ev\.preventDefault\(\)[;,]dlg\.close\(\)/);
+ assert.match(boot,/focus\(\{preventScroll:!0\}\)/);
+ assert.match(boot,/Belum ada keputusan atau penyesuaian skor/);
 });
-if(process.env.NXA_LOCAL_FIXTURE==='1'){
- const html=fs.readFileSync('nxa-autonomous.html','utf8').replace(
-  "if(!token){clearOpp();opp.state=isLive?'login':'preview';show();return;}",
-  'if(!token){opp={state:"ready",items:'+JSON.stringify([publicReview(projectFeedback(row,item,owner,task)),publicReview(item)])+',omitted:0};show();return;}');
- fs.mkdirSync('local-check',{recursive:true});
- fs.writeFileSync('local-check/fixture.html',html);
- fs.writeFileSync('local-check/index.html','<!doctype html><meta charset="utf-8"><title>Uji lokal Phase C · 360 px</title><iframe title="Fixture tahap C 360 px" src="fixture.html#opportunities" width="360" height="760" style="border:0"></iframe>');
+if (process.env.NXA_OPPORTUNITY_FIXTURE) {
+ const reviewed=publicReview(projectFeedback(row,item,owner,task));
+ const unreviewed={...publicReview(item),id:'b'.repeat(64)};
+ fs.writeFileSync(process.env.NXA_OPPORTUNITY_FIXTURE,JSON.stringify({
+  ok:true,data:{opportunities:{status:'OK',items:[reviewed,unreviewed],omitted:0}}
+ }));
 }

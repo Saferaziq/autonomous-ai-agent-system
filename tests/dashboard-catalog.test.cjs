@@ -48,12 +48,18 @@ test('unknown query, write and unauthenticated access do not query the DB',async
 test('UI preserves legacy Chat route and uses explicit masked credential entry, existing safe read routes',()=>{
  const html=fs.readFileSync('nxa-autonomous.html','utf8');
  assert.equal(html,fs.readFileSync('public/nxa-autonomous.html','utf8'));
- assert.match(html,/inp\.type='password'/);
- assert.match(html,/if\(busy\|\|token!==session\(\)\|\|!isLive\)/);
- assert.match(html,/service-status/);
- assert.match(html,/action:'operations_registry'/);
- assert.match(html,/Input dinonaktifkan di preview/);
- assert.match(html,/Tidak mengubah key atau kuota worker cloud/);
+ const assets=Object.fromEntries(['nxa-core-1.js','nxa-core-2.js'].map(path=>{
+  const source=fs.readFileSync(path,'utf8');
+  assert.match(html,new RegExp('src="/'+path.replaceAll('.','\\.')+'"'));
+  assert.equal(source,fs.readFileSync('public/'+path,'utf8'));
+  return [path,source];
+ }));
+ const [services,vault]=Object.values(assets);
+ assert.match(vault,/u\("input"\),\{type:"password"/);
+ assert.match(vault,/k\|\|a!==h\(\)\|\|!w/);
+ assert.match(services,/\/api\/agent-runtime\?workspace=service-status/);
+ assert.match(services,/action:"operations_registry"/);
+ assert.match(vault,/Input dinonaktifkan di preview/);
  assert.match(html,/googleLoginBtn/);
- assert.doesNotMatch(html,/localStorage\.setItem\([^;]*(?:GEMINI_API_KEY|secret_key)/);
+ assert.doesNotMatch(html+vault,/localStorage\.setItem\([^;]*(?:GEMINI_API_KEY|secret_key)/);
 });
