@@ -11,6 +11,7 @@ const owner='owner-fixture';
 const origin='https://autonomous-ai-agent-system.vercel.app';
 const revision='1'.repeat(40);
 const plan={environment:'development_isolated',suite:'worker_fixture',revision};
+const researchId='0e250c4b-7e5a-4b9a-809d-f6e1c6379029';
 
 test('authorized operations, official Analytics, and revision-bound isolated test approvals', async t => {
   Object.assign(process.env,{SUPABASE_URL:'https://fixture.invalid',SUPABASE_ANON_KEY:'fixture',UJANG_OWNER_USER_ID:owner,UJANG_OWNER_EMAIL:'owner@example.invalid'});
@@ -47,6 +48,16 @@ test('authorized operations, official Analytics, and revision-bound isolated tes
       assert.equal(options.method,'HEAD');
       assert.equal(u.searchParams.get('owner_id'),'eq.'+owner);
       return u.searchParams.has('status')?new Response(null,{status:416,headers:{'content-range':'*/0'}}):new Response(null,{status:206,headers:{'content-range':'0-0/3'}});
+    }
+    if(u.pathname==='/rest/v1/ujang_market_research_runs'){
+      assert.equal(options.method,'GET');
+      assert.equal(options.headers.Authorization,'Bearer owner-fixture-token');
+      assert.equal(u.searchParams.get('owner_id'),'eq.'+owner);
+      if(u.searchParams.get('id')!=='eq.'+researchId)return resp([]);
+      return resp([{id:researchId,region:'Bogor',report:{
+        product:{name:'Support Desk',cta:'https://example.com/demo'},
+        segments:[{segment:'Perusahaan internet',evidence_status:'HYPOTHESIS_WITH_SOURCES',sources:[]}]
+      }}]);
     }
     if(u.pathname==='/rest/v1/ujang_approvals'){
       if(options.method==='POST'){
@@ -109,8 +120,20 @@ test('authorized operations, official Analytics, and revision-bound isolated tes
   const registry=await request(operations,{action:'operations_registry'});
   assert.equal(registry.body.status,'REGISTRY_ONLY');
   assert.ok(registry.body.tools.every(x=>x.live_connection_verified===false));
-  assert.equal((await request(operations,{action:'marketing_brief',args:{offer:'Helpdesk',audience:'ISP'}})).body.status,'DRAFT_ONLY');
-  assert.equal((await request(operations,{action:'marketing_brief',args:{offer:'token=example',audience:'ISP'}})).code,400);
+  const marketReads=()=>calls.filter(x=>x.u.pathname==='/rest/v1/ujang_market_research_runs').length;
+  const noResearch=await request(operations,{action:'marketing_brief',args:{offer:'Helpdesk',audience:'ISP'}});
+  assert.equal(noResearch.code,409);
+  assert.equal(noResearch.body.status,'RESEARCH_REQUIRED');
+  assert.equal((await request(operations,{action:'marketing_brief',args:{research_id:researchId,offer:'Override'}})).code,400);
+  assert.equal(marketReads(),0);
+  const brief=await request(operations,{action:'marketing_brief',args:{research_id:researchId}});
+  assert.equal(brief.code,200);
+  assert.equal(brief.body.status,'DRAFT_ONLY');
+  assert.equal(brief.body.research_id,researchId);
+  assert.equal(brief.body.published,false);
+  assert.equal(brief.body.owner_approval_required,true);
+  assert.equal(marketReads(),1);
+  assert.equal((await request(operations,{action:'marketing_brief',args:{research_id:'e2d67081-67b1-4e0d-8971-26081a2e903b'}})).body.status,'RESEARCH_NOT_FOUND');
   assert.equal((await request(operations,{action:'send_campaign'})).code,403);
   assert.equal((await request(operations,{action:'ga4_traffic_summary',args:{days:14,property:'other'}})).code,400);
   assert.equal((await request(operations,{action:'ga4_traffic_summary',args:{days:14}})).body.status,'NEEDS_CONFIG');

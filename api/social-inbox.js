@@ -105,8 +105,8 @@ export default async function handler(req, res) {
       return res.status(503).json({ok:false,status:'TELEGRAM_STATUS_READ_FAILED'});
     }
   }
+  if (!Object.hasOwn(ACTIONS, action)) return res.status(400).json({ ok: false, status: 'UNKNOWN_ACTION' });
   const spec = ACTIONS[action];
-  if (!spec) return res.status(400).json({ ok: false, status: 'UNKNOWN_ACTION' });
 
   const params = new URLSearchParams({
     select: spec.select,
@@ -126,7 +126,10 @@ export default async function handler(req, res) {
 
   try {
     const response = await fetch(`${sbUrl}/rest/v1/${spec.table}?${params.toString()}`, {
-      headers: { apikey: sbAnon, Authorization: `Bearer ${bearer}` }
+      method: 'GET',
+      headers: { apikey: sbAnon, Authorization: `Bearer ${bearer}` },
+      redirect: 'error',
+      signal: AbortSignal.timeout(8000)
     });
     const rows = await response.json().catch(() => null);
     if (!response.ok) {

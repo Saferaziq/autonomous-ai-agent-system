@@ -71,9 +71,22 @@ test('rejects wrong DB and avoids misleading empty audit for malformed records',
 test('preview stays aligned with root and keeps canonical chat and opportunity routing',()=>{
   const h=fs.readFileSync('nxa-autonomous.html','utf8');
   assert.equal(h,fs.readFileSync('public/nxa-autonomous.html','utf8'));
-  assert.match(h,/location\.pathname===['"]\/ujang\.html['"]\?'chat'/);
-  assert.match(h,/Peluang untuk dipush/);
-  assert.match(h,/Riwayat penghentian worker/);
+  const routes=fs.readFileSync('nxa-core-3.js','utf8');
+  assert.equal(routes,fs.readFileSync('public/nxa-core-3.js','utf8'));
+  assert.match(h,/src="\/nxa-core-3\.js"/);
+  const start=routes.indexOf('function nxaLandingRoute(');
+  const end=routes.indexOf('function ne(',start);
+  assert.ok(start>=0&&end>start);
+  const resolve=require('node:vm').runInNewContext(routes.slice(start,end)+'\nnxaLandingRoute');
+  for(const path of ['/','/ujang.html']) {
+    assert.equal(resolve('',false,false,{pathname:path,search:'',hash:''}),'overview');
+    assert.equal(resolve('opportunities',true,false,{pathname:path,search:'',hash:'#opportunities'}),'opportunities');
+    assert.equal(resolve('chat',true,false,{pathname:path,search:'',hash:'#chat'}),'chat');
+  }
+  assert.equal(resolve('',false,false,{pathname:'/ujang.html',search:'?code=fixture',hash:''}),'chat');
+  assert.equal(resolve('',false,true,{pathname:'/ujang.html',search:'?code=fixture',hash:''}),'integrations');
+  assert.match(fs.readFileSync('nxa-core-2.js','utf8'),/Peluang untuk dipush/);
+  assert.match(fs.readFileSync('nxa-core-1.js','utf8'),/Riwayat penghentian worker/);
   const { rewrites }=JSON.parse(fs.readFileSync('vercel.json','utf8'));
   assert.ok(rewrites.findIndex(x=>x.has?.[0]?.value==='governance') < rewrites.findIndex(x=>x.source==='/api/nxa-autonomous-feed'&&!x.has));
   assert.equal(rewrites.find(x=>x.source==='/ujang.html').destination,'/nxa-autonomous.html');
