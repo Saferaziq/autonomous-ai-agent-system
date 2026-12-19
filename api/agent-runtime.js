@@ -1,3 +1,4 @@
+import { dailyMarketingRoute } from '../lib/ujang/daily-marketing.js';
 import { runBackendHealth } from '../lib/ujang/backend-health.js';
 import autonomousFeed from '../lib/ujang/nxa-autonomous-feed.js';
 import serviceStatusRoute from '../lib/ujang/service-status-route.js';
@@ -97,6 +98,7 @@ async function writeAuditLog({ sbUrl, sbAnon, bearer, ownerId, eventType, detail
 }
 
 export default async function handler(req, res) {
+  if (req.query?.workspace === 'daily-marketing') return dailyMarketingRoute(req, res);
   if (req.query?.ujang_route === 'nxa-autonomous-feed' || String(req.url || '').split('?')[0] === '/api/nxa-autonomous-feed') {
     return autonomousFeed(req, res);
   }
