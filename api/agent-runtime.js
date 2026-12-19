@@ -234,6 +234,10 @@ export default async function handler(req, res) {
   }
 
   if (action === 'delete_record') {
+    if (req.method !== 'POST') {
+      res.setHeader('Allow', 'POST');
+      return res.status(405).json({ ok: false, status: 'METHOD_NOT_ALLOWED' });
+    }
     const result = await deleteRecord({
       table: body.table, recordId: body.id, ownerId: user.id,
       ownerRest, ownerRpc,
