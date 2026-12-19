@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/api/daily-marketing",
+      "destination": "/api/agent-runtime?workspace=daily-marketing"
+    },
+    {
       "source": "/api/instagram/webhook",
       "destination": "/api/browse?ig_route=webhook"
     },
@@ -114,5 +118,11 @@
     "api/ai.js": {
       "maxDuration": 30
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/daily-marketing",
+      "schedule": "0 1 * * *"
+    }
+  ]
 }
