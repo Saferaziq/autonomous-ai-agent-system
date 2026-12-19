@@ -681,6 +681,27 @@ async function testInstagram(session,token){
   showInstagramTest(session,text);
   return text;
 }
+function tiktokTestText(result, advertiserId) {
+  if (result?.ok === true && result.status === "VERIFIED" &&
+      result.scope === "TIKTOK_AD_INSIGHT_REPORT_ONLY" &&
+      result.advertiser_id === advertiserId && Number.isFinite(Date.parse(result.checked_at))) {
+    return "Terverifikasi · Ad Insight Report · Advertiser " + advertiserId +
+      " · " + I(result.checked_at) + ". DM, komentar dan posting belum diuji.";
+  }
+  const messages = {
+    TIKTOK_ADVERTISER_ID_INVALID: "Advertiser ID tidak valid. Gunakan ID akun iklan dari TikTok Ads Manager.",
+    TIKTOK_TOKEN_MISSING: "Access token belum tersimpan di Vault.",
+    TIKTOK_TOKEN_INVALID: "Access token tersimpan tidak valid. Periksa token (bukan App Secret).",
+    TIKTOK_VAULT_UNAVAILABLE: "Token tidak dapat dibaca dari Vault. Periksa konfigurasi NXA.",
+    TIKTOK_UNREACHABLE: "TikTok tidak dapat dijangkau. Coba lagi.",
+    TIKTOK_NOT_VERIFIED: "TikTok belum mengizinkan laporan. Periksa access token, Advertiser ID dan izin Ad Insight Report.",
+    LOCKDOWN: "STOP aktif. Uji koneksi diblokir.",
+    STOP_STATE_UNKNOWN: "Status STOP belum dapat dipastikan. Uji diblokir.",
+    UNAUTHORIZED: "Sesi Owner tidak valid. Masuk ulang ke NXA."
+  };
+  const code = Number.isSafeInteger(result?.tiktok_code) ? " (kode TikTok " + result.tiktok_code + ")" : "";
+  return (messages[result?.status] || "Koneksi belum terverifikasi. Periksa sesi Owner dan koneksi NXA.") + code;
+}
 function openSocialCredentials(trigger, platform, name) {
   const session = socialSessionIdentity(z());
   if (!w || !session) return;
@@ -692,6 +713,7 @@ function openSocialCredentials(trigger, platform, name) {
   dialog.setAttribute("aria-labelledby", heading.id);
   const help = c(platform === "telegram"
     ? "Masukkan API ID dan API hash aplikasi Telegram. Login akun Telegram adalah langkah terpisah."
+    : platform === "tiktok" ? "Simpan Access Token TikTok Marketing API, bukan App Secret. Uji izin laporan memakai token yang tersimpan."
     : "Simpan token akses platform. Koneksi akun belum diverifikasi.");
   const close = A("Tutup", () => dialog.close());
   const form = u("form", undefined, "vault-form");
@@ -717,6 +739,53 @@ function openSocialCredentials(trigger, platform, name) {
   });
   form.append(submit, status);
   const controls = [submit, close, ...fields.map(([, input]) => input)];
+  let tiktokNote = null;
+  let tiktokPanel = null;
+  if (platform === "tiktok") {
+    const advertiser = Object.assign(u("input"), {
+      type: "text", inputMode: "numeric", maxLength: 25, autocomplete: "off",
+      spellcheck: false, placeholder: "ID akun iklan TikTok"
+    });
+    tiktokNote = u("p", "Belum diuji pada panel ini.");
+    tiktokNote.setAttribute("role", "status");
+    advertiser.addEventListener("input", () => { tiktokNote.textContent = "Belum diuji untuk Advertiser ID ini."; });
+    fields[0][1].addEventListener("input", () => { tiktokNote.textContent = "Simpan token baru sebelum menguji koneksi."; });
+    const testButton = A("Uji koneksi TikTok", async () => {
+      if (submit.disabled || testButton.disabled) return;
+      const token = currentToken();
+      if (!token) { tiktokNote.textContent = "Sesi Owner tidak aktif. Masuk ulang ke NXA."; return; }
+      if (fields.some(([, input]) => input.value.trim())) {
+        tiktokNote.textContent = "Simpan access token terlebih dahulu, atau kosongkan kolom token untuk menguji token yang sudah tersimpan.";
+        return;
+      }
+      const advertiserId = advertiser.value.trim();
+      if (!/^[1-9][0-9]{0,24}$/.test(advertiserId)) {
+        tiktokNote.textContent = "Isi Advertiser ID dari TikTok Ads Manager (bukan App ID).";
+        advertiser.focus();
+        return;
+      }
+      controls.forEach(control => { control.disabled = true; });
+      tiktokNote.textContent = "Menguji Ad Insight Report dengan token di Vault…";
+      try {
+        const result = await Y("/api/connectors", token, AbortSignal.timeout(20000), {
+          action: "tiktok_connection_test", advertiser_id: advertiserId
+        });
+        if (dialog.open && currentToken()) tiktokNote.textContent = tiktokTestText(result, advertiserId);
+      } catch {
+        if (dialog.open && currentToken()) tiktokNote.textContent = "Uji koneksi gagal. Coba lagi.";
+      } finally {
+        controls.forEach(control => { control.disabled = false; });
+      }
+      if (dialog.open && !currentToken()) dialog.close();
+    });
+    testButton.type = "button";
+    controls.push(advertiser, testButton);
+    tiktokPanel = u("div");
+    tiktokPanel.append(u("h4", "Uji akses TikTok Ads"),
+      c("Gunakan Advertiser ID dari Ads Manager untuk menguji izin Ad Insight Report dengan token tersimpan. Tidak membuat atau mengubah iklan."),
+      H("Advertiser ID", advertiser), testButton, tiktokNote);
+  }
+
   form.onsubmit = async event => {
     event.preventDefault();
     if (submit.disabled) return;
@@ -738,8 +807,9 @@ function openSocialCredentials(trigger, platform, name) {
     }
     if (result?.ok === true && result.status === "SOCIAL_CREDENTIALS_SAVED") {
       form.reset();
-      status.textContent = platform==="instagram" ? "Token tersimpan terenkripsi. Klik Uji koneksi Instagram." : "Token tersimpan terenkripsi di Vault. Koneksi akun belum diverifikasi.";
+      status.textContent = platform==="instagram" ? "Token tersimpan terenkripsi. Klik Uji koneksi Instagram." : platform==="tiktok" ? "Token tersimpan terenkripsi. Klik Uji koneksi TikTok." : "Token tersimpan terenkripsi di Vault. Koneksi akun belum diverifikasi.";
       if(platform==="instagram") showInstagramTest(session,"Token tersimpan · belum diuji.");
+      if (tiktokNote) tiktokNote.textContent = "Token tersimpan. Klik Uji koneksi TikTok.";
       void P.loadRegistry(true);
     } else {
       status.textContent = result?.reason || "Penyimpanan belum terkonfirmasi. Periksa format, sesi NXA, STOP, dan Vault.";
@@ -752,6 +822,7 @@ function openSocialCredentials(trigger, platform, name) {
     if (trigger.isConnected) trigger.focus();
   }, { once: true });
   dialog.append(heading, help);
+  if (tiktokPanel) dialog.append(tiktokPanel);
   if (platform === "instagram") {
     const call = body => {const token=currentToken();return token?Y("/api/instagram/setup",token,AbortSignal.timeout(18000),body):Promise.resolve(null)};
     const note = u("p");
