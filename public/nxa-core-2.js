@@ -793,7 +793,7 @@ function openSocialCredentials(trigger, platform, name) {
   dialog.setAttribute("aria-labelledby", heading.id);
   const help = c(platform === "telegram"
     ? "Masukkan API ID dan API hash aplikasi Telegram. Login akun Telegram adalah langkah terpisah."
-    : platform === "tiktok" ? "Hubungkan akun iklan melalui TikTok. App Secret disimpan terenkripsi dan dipakai hanya untuk penukaran kode OAuth."
+    : platform === "tiktok" ? "Simpan Access Token TikTok Marketing API, bukan App Secret. Uji koneksi dengan token yang tersimpan."
     : "Simpan token akses platform. Koneksi akun belum diverifikasi.");
   const close = A("Tutup", () => dialog.close());
   const form = u("form", undefined, "vault-form");
@@ -821,6 +821,7 @@ function openSocialCredentials(trigger, platform, name) {
   const controls = [submit, close, ...fields.map(([, input]) => input)];
   let tiktokNote = null;
   let tiktokPanel = null;
+  let tiktokAdvanced = null;
   if (platform === "tiktok") {
     scopeTikTok(session);
     const advertiser = Object.assign(u("input"), {
@@ -903,15 +904,15 @@ function openSocialCredentials(trigger, platform, name) {
     copyCallback.type="button";
     controls.push(appId,appSecret,connect,copyCallback);
     dialog.addEventListener("close",()=>{appSecret.value=""},{once:true});
-    oauthForm.append(u("h4","1. Hubungkan akun iklan"),
+    oauthForm.append(u("h4","Hubungkan akun iklan"),
       c("Sekali saja: tambahkan redirect URL berikut di TikTok API for Business → Basic Information → Advertiser redirect URL."),
       H("Redirect URL NXA",callback),copyCallback,
       H("App ID",appId),H("App Secret",appSecret),
       c("Isi App ID dan App Secret dari Basic Information. Untuk menyambungkan ulang, kosongkan keduanya jika sudah tersimpan."),
       connect,oauthNote);
     const reportSection=u("div",undefined,"vault-form");
-    reportSection.append(u("h4","2. Uji Ad Insight Report"),
-      c("Setelah otorisasi, Advertiser ID diambil dari TikTok. Jika hanya satu akun, laporan diuji otomatis."));
+    reportSection.append(u("h4","Uji akses TikTok Ads"),
+      c("Gunakan Advertiser ID dari Ads Manager. Uji ini hanya membaca laporan iklan."));
     if(tiktokView.ids.length>1){
       const accounts=u("select");
       const placeholder=u("option","Pilih akun iklan");placeholder.value="";accounts.append(placeholder);
@@ -920,7 +921,9 @@ function openSocialCredentials(trigger, platform, name) {
       controls.push(accounts);reportSection.append(H("Akun iklan yang diotorisasi",accounts));
     }
     reportSection.append(H("Advertiser ID",advertiser),testButton,tiktokNote);
-    tiktokPanel.append(oauthForm,reportSection);
+    tiktokPanel.append(reportSection);
+    tiktokAdvanced=u("details");
+    tiktokAdvanced.append(u("summary","Pengaturan OAuth (opsional)"),oauthForm);
   }
 
   form.onsubmit = async event => {
@@ -1025,9 +1028,8 @@ function openSocialCredentials(trigger, platform, name) {
     dialog.addEventListener("close",()=>{tokenBox.value=""},{once:true});
     dialog.append(u("h4","Verifikasi webhook Meta"),u("p",location.origin+"/api/instagram/webhook"),copy,tokenBox,note,login,testButton,webhookCheck,u("h4","Token akses manual"));
   }
-  if(platform==="tiktok"){
-    const manual=u("details");manual.append(u("summary","Access Token manual (opsional)"),form);dialog.append(manual,close);
-  }else dialog.append(form,close);
+  if(platform==="tiktok") dialog.append(form,tiktokAdvanced,close);
+  else dialog.append(form,close);
   document.body.append(dialog);
   dialog.showModal();
   if(platform==="tiktok")close.focus();else fields[0][1].focus();
