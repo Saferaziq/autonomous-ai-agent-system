@@ -150,6 +150,13 @@ test('TikTok modal tests stored credentials without re-entering token and clears
   const password=all.find(x=>x.tag==='label'&&x.textContent==='Access token TikTok').children[0];
   const form=all.find(x=>x.tag==='form');
   const note=all.find(x=>x.textContent==='Belum diuji pada panel ini.');
+  const advanced=dialog.children.find(x=>x.tag==='details');
+  assert.ok(dialog.children.includes(form),'manual access token form is visible by default');
+  assert.ok(advanced && !advanced.open,'OAuth details are collapsed by default');
+  assert.ok(dialog.children.indexOf(form)<dialog.children.indexOf(advanced));
+  assert.ok([...advanced.walk()].some(x=>x.textContent==='App Secret'));
+  assert.ok(![...form.walk()].some(x=>x.textContent==='App Secret'));
+  assert.ok(![...advanced.walk()].includes(testButton),'connection test stays outside advanced settings');
   assert.equal(testButton.type,'button');
   await testButton.onclick();assert.equal(calls.length,0);
   id.value=advertiser;
