@@ -76,3 +76,7 @@ jobs:
         run: |
           createdb nxa_instagram_reply_staging
           psql -v ON_ERROR_STOP=1 -d nxa_instagram_reply_staging -f tests/nxa-instagram-reply-context.sql
+      - name: Verify demo pilot attribution, deduplication and role isolation
+        run: |
+          createdb nxa_demo_pilot_staging
+          psql -v ON_ERROR_STOP=1 -d nxa_demo_pilot_staging -f tests/kasir-demo-pilot.sql
