@@ -121,6 +121,9 @@
   "functions": {
     "api/ai.js": {
       "maxDuration": 30
+    },
+    "api/browse.js": {
+      "maxDuration": 30
     }
   },
   "crons": [

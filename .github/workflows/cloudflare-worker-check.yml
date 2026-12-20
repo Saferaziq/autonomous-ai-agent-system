@@ -72,3 +72,7 @@ jobs:
         run: |
           createdb nxa_skill_qa_staging
           psql -v ON_ERROR_STOP=1 -d nxa_skill_qa_staging -f tests/nxa-skill-readiness.sql
+      - name: Verify Instagram reply context isolation in an isolated database
+        run: |
+          createdb nxa_instagram_reply_staging
+          psql -v ON_ERROR_STOP=1 -d nxa_instagram_reply_staging -f tests/nxa-instagram-reply-context.sql
