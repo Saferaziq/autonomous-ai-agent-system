@@ -19,7 +19,7 @@ function fakeResponse(data, status=200) {
 }
 async function run({body={action:'tiktok_connection_test',advertiser_id:advertiser}, method='POST', auth=true, wrongOwner=false,
   emergency=false, master=false, stopUnknown=false, vault=[row], upstream={code:0,data:{list:[]}}, http=200,
-  vaultDown=false, unreachable=false, badOrigin=false}={}) {
+  accountInfo, vaultDown=false, unreachable=false, badOrigin=false}={}) {
   let providerCalls=0, vaultCalls=0;
   const orig=globalThis.fetch;
   globalThis.fetch=async (url, options) => {
@@ -39,16 +39,23 @@ async function run({body={action:'tiktok_connection_test',advertiser_id:advertis
     }
     providerCalls++;
     assert.equal(u.origin,'https://business-api.tiktok.com');
+    assert.equal(options.headers['Access-Token'],token);
+    assert.equal(options.method,'GET');
+    assert.equal(options.redirect,'error');
+    assert.ok(options.signal instanceof AbortSignal);
+    assert.ok(!String(url).includes(token));
+    if (u.pathname === '/open_api/v1.3/advertiser/info/') {
+      assert.equal(upstream.code,40001);
+      assert.deepEqual(JSON.parse(u.searchParams.get('advertiser_ids')),[advertiser]);
+      assert.deepEqual(JSON.parse(u.searchParams.get('fields')),['advertiser_id']);
+      if (!accountInfo) throw Error('account info unavailable');
+      return fakeResponse(accountInfo);
+    }
     assert.equal(u.pathname,'/open_api/v1.3/report/integrated/get/');
     assert.equal(u.searchParams.get('advertiser_id'),advertiser);
     assert.equal(u.searchParams.get('report_type'),'BASIC');
     assert.equal(u.searchParams.get('data_level'),'AUCTION_AD');
     assert.deepEqual(JSON.parse(u.searchParams.get('metrics')),['spend']);
-    assert.equal(options.headers['Access-Token'],token);
-    assert.equal(options.method,'GET');
-    assert.equal(options.redirect,'error');
-    assert.ok(options.signal instanceof AbortSignal);
-    assert.ok(!url.includes(token));
     if(unreachable) throw new Error('mock network error '+token);
     return fakeResponse(upstream,http);
   };
@@ -72,6 +79,19 @@ test('HTTP 200 API rejection never verified or raw error exposed',async()=>{
   const r=await run({upstream:{code:40101,message:token,data:{list:[]}}});
   assert.equal(r.data.ok,false);assert.equal(r.data.tiktok_code,40101);
   assert.equal(r.data.status,'TIKTOK_NOT_VERIFIED');
+});
+test('TikTok 40001 distinguishes confirmed account access from an unconfirmed account grant',async()=>{
+  for (const [accountInfo, status] of [
+    [{code:0,data:{list:[{advertiser_id:advertiser,private_data:token}]}},'TIKTOK_REPORT_PERMISSION_DENIED'],
+    [{code:0,data:{list:[{advertiser_id:'999'}]}},'TIKTOK_ADVERTISER_ACCESS_UNCONFIRMED'],
+    [{code:40001,message:token},'TIKTOK_ADVERTISER_ACCESS_UNCONFIRMED'],
+    [{code:40105,message:token},'TIKTOK_TOKEN_INVALID'],
+    [null,'TIKTOK_NOT_VERIFIED']
+  ]) {
+    const r=await run({upstream:{code:40001,message:token},accountInfo});
+    assert.deepEqual(r.data,{ok:false,status,http_status:200,tiktok_code:40001});
+    assert.equal(r.providerCalls,2);
+  }
 });
 test('HTTP rejection and malformed report fail closed',async()=>{
   for(const options of [{http:403},{upstream:{code:0,data:{}}},{upstream:{code:'0',data:{list:[]}}}]){
@@ -105,7 +125,9 @@ test('both UI bundles identical and modal reports only verified matching adverti
   const ctx=vm.createContext({I:()=> '19 Des 2026'});
   vm.runInContext(s.slice(start,end),ctx);
   const good={ok:true,status:'VERIFIED',scope:'TIKTOK_AD_INSIGHT_REPORT_ONLY',advertiser_id:advertiser,checked_at:'2026-12-19T00:00:00Z'};
-  assert.match(ctx.tiktokTestText(good,advertiser),/^Terverifikasi · Ad Insight Report/);
+  assert.match(ctx.tiktokTestText(good,advertiser),/^Terverifikasi · Consolidated Report/);
+  assert.match(ctx.tiktokTestText({ok:false,status:'TIKTOK_REPORT_PERMISSION_DENIED',tiktok_code:40001},advertiser),/Akses akun iklan terverifikasi.*Consolidated Report/);
+  assert.match(ctx.tiktokTestText({ok:false,status:'TIKTOK_ADVERTISER_ACCESS_UNCONFIRMED',tiktok_code:40001},advertiser),/belum mengonfirmasi akses token/);
   assert.doesNotMatch(ctx.tiktokTestText({...good,advertiser_id:'7'},advertiser),/^Terverifikasi/);
   assert.doesNotMatch(ctx.tiktokTestText({...good,scope:'DM'},advertiser),/^Terverifikasi/);
   assert.match(s,/Uji koneksi TikTok/);

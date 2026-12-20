@@ -274,7 +274,7 @@ export default async function handler(req, res) {
       return await runTikTokOAuth({action,body,auth,headers,res});
     }
 
-    // Verify the saved TikTok Marketing API token with a real, read-only Ad Insight report.
+    // Verify the saved TikTok Marketing API token with a real, read-only Consolidated Report.
     // No campaign writes, OAuth app secrets, or organic messaging permissions are involved.
     if (action === 'tiktok_connection_test') {
       res.setHeader('Cache-Control', 'no-store');
@@ -311,8 +311,30 @@ export default async function handler(req, res) {
       if (!response) return res.status(200).json({ ok: false, status: 'TIKTOK_UNREACHABLE' });
       const report = await response.json().catch(() => null);
       if (!response.ok || report?.code !== 0 || !Array.isArray(report?.data?.list)) {
+        let status = 'TIKTOK_NOT_VERIFIED';
+        if (report?.code === 40001) {
+          // A report denial can come from the account grant or the reporting permission.
+          const accountQuery = new URLSearchParams({
+            advertiser_ids: JSON.stringify([advertiserId]),
+            fields: JSON.stringify(['advertiser_id'])
+          });
+          const accountResponse = await fetch('https://business-api.tiktok.com/open_api/v1.3/advertiser/info/?' + accountQuery, {
+            method: 'GET', headers: { 'Access-Token': token, Accept: 'application/json' },
+            redirect: 'error', signal: AbortSignal.timeout(3500)
+          }).catch(() => null);
+          const account = await accountResponse?.json().catch(() => null);
+          const accounts = account?.data?.list;
+          if (accountResponse?.ok && account?.code === 0 && Array.isArray(accounts)) {
+            status = accounts.some(item => item?.advertiser_id === advertiserId)
+              ? 'TIKTOK_REPORT_PERMISSION_DENIED' : 'TIKTOK_ADVERTISER_ACCESS_UNCONFIRMED';
+          } else if (account?.code === 40001) {
+            status = 'TIKTOK_ADVERTISER_ACCESS_UNCONFIRMED';
+          } else if (account?.code === 40105) {
+            status = 'TIKTOK_TOKEN_INVALID';
+          }
+        }
         return res.status(200).json({
-          ok: false, status: 'TIKTOK_NOT_VERIFIED', http_status: response.status,
+          ok: false, status, http_status: response.status,
           ...(Number.isSafeInteger(report?.code) ? { tiktok_code: report.code } : {})
         });
       }

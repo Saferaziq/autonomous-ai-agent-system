@@ -751,7 +751,7 @@ async function resumeTikTokOAuth(session){
       showTikTok(session,tiktokOAuthText(result),[]);return;
     }
     const ids=result.advertiser_ids;
-    showTikTok(session,ids.length===1?"Token tersimpan. Menguji Ad Insight Report…":
+    showTikTok(session,ids.length===1?"Token tersimpan. Menguji Consolidated Report…":
       "Token tersimpan. Pilih akun iklan di panel TikTok untuk menguji laporan.",ids);
     if(ids.length===1){
       const test=await tiktokRequest(z().token,{action:"tiktok_connection_test",advertiser_id:ids[0]});
@@ -763,7 +763,7 @@ function tiktokTestText(result, advertiserId) {
   if (result?.ok === true && result.status === "VERIFIED" &&
       result.scope === "TIKTOK_AD_INSIGHT_REPORT_ONLY" &&
       result.advertiser_id === advertiserId && Number.isFinite(Date.parse(result.checked_at))) {
-    return "Terverifikasi · Ad Insight Report · Advertiser " + advertiserId +
+    return "Terverifikasi · Consolidated Report · Advertiser " + advertiserId +
       " · " + I(result.checked_at) + ". DM, komentar dan posting belum diuji.";
   }
   if(result?.tiktok_code===40105)return "TikTok menolak Access Token (40105). Klik Hubungkan TikTok untuk menghasilkan token yang benar.";
@@ -771,10 +771,12 @@ function tiktokTestText(result, advertiserId) {
   const messages = {
     TIKTOK_ADVERTISER_ID_INVALID: "Advertiser ID tidak valid. Gunakan ID akun iklan dari TikTok Ads Manager.",
     TIKTOK_TOKEN_MISSING: "Access token belum tersimpan di Vault.",
-    TIKTOK_TOKEN_INVALID: "Access token tersimpan tidak valid. Periksa token (bukan App Secret).",
+    TIKTOK_TOKEN_INVALID: "Access Token tersimpan tidak dapat digunakan. Klik Hubungkan TikTok untuk memperoleh token baru.",
     TIKTOK_VAULT_UNAVAILABLE: "Token tidak dapat dibaca dari Vault. Periksa konfigurasi NXA.",
     TIKTOK_UNREACHABLE: "TikTok tidak dapat dijangkau. Coba lagi.",
-    TIKTOK_NOT_VERIFIED: "TikTok belum mengizinkan laporan. Periksa access token, Advertiser ID dan izin Ad Insight Report.",
+    TIKTOK_NOT_VERIFIED: "TikTok belum mengizinkan laporan. Akses akun dan izin Consolidated Report belum dapat dikonfirmasi.",
+    TIKTOK_REPORT_PERMISSION_DENIED: "Akses akun iklan terverifikasi. TikTok masih menolak Consolidated Report untuk token ini. Hubungkan TikTok kembali setelah izin laporan aktif.",
+    TIKTOK_ADVERTISER_ACCESS_UNCONFIRMED: "TikTok belum mengonfirmasi akses token ke akun iklan ini. Saat menghubungkan TikTok, pilih akun iklan dengan Advertiser ID yang sama.",
     LOCKDOWN: "STOP aktif. Uji koneksi diblokir.",
     STOP_STATE_UNKNOWN: "Status STOP belum dapat dipastikan. Uji diblokir.",
     UNAUTHORIZED: "Sesi Owner tidak valid. Masuk ulang ke NXA."
@@ -848,7 +850,7 @@ function openSocialCredentials(trigger, platform, name) {
         return;
       }
       controls.forEach(control => { control.disabled = true; });
-      tiktokNote.textContent = "Menguji Ad Insight Report dengan token di Vault…";
+      tiktokNote.textContent = "Menguji Consolidated Report dengan token di Vault…";
       try {
         const result = await tiktokRequest(token,{action:"tiktok_connection_test",advertiser_id:advertiserId});
         if (dialog.open && currentToken()){tiktokNote.textContent=tiktokTestText(result,advertiserId);showTikTok(session,tiktokNote.textContent);}
@@ -1089,7 +1091,7 @@ function ta(e){
     }
     if(platform==="tiktok"){
       const session=w?socialSessionIdentity(z()):null;scopeTikTok(session);
-      const value=u("p",session?tiktokView.value||"Akses Ad Insight Report belum diuji pada sesi ini.":"Masuk dengan Google untuk menghubungkan TikTok.");
+      const value=u("p",session?tiktokView.value||"Akses Consolidated Report belum diuji pada sesi ini.":"Masuk dengan Google untuk menghubungkan TikTok.");
       value.setAttribute("aria-live","polite");tiktokView.node=value;row.append(value);
       if(session)void resumeTikTokOAuth(session);
     }
