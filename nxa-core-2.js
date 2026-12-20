@@ -681,6 +681,84 @@ async function testInstagram(session,token){
   showInstagramTest(session,text);
   return text;
 }
+const TIKTOK_CALLBACK_URL = "https://autonomous-ai-agent-system.vercel.app/api/tiktok/callback";
+const TIKTOK_PENDING_KEY = "nxa-tiktok-oauth-pending", TIKTOK_RETURN_KEY = "nxa-tiktok-oauth-return";
+const tiktokView = {session:null,value:"",ids:[],node:null,pending:false};
+const validTikTokId = value => typeof value==="string"&&/^[1-9][0-9]{0,24}$/.test(value);
+function scopeTikTok(session){
+  if(tiktokView.session!==session){
+    tiktokView.session=session;tiktokView.value="";tiktokView.ids=[];tiktokView.node=null;tiktokView.pending=false;
+  }
+}
+function showTikTok(session,message,ids){
+  if(socialSessionIdentity(z())!==session)return;
+  scopeTikTok(session);tiktokView.value=message;
+  if(ids)tiktokView.ids=ids;
+  if(tiktokView.node?.isConnected)tiktokView.node.textContent=message;
+}
+async function tiktokRequest(token,body,timeout=20000){
+  try{
+    const reply=await fetch("/api/connectors",{
+      method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+      credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(timeout),body:JSON.stringify(body)
+    });
+    const result=await reply.json();
+    return result&&typeof result.status==="string"?{...result,ok:reply.ok&&result.ok===true}:null;
+  }catch{return null}
+}
+function tiktokOAuthText(result){
+  const messages={
+    TIKTOK_APP_CONFIG_INVALID:"App ID atau App Secret tidak valid. Isi keduanya dari Basic Information.",
+    TIKTOK_APP_CONFIG_MISSING:"Isi App ID dan App Secret sekali saja.",
+    TIKTOK_AUTH_INVALID:"Sesi otorisasi sudah dipakai, kedaluwarsa, atau berubah. Klik Hubungkan TikTok lagi.",
+    TIKTOK_AUTH_EXCHANGE_FAILED:"TikTok menolak penukaran kode. Periksa App ID, App Secret dan redirect URL, lalu ulangi otorisasi.",
+    TIKTOK_NO_AD_ACCOUNTS:"Otorisasi tidak menyertakan akun iklan. Pastikan akun TikTok Business memiliki ad account.",
+    TIKTOK_VAULT_UNAVAILABLE:"Vault tidak dapat diakses. Hubungi admin NXA.",
+    TIKTOK_VAULT_WRITE_FAILED:"Penyimpanan ke Vault gagal. Token belum diperbarui.",
+    TIKTOK_UNREACHABLE:"TikTok tidak dapat dijangkau. Ulangi otorisasi.",
+    SOCIAL_CREDENTIALS_INVALID:"Format access token salah. Gunakan nilai token saja tanpa Bearer, JSON atau spasi.",
+    SOCIAL_VAULT_NOT_CONFIGURED:"Kunci enkripsi Vault belum dikonfigurasi.",
+    SOCIAL_VAULT_WRITE_FAILED:"Vault menolak penyimpanan token.",
+    UNAUTHORIZED:"Sesi Owner tidak aktif. Masuk ulang.",
+    FORBIDDEN:"Sesi ini bukan Owner NXA.",
+    LOCKDOWN:"STOP aktif. Eksekusi diblokir.",
+    STOP_STATE_UNKNOWN:"Status STOP belum dapat dipastikan. Eksekusi diblokir."
+  };
+  const code=Number.isSafeInteger(result?.tiktok_code)?" (kode TikTok "+result.tiktok_code+")":"";
+  return (messages[result?.status]||"Permintaan belum terkonfirmasi. Coba lagi.")+code;
+}
+async function resumeTikTokOAuth(session){
+  if(!session||!w)return;
+  scopeTikTok(session);
+  if(tiktokView.pending)return;
+  let returned;
+  try{
+    returned=JSON.parse(sessionStorage.getItem(TIKTOK_RETURN_KEY)||"null");
+    if(!returned)return;
+    sessionStorage.removeItem(TIKTOK_RETURN_KEY);
+  }catch{return}
+  if(returned.failed||!Number.isFinite(returned.expires)||returned.expires<Date.now()||
+      !/^[a-f0-9]{64}$/.test(returned.state||"")||!/^[A-Za-z0-9_-]{8,512}$/.test(returned.code||"")){
+    showTikTok(session,"Otorisasi dibatalkan atau kedaluwarsa. Klik Hubungkan TikTok lagi.",[]);return;
+  }
+  tiktokView.pending=true;
+  showTikTok(session,"Menukar kode otorisasi dan menyimpan Access Token…",[]);
+  try{
+    const result=await tiktokRequest(z().token,{action:"tiktok_oauth_exchange",state:returned.state,code:returned.code},30000);
+    if(socialSessionIdentity(z())!==session)return;
+    if(!result?.ok||result.status!=="TIKTOK_OAUTH_TOKEN_SAVED"||!Array.isArray(result.advertiser_ids)||
+        !result.advertiser_ids.length||!result.advertiser_ids.every(validTikTokId)){
+      showTikTok(session,tiktokOAuthText(result),[]);return;
+    }
+    const ids=result.advertiser_ids;
+    showTikTok(session,ids.length===1?"Token tersimpan. Menguji Ad Insight Report…":
+      "Token tersimpan. Pilih akun iklan di panel TikTok untuk menguji laporan.",ids);
+    if(ids.length===1){
+      const test=await tiktokRequest(z().token,{action:"tiktok_connection_test",advertiser_id:ids[0]});
+      showTikTok(session,tiktokTestText(test,ids[0]),ids);
+    }
+  }finally{if(tiktokView.session===session)tiktokView.pending=false}
+}
 function tiktokTestText(result, advertiserId) {
   if (result?.ok === true && result.status === "VERIFIED" &&
       result.scope === "TIKTOK_AD_INSIGHT_REPORT_ONLY" &&
@@ -688,6 +766,8 @@ function tiktokTestText(result, advertiserId) {
     return "Terverifikasi · Ad Insight Report · Advertiser " + advertiserId +
       " · " + I(result.checked_at) + ". DM, komentar dan posting belum diuji.";
   }
+  if(result?.tiktok_code===40105)return "TikTok menolak Access Token (40105). Klik Hubungkan TikTok untuk menghasilkan token yang benar.";
+  if(result?.tiktok_code===40102)return "Access Token kedaluwarsa (40102). Hubungkan TikTok kembali.";
   const messages = {
     TIKTOK_ADVERTISER_ID_INVALID: "Advertiser ID tidak valid. Gunakan ID akun iklan dari TikTok Ads Manager.",
     TIKTOK_TOKEN_MISSING: "Access token belum tersimpan di Vault.",
@@ -713,7 +793,7 @@ function openSocialCredentials(trigger, platform, name) {
   dialog.setAttribute("aria-labelledby", heading.id);
   const help = c(platform === "telegram"
     ? "Masukkan API ID dan API hash aplikasi Telegram. Login akun Telegram adalah langkah terpisah."
-    : platform === "tiktok" ? "Simpan Access Token TikTok Marketing API, bukan App Secret. Uji izin laporan memakai token yang tersimpan."
+    : platform === "tiktok" ? "Hubungkan akun iklan melalui TikTok. App Secret disimpan terenkripsi dan dipakai hanya untuk penukaran kode OAuth."
     : "Simpan token akses platform. Koneksi akun belum diverifikasi.");
   const close = A("Tutup", () => dialog.close());
   const form = u("form", undefined, "vault-form");
@@ -742,16 +822,18 @@ function openSocialCredentials(trigger, platform, name) {
   let tiktokNote = null;
   let tiktokPanel = null;
   if (platform === "tiktok") {
+    scopeTikTok(session);
     const advertiser = Object.assign(u("input"), {
       type: "text", inputMode: "numeric", maxLength: 25, autocomplete: "off",
       spellcheck: false, placeholder: "ID akun iklan TikTok"
     });
-    tiktokNote = u("p", "Belum diuji pada panel ini.");
+    tiktokNote = u("p", tiktokView.pending ? "Otorisasi sedang diproses. Tunggu hasil di kartu TikTok." : tiktokView.value || "Belum diuji pada panel ini.");
+    if(tiktokView.ids.length===1)advertiser.value=tiktokView.ids[0];
     tiktokNote.setAttribute("role", "status");
     advertiser.addEventListener("input", () => { tiktokNote.textContent = "Belum diuji untuk Advertiser ID ini."; });
     fields[0][1].addEventListener("input", () => { tiktokNote.textContent = "Simpan token baru sebelum menguji koneksi."; });
     const testButton = A("Uji koneksi TikTok", async () => {
-      if (submit.disabled || testButton.disabled) return;
+      if (submit.disabled || testButton.disabled || tiktokView.pending) return;
       const token = currentToken();
       if (!token) { tiktokNote.textContent = "Sesi Owner tidak aktif. Masuk ulang ke NXA."; return; }
       if (fields.some(([, input]) => input.value.trim())) {
@@ -767,10 +849,8 @@ function openSocialCredentials(trigger, platform, name) {
       controls.forEach(control => { control.disabled = true; });
       tiktokNote.textContent = "Menguji Ad Insight Report dengan token di Vault…";
       try {
-        const result = await Y("/api/connectors", token, AbortSignal.timeout(20000), {
-          action: "tiktok_connection_test", advertiser_id: advertiserId
-        });
-        if (dialog.open && currentToken()) tiktokNote.textContent = tiktokTestText(result, advertiserId);
+        const result = await tiktokRequest(token,{action:"tiktok_connection_test",advertiser_id:advertiserId});
+        if (dialog.open && currentToken()){tiktokNote.textContent=tiktokTestText(result,advertiserId);showTikTok(session,tiktokNote.textContent);}
       } catch {
         if (dialog.open && currentToken()) tiktokNote.textContent = "Uji koneksi gagal. Coba lagi.";
       } finally {
@@ -781,14 +861,71 @@ function openSocialCredentials(trigger, platform, name) {
     testButton.type = "button";
     controls.push(advertiser, testButton);
     tiktokPanel = u("div");
-    tiktokPanel.append(u("h4", "Uji akses TikTok Ads"),
-      c("Gunakan Advertiser ID dari Ads Manager untuk menguji izin Ad Insight Report dengan token tersimpan. Tidak membuat atau mengubah iklan."),
-      H("Advertiser ID", advertiser), testButton, tiktokNote);
+    const oauthForm = u("div",undefined,"vault-form");
+    const callback=Object.assign(u("input"),{type:"text",readOnly:true,value:TIKTOK_CALLBACK_URL});
+    const copyCallback=A("Salin redirect URL",async()=>{
+      try{await navigator.clipboard.writeText(TIKTOK_CALLBACK_URL);oauthNote.textContent="Redirect URL disalin."}
+      catch{callback.focus();callback.select();oauthNote.textContent="Salin URL yang dipilih."}
+    });
+    const appId=Object.assign(u("input"),{type:"text",inputMode:"numeric",maxLength:25,placeholder:"App ID TikTok",autocomplete:"off"});
+    const appSecret=Object.assign(u("input"),{type:"password",maxLength:4096,placeholder:"App Secret TikTok",autocomplete:"off",spellcheck:false});
+    const oauthNote=u("p");oauthNote.setAttribute("role","status");
+    const connect=A("Hubungkan TikTok",async()=>{
+      if(connect.disabled||submit.disabled||tiktokView.pending)return;
+      const token=currentToken();if(!token){oauthNote.textContent="Masuk ulang sebagai Owner.";return}
+      const id=appId.value.trim(),secret=appSecret.value.trim();
+      if((id||secret)&&(!validTikTokId(id)||!(/^[!-~]{8,4096}$/).test(secret))){
+        oauthNote.textContent="Isi App ID dan App Secret yang benar, atau kosongkan keduanya jika sudah tersimpan.";return
+      }
+      controls.forEach(control=>{control.disabled=true});
+      oauthNote.textContent="Menyiapkan otorisasi TikTok…";
+      try{
+        const result=await tiktokRequest(token,{action:"tiktok_oauth_start",...(id&&secret?{app_id:id,app_secret:secret}:{})});
+        if(!dialog.open||!currentToken())return;
+        if(!result?.ok||result.status!=="TIKTOK_AUTH_STARTED"){
+          oauthNote.textContent=tiktokOAuthText(result);return
+        }
+        const url=new URL(result.url);
+        if(url.origin!=="https://business-api.tiktok.com"||url.pathname!=="/portal/auth"||
+            url.searchParams.get("redirect_uri")!==TIKTOK_CALLBACK_URL||
+            !/^[a-f0-9]{64}$/.test(result.state||"")||url.searchParams.get("state")!==result.state||
+            !Number.isFinite(result.expires)||result.expires<Date.now()){
+          oauthNote.textContent="Tautan otorisasi tidak valid. Coba lagi.";return
+        }
+        sessionStorage.removeItem(TIKTOK_RETURN_KEY);
+        sessionStorage.setItem(TIKTOK_PENDING_KEY,JSON.stringify({state:result.state,expires:result.expires}));
+        appSecret.value="";
+        location.assign(url.href);
+      }catch{oauthNote.textContent="Tidak dapat memulai otorisasi. Pastikan penyimpanan sesi browser diizinkan."}
+      finally{controls.forEach(control=>{control.disabled=false})}
+    });
+    connect.type="button";
+    copyCallback.type="button";
+    controls.push(appId,appSecret,connect,copyCallback);
+    dialog.addEventListener("close",()=>{appSecret.value=""},{once:true});
+    oauthForm.append(u("h4","1. Hubungkan akun iklan"),
+      c("Sekali saja: tambahkan redirect URL berikut di TikTok API for Business → Basic Information → Advertiser redirect URL."),
+      H("Redirect URL NXA",callback),copyCallback,
+      H("App ID",appId),H("App Secret",appSecret),
+      c("Isi App ID dan App Secret dari Basic Information. Untuk menyambungkan ulang, kosongkan keduanya jika sudah tersimpan."),
+      connect,oauthNote);
+    const reportSection=u("div",undefined,"vault-form");
+    reportSection.append(u("h4","2. Uji Ad Insight Report"),
+      c("Setelah otorisasi, Advertiser ID diambil dari TikTok. Jika hanya satu akun, laporan diuji otomatis."));
+    if(tiktokView.ids.length>1){
+      const accounts=u("select");
+      const placeholder=u("option","Pilih akun iklan");placeholder.value="";accounts.append(placeholder);
+      for(const id of tiktokView.ids){const option=u("option",id);option.value=id;accounts.append(option)}
+      accounts.onchange=()=>{advertiser.value=accounts.value;tiktokNote.textContent="Belum diuji untuk akun ini."};
+      controls.push(accounts);reportSection.append(H("Akun iklan yang diotorisasi",accounts));
+    }
+    reportSection.append(H("Advertiser ID",advertiser),testButton,tiktokNote);
+    tiktokPanel.append(oauthForm,reportSection);
   }
 
   form.onsubmit = async event => {
     event.preventDefault();
-    if (submit.disabled) return;
+    if (submit.disabled || (platform==="tiktok"&&tiktokView.pending)) return;
     const credentials = Object.fromEntries(fields.map(([key, input]) => [key, input.value.trim()]));
     const token=currentToken();
     if (!token) {
@@ -797,9 +934,8 @@ function openSocialCredentials(trigger, platform, name) {
     }
     controls.forEach(control => { control.disabled = true; });
     status.textContent = "Menyimpan ke Vault…";
-    const result = await Y("/api/connectors", token, AbortSignal.timeout(12000), {
-      action: "social_credentials_save", platform, credentials
-    });
+    const payload={action:"social_credentials_save",platform,credentials};
+    const result = platform==="tiktok"?await tiktokRequest(token,payload,12000):await Y("/api/connectors",token,AbortSignal.timeout(12000),payload);
     controls.forEach(control => { control.disabled = false; });
     if (!currentToken()) {
       dialog.close();
@@ -809,10 +945,10 @@ function openSocialCredentials(trigger, platform, name) {
       form.reset();
       status.textContent = platform==="instagram" ? "Token tersimpan terenkripsi. Klik Uji koneksi Instagram." : platform==="tiktok" ? "Token tersimpan terenkripsi. Klik Uji koneksi TikTok." : "Token tersimpan terenkripsi di Vault. Koneksi akun belum diverifikasi.";
       if(platform==="instagram") showInstagramTest(session,"Token tersimpan · belum diuji.");
-      if (tiktokNote) tiktokNote.textContent = "Token tersimpan. Klik Uji koneksi TikTok.";
+      if (tiktokNote){tiktokNote.textContent="Token tersimpan. Klik Uji koneksi TikTok.";showTikTok(session,tiktokNote.textContent,[]);}
       void P.loadRegistry(true);
     } else {
-      status.textContent = result?.reason || "Penyimpanan belum terkonfirmasi. Periksa format, sesi NXA, STOP, dan Vault.";
+      status.textContent = platform==="tiktok"?tiktokOAuthText(result):result?.reason || "Penyimpanan belum terkonfirmasi. Periksa format, sesi NXA, STOP, dan Vault.";
     }
   };
   dialog.addEventListener("cancel", event => { if (submit.disabled) event.preventDefault(); });
@@ -889,10 +1025,12 @@ function openSocialCredentials(trigger, platform, name) {
     dialog.addEventListener("close",()=>{tokenBox.value=""},{once:true});
     dialog.append(u("h4","Verifikasi webhook Meta"),u("p",location.origin+"/api/instagram/webhook"),copy,tokenBox,note,login,testButton,webhookCheck,u("h4","Token akses manual"));
   }
-  dialog.append(form, close);
+  if(platform==="tiktok"){
+    const manual=u("details");manual.append(u("summary","Access Token manual (opsional)"),form);dialog.append(manual,close);
+  }else dialog.append(form,close);
   document.body.append(dialog);
   dialog.showModal();
-  fields[0][1].focus();
+  if(platform==="tiktok")close.focus();else fields[0][1].focus();
 }
 
 function ta(e){
@@ -929,7 +1067,7 @@ function ta(e){
       ? (record.status === "ACTIVE" || record.status === "CONNECTED" ? "Tercatat terhubung" : "Status registri: " + record.status) +
         (record.at ? " · " + I(record.at) : "")
       : "Belum ada catatan koneksi.";
-    if (platform === "telegram" || platform === "instagram") statusText = "";
+    if (platform === "telegram" || platform === "instagram" || platform === "tiktok") statusText = "";
     const row = l(name, statusText || undefined, true);
     if (platform === "telegram") {
       const session = w ? h() : null;
@@ -947,8 +1085,14 @@ function ta(e){
       const value=u("p",session?instagramTestView.value||"Akses profil belum diuji pada sesi ini.":"Masuk dengan Google untuk menguji koneksi.");
       value.setAttribute("aria-live","polite");instagramTestView.node=value;row.append(value);
     }
+    if(platform==="tiktok"){
+      const session=w?socialSessionIdentity(z()):null;scopeTikTok(session);
+      const value=u("p",session?tiktokView.value||"Akses Ad Insight Report belum diuji pada sesi ini.":"Masuk dengan Google untuk menghubungkan TikTok.");
+      value.setAttribute("aria-live","polite");tiktokView.node=value;row.append(value);
+      if(session)void resumeTikTokOAuth(session);
+    }
     const actions = u("div", undefined, "links");
-    const button = A(platform === "telegram" ? "Kelola akun Telegram" : "Kelola token akses",
+    const button = A(platform === "telegram" ? "Kelola akun Telegram" : platform==="tiktok" ? "Hubungkan TikTok" : "Kelola token akses",
       () => platform === "telegram" ? openTelegramAccount(button) : openSocialCredentials(button, platform, name));
     button.disabled = !w || !h();
     if (platform === "telegram") button.id = "telegram-manage-account";

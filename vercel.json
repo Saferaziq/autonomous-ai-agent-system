@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/api/tiktok/callback",
+      "destination": "/api/connectors?tiktok_oauth_callback=1"
+    },
+    {
       "source": "/api/daily-marketing",
       "destination": "/api/agent-runtime?workspace=daily-marketing"
     },

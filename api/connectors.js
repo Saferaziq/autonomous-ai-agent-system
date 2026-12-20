@@ -81,7 +81,141 @@ function isSafeExternalUrl(urlStr) {
   }
 }
 
+const TIKTOK_REDIRECT = 'https://autonomous-ai-agent-system.vercel.app/api/tiktok/callback';
+const TIKTOK_CONFIG_KEY = 'NXA_SOCIAL_TIKTOK_OAUTH';
+const TIKTOK_TOKEN_KEY = 'NXA_SOCIAL_TIKTOK';
+const isTikTokId = v => typeof v === 'string' && /^[1-9][0-9]{0,24}$/.test(v);
+const isTikTokSecret = v => typeof v === 'string' && /^[!-~]{8,4096}$/.test(v);
+const isTikTokState = v => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v);
+const isTikTokCode = v => typeof v === 'string' && /^[A-Za-z0-9_-]{8,512}$/.test(v);
+const TIKTOK_ATTEMPT_MS = 10 * 60 * 1000;
+
+// The browser callback is public but inert: it does not exchange codes, read the
+// Vault, or authorize anyone. It only resumes the same-tab Owner flow.
+function tiktokCallback(res) {
+  const nonce = crypto.randomBytes(24).toString('base64');
+  res.setHeader('Cache-Control', 'no-store, max-age=0');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'nonce-" + nonce + "'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  return res.status(200).send(`<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>NXA TikTok</title><body><p id="result">Menyelesaikan koneksi TikTok ke NXA…</p><script nonce="${nonce}">
+  (()=>{const back='/nxa-autonomous.html#integrations',key='nxa-tiktok-oauth-pending',result='nxa-tiktok-oauth-return';
+  try{const q=new URLSearchParams(location.search),state=q.get('state'),code=q.get('auth_code'),alt=q.get('code');
+    history.replaceState(null,'',location.pathname);
+    const pending=JSON.parse(sessionStorage.getItem(key)||'null');
+    if(!pending||pending.state!==state||pending.expires<Date.now()||!(/^[a-f0-9]{64}$/).test(state||'')){
+      // Do not replace another valid in-flight authorization on an unsolicited callback.
+      document.getElementById('result').textContent='Sesi otorisasi tidak cocok atau kedaluwarsa. Kembali ke NXA dan mulai ulang.';return;
+    }
+    sessionStorage.removeItem(key);
+    const validCode=(/^[A-Za-z0-9_-]{8,512}$/).test(code||'')&&(!alt||alt===code)&&!q.has('error');
+    sessionStorage.setItem(result,JSON.stringify(validCode?{state,code,expires:pending.expires}:{failed:true,expires:pending.expires}));
+    location.replace(back);
+  }catch{document.getElementById('result').textContent='Tidak dapat menyelesaikan sesi. Kembali ke NXA dan mulai ulang.';}
+  })();</script><p><a href="/nxa-autonomous.html#integrations">Kembali ke NXA</a></p></body></html>`);
+}
+
+function tiktokSessionBinding(bearer) {
+  let value = bearer;
+  // The bearer has already been authenticated by verifyOwnerSession. Use the
+  // verified session identifier to tolerate a normal access-token refresh.
+  try {
+    const payload = JSON.parse(Buffer.from(bearer.split('.')[1], 'base64url').toString('utf8'));
+    if (typeof payload.session_id === 'string' && /^[a-f0-9-]{36}$/i.test(payload.session_id)) value = payload.session_id;
+  } catch {}
+  return crypto.createHash('sha256').update('nxa-tiktok-session:' + value).digest('hex');
+}
+
+function sealTikTokVault(plain, ownerId, secretKey, label) {
+  return {
+    owner_id: ownerId, secret_key: secretKey, category: 'SOCIAL', label,
+    ...encryptSecret(plain), masked_hint:'••••••', updated_at:new Date().toISOString()
+  };
+}
+
+async function runTikTokOAuth({action, body, auth, headers, res}) {
+  const { user, bearer, sbUrl } = auth;
+  const table = `${sbUrl}/rest/v1/ujang_secrets_vault`;
+  const filter = `owner_id=eq.${encodeURIComponent(user.id)}&secret_key=eq.${TIKTOK_CONFIG_KEY}`;
+  const fail = (status, http=400, extra={}) => res.status(http).json({ok:false,status,...extra});
+  const req = (url,options={}) => fetch(url,{headers,redirect:'error',signal:AbortSignal.timeout(5000),...options});
+  const save = (plain, key, label) => req(`${table}?on_conflict=owner_id,secret_key`,{
+    method:'POST',headers:{...headers,Prefer:'resolution=merge-duplicates,return=minimal'},
+    body:JSON.stringify(sealTikTokVault(plain,user.id,key,label))
+  });
+  const load = async () => {
+    const r = await req(`${table}?select=encrypted_value,iv_hex,auth_tag_hex,updated_at&${filter}&limit=2`);
+    const rows = r.ok ? await r.json().catch(()=>null) : null;
+    if (!Array.isArray(rows)||rows.length>1) throw Error('vault');
+    if (!rows.length) return null;
+    const record = JSON.parse(decryptSecretWithKey(rows[0],getVaultCipherKey()));
+    if (!isTikTokId(record.app_id)||!isTikTokSecret(record.secret)) throw Error('vault');
+    return { record, at:rows[0].updated_at };
+  };
+  const session = tiktokSessionBinding(bearer);
+  if (action === 'tiktok_oauth_start') {
+    const {app_id, app_secret} = body;
+    let app;
+    if (app_id || app_secret) {
+      if (!isTikTokId(app_id)||!isTikTokSecret(app_secret)) return fail('TIKTOK_APP_CONFIG_INVALID');
+      app = {app_id,secret:app_secret};
+    } else {
+      app = (await load())?.record;
+      if (!app) return fail('TIKTOK_APP_CONFIG_MISSING');
+    }
+    const state = crypto.randomBytes(32).toString('hex');
+    const expires = Date.now()+TIKTOK_ATTEMPT_MS;
+    const result = await save(JSON.stringify({app_id:app.app_id,secret:app.secret,state,expires,session}),TIKTOK_CONFIG_KEY,'TikTok OAuth App');
+    if (!result.ok) return fail('TIKTOK_VAULT_WRITE_FAILED',503);
+    const url = new URL('https://business-api.tiktok.com/portal/auth');
+    url.searchParams.set('app_id',app.app_id);
+    url.searchParams.set('state',state);
+    url.searchParams.set('redirect_uri',TIKTOK_REDIRECT);
+    return res.status(200).json({ok:true,status:'TIKTOK_AUTH_STARTED',url:url.href,state,expires});
+  }
+  if (action !== 'tiktok_oauth_exchange') return fail('BAD_REQUEST');
+  if (!isTikTokState(body.state)||!isTikTokCode(body.code)) return fail('TIKTOK_AUTH_INVALID');
+  const saved=await load();
+  if (!saved||saved.record.state!==body.state||saved.record.session!==session||
+      !Number.isFinite(saved.record.expires)||saved.record.expires<Date.now()) return fail('TIKTOK_AUTH_INVALID');
+  const {record,at}=saved;
+  if (typeof at!=='string'||!Number.isFinite(Date.parse(at))) return fail('TIKTOK_VAULT_UNAVAILABLE',503);
+  // Consume the state atomically before contacting TikTok; the state cannot be
+  // replayed even if the exchange fails. Retain only the encrypted app config.
+  const config=sealTikTokVault(JSON.stringify({app_id:record.app_id,secret:record.secret}),user.id,TIKTOK_CONFIG_KEY,'TikTok OAuth App');
+  config.updated_at=new Date(Math.max(Date.now(),Date.parse(at)+1)).toISOString();
+  const claimed=await req(`${table}?${filter}&updated_at=eq.${encodeURIComponent(at)}&select=id`,{
+    method:'PATCH',headers:{...headers,Prefer:'return=representation'},body:JSON.stringify(config)
+  });
+  const changed=claimed.ok?await claimed.json().catch(()=>null):null;
+  if (!Array.isArray(changed)) return fail('TIKTOK_VAULT_UNAVAILABLE',503);
+  if (changed.length!==1) return fail('TIKTOK_AUTH_INVALID');
+  const response=await fetch('https://business-api.tiktok.com/open_api/v2.0/oauth2/access_token/',{
+    method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),
+    headers:{'Content-Type':'application/json',Accept:'application/json'},
+    body:JSON.stringify({app_id:record.app_id,secret:record.secret,auth_code:body.code,is_long_term:true,return_advertiser_ids:true})
+  }).catch(()=>null);
+  if (!response) return fail('TIKTOK_UNREACHABLE',502);
+  const payload=await response.json().catch(()=>null);
+  if (!response.ok||payload?.code!==0||!isTikTokSecret(payload?.data?.access_token)||
+      !Array.isArray(payload?.data?.advertiser_ids)||
+      !payload.data.advertiser_ids.every(isTikTokId)) {
+    return fail('TIKTOK_AUTH_EXCHANGE_FAILED',400,Number.isSafeInteger(payload?.code)?{tiktok_code:payload.code}:{});
+  }
+  const ids=[...new Set(payload.data.advertiser_ids)];
+  // No existing token is overwritten on a denied/malformed exchange or no ad accounts.
+  if (!ids.length) return fail('TIKTOK_NO_AD_ACCOUNTS',400);
+  // Recheck STOP after the network call, before producing an account change.
+  const stop=await checkRuntimeStops({sbUrl,sbAnon:auth.sbAnon,bearer,ownerId:user.id});
+  if(!stop.ok) return fail(stop.code,stop.status);
+  const stored=await save(payload.data.access_token,TIKTOK_TOKEN_KEY,'TikTok');
+  if (!stored.ok) return fail('TIKTOK_VAULT_WRITE_FAILED',503);
+  return res.status(200).json({ok:true,status:'TIKTOK_OAUTH_TOKEN_SAVED',advertiser_ids:ids});
+}
+
 export default async function handler(req, res) {
+  if (req.method === 'GET' && req.query?.tiktok_oauth_callback === '1') return tiktokCallback(res);
   const cors = applyStrictCors(req, res, 'GET, POST, OPTIONS');
   if (!cors.ok) return res.status(403).json({ ok: false, status: 'CORS_FORBIDDEN' });
   if (req.method === 'OPTIONS') return res.status(200).end();
@@ -133,6 +267,12 @@ export default async function handler(req, res) {
       return res.status(200).json({ok:true,status:'GATEWAY_KEY_SAVED'});
     }
 
+
+    if (action === 'tiktok_oauth_start' || action === 'tiktok_oauth_exchange') {
+      res.setHeader('Cache-Control', 'no-store');
+      if (req.method !== 'POST') return res.status(405).json({ok:false,status:'METHOD_NOT_ALLOWED'});
+      return await runTikTokOAuth({action,body,auth,headers,res});
+    }
 
     // Verify the saved TikTok Marketing API token with a real, read-only Ad Insight report.
     // No campaign writes, OAuth app secrets, or organic messaging permissions are involved.
@@ -246,7 +386,7 @@ export default async function handler(req, res) {
       );
       const rows = await r.json().catch(() => []);
       if (!r.ok || !Array.isArray(rows)) return res.status(503).json({ok:false,status:'FAILED',reason:'Vault tidak dapat dibaca.'});
-      return res.status(200).json({ok:true,status:'VERIFIED',secrets:rows.filter(row=>!['TELEGRAM_USER_ACCOUNT',UJANG_GATEWAY_SECRET].includes(row.secret_key))});
+      return res.status(200).json({ok:true,status:'VERIFIED',secrets:rows.filter(row=>!['TELEGRAM_USER_ACCOUNT',UJANG_GATEWAY_SECRET,TIKTOK_CONFIG_KEY].includes(row.secret_key))});
     }
 
     if (action === 'vault_save') {
@@ -336,6 +476,8 @@ export default async function handler(req, res) {
 
     return res.status(400).json({ ok: false, status: 'FAILED', reason: 'Action tidak dikenal: ' + action });
   } catch (e) {
+    if (action.startsWith('tiktok_oauth_'))
+      return res.status(503).json({ok:false,status:'TIKTOK_VAULT_UNAVAILABLE'});
     if (action === 'tiktok_connection_test')
       return res.status(503).json({ ok: false, status: 'TIKTOK_TEST_UNAVAILABLE' });
     if (action === 'gateway_key_status' || action === 'gateway_key_save')
