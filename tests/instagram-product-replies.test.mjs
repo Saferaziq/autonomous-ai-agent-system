@@ -31,6 +31,7 @@ test('ambiguous catalog matches are clarified and model text cannot replace offi
   assert.match(buildInstagramProductReply({text:'Mau demo',channel:'comment',context:ambiguous}),/Sebutkan produknya/);
   const unsafePlan=parseInstagramReplyPlan('{"intent":"PRICE","opening":"Diskon 90% di https://malicious.example"}');
   assert.deepEqual(unsafePlan,{intent:'PRICE',opening:''});
+  assert.deepEqual(parseInstagramReplyPlan('```json\n{"intent":"DEMO","opening":"Baik, Kak."}\n```'),{intent:'DEMO',opening:'Baik, Kak.'});
   const context=instagramReplyContext({text:'NexaFlow Kasir berapa?',catalog:products});
   const reply=buildInstagramProductReply({text:'NexaFlow Kasir berapa?',channel:'dm',context,plan:unsafePlan});
   assert.match(reply,/Rp500\.000 per bulan atau Rp5\.000\.000 per tahun/);
