@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Minta demo NexaFlow Kasir</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#eef3f8;color:#102234;font:1rem/1.55 system-ui,sans-serif}
+    main{max-width:40rem;margin:clamp(1rem,7vh,5rem) auto;padding:clamp(1.25rem,5vw,2.75rem);background:white;border:1px solid #d9e6ee;border-radius:1rem}
+    h1{font-size:clamp(2rem,6vw,3rem);line-height:1.12;margin:.5rem 0 1rem}
+    p{margin:.75rem 0 1.25rem}
+    label{display:block;font-weight:600;margin:.8rem 0}
+    input:not([type=checkbox]){display:block;width:100%;padding:.8rem;margin-top:.3rem;border:1px solid #607687;border-radius:.4rem;font:inherit}
+    input[type=checkbox]{margin-right:.35rem}
+    button{padding:.75rem 1.2rem;border:0;border-radius:.45rem;background:#005963;color:white;font:inherit;font-weight:700;cursor:pointer}
+    button:disabled{opacity:.6;cursor:wait}
+    :focus-visible{outline:3px solid #005963;outline-offset:3px}
+    a{color:#005963}
+    @media(max-width:44rem){main{margin:1rem}}
+  </style>
+  <script src="/demo-kasir.js" defer></script>
+</head>
+<body>
+  <main>
+    <a href="https://nexaflowkasir.it.com/">NexaFlow Kasir</a>
+    <h1>Lihat cara kerja NexaFlow Kasir</h1>
+    <p>Demo untuk pemilik kafe, kedai kopi, dan restoran. Lihat alur menerima pesanan, mencatat pembayaran, dan melihat penjualan.</p>
+    <button id="start" type="button">Minta demo</button>
+    <form id="demo" hidden>
+      <label>Nama usaha<input name="business" id="business" autocomplete="organization" minlength="2" maxlength="100" required></label>
+      <label>Email untuk dihubungi<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
+      <label><input type="checkbox" name="consent" required> Saya setuju NexaFlow menggunakan data ini untuk menghubungi saya tentang demo.</label>
+      <button id="send" type="submit">Kirim permintaan demo</button>
+    </form>
+    <p id="status" role="status" aria-live="polite"></p>
+    <noscript>Aktifkan JavaScript untuk mengirim permintaan demo.</noscript>
+  </main>
+</body>
+</html>

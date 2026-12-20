@@ -7,6 +7,7 @@ import devDownloadRoute from '../lib/ujang/dev-download-route.js';
 import { applyStrictCors, verifyOwnerSession, checkRuntimeStops } from '../lib/ujang/security.js';
 import { decryptSecret } from './connectors.js';
 import operations from '../lib/ujang/operations.js';
+import kasirDemoRoute from '../lib/ujang/kasir-demo-pilot.js';
 import { cancelTask, deleteRecord, createAgent, createSkill, queueDevGoal, upsertProduct, syncProducts } from '../lib/ujang/agent-runtime-actions.js';
 
 async function resolveProviderKey({ sbUrl, sbAnon, bearer, ownerId, provider }) {
@@ -99,6 +100,7 @@ async function writeAuditLog({ sbUrl, sbAnon, bearer, ownerId, eventType, detail
 
 export default async function handler(req, res) {
   if (req.query?.workspace === 'daily-marketing') return dailyMarketingRoute(req, res);
+  if (req.query?.workspace === 'kasir-demo-pilot') return kasirDemoRoute(req, res);
   if (req.query?.ujang_route === 'nxa-autonomous-feed' || String(req.url || '').split('?')[0] === '/api/nxa-autonomous-feed') {
     return autonomousFeed(req, res);
   }

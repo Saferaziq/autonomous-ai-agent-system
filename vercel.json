@@ -9,6 +9,14 @@
       "destination": "/api/agent-runtime?workspace=daily-marketing"
     },
     {
+      "source": "/api/demo-kasir",
+      "destination": "/api/agent-runtime?workspace=kasir-demo-pilot"
+    },
+    {
+      "source": "/demo-kasir",
+      "destination": "/demo-kasir.html"
+    },
+    {
       "source": "/api/instagram/webhook",
       "destination": "/api/browse?ig_route=webhook"
     },
