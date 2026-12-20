@@ -109,7 +109,7 @@ test('both UI bundles identical and modal reports only verified matching adverti
   assert.doesNotMatch(ctx.tiktokTestText({...good,advertiser_id:'7'},advertiser),/^Terverifikasi/);
   assert.doesNotMatch(ctx.tiktokTestText({...good,scope:'DM'},advertiser),/^Terverifikasi/);
   assert.match(s,/Uji koneksi TikTok/);
-  assert.match(s,/action: "tiktok_connection_test", advertiser_id: advertiserId/);
+  assert.match(s,/action:\s*"tiktok_connection_test",\s*advertiser_id:\s*advertiserId/);
 });
 
 test('TikTok modal tests stored credentials without re-entering token and clears stale results',async()=>{
@@ -135,18 +135,19 @@ test('TikTok modal tests stored credentials without re-entering token and clears
     document:{body:root},w:true,z:()=>info,socialSessionIdentity:()=>owner,
     socialCredentialFields:{tiktok:[['token','Access token TikTok']]},
     AbortSignal,I:()=> '19 Des 2026',P:{loadRegistry:async()=>{}},
-    Y:async(url,session,signal,body)=>{
-      calls.push({url,session,body});
-      if(body.action==='social_credentials_save') return {ok:true,status:'SOCIAL_CREDENTIALS_SAVED'};
-      return {ok:true,status:'VERIFIED',scope:'TIKTOK_AD_INSIGHT_REPORT_ONLY',advertiser_id:body.advertiser_id,checked_at:'2026-12-19T00:00:00Z'};
+    fetch:async(url,opts)=>{
+      const body=JSON.parse(opts.body);
+      calls.push({url,session:opts.headers.Authorization,body});
+      if(body.action==='social_credentials_save') return fakeResponse({ok:true,status:'SOCIAL_CREDENTIALS_SAVED'});
+      return fakeResponse({ok:true,status:'VERIFIED',scope:'TIKTOK_AD_INSIGHT_REPORT_ONLY',advertiser_id:body.advertiser_id,checked_at:'2026-12-19T00:00:00Z'});
     }
   });
-  vm.runInContext(s.slice(s.indexOf('function tiktokTestText('),s.indexOf('function ta(e)')) ,ctx);
+  vm.runInContext(s.slice(s.indexOf('const TIKTOK_CALLBACK_URL'),s.indexOf('function ta(e)')) ,ctx);
   ctx.openSocialCredentials(make('button'), 'tiktok','TikTok');
   const dialog=root.children[0], all=[...dialog.walk()];
   const testButton=all.find(x=>x.textContent==='Uji koneksi TikTok');
   const id=all.find(x=>x.placeholder==='ID akun iklan TikTok');
-  const password=all.find(x=>x.type==='password');
+  const password=all.find(x=>x.tag==='label'&&x.textContent==='Access token TikTok').children[0];
   const form=all.find(x=>x.tag==='form');
   const note=all.find(x=>x.textContent==='Belum diuji pada panel ini.');
   assert.equal(testButton.type,'button');
