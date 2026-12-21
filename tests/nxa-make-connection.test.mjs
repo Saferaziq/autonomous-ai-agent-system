@@ -43,3 +43,23 @@ test('The bridge propagates STOP and suppresses database error details', async (
   assert.equal(response.status, 503);
   assert.deepEqual(await response.json(), { status: 'UNAVAILABLE', mode: 'TEST_ONLY' });
 });
+
+test('Content claims and acknowledgements use a separate draft RPC and never report publication', async () => {
+  const leaseId = 'bddfa91c-46fd-4c45-8482-f2bce4956f54';
+  const claim = await handleMakeConnection(request({ action: 'claim_content' }), (args, isContent) => {
+    assert.equal(isContent, true);
+    assert.deepEqual([args.p_action, args.p_job_id, args.p_lease_id], ['claim_content', null, null]);
+    return { status: 'CLAIMED', job_id: jobId, lease_id: leaseId, product: 'Kasir',
+      channel: 'instagram', segment: 'Kafe', evidence: 'CATALOG_ONLY', caption: 'Draf', published: true };
+  });
+  assert.deepEqual(await claim.json(), { status: 'CLAIMED', mode: 'DRAFT_REVIEW', job_id: jobId,
+    lease_id: leaseId, product: 'Kasir', channel: 'instagram', segment: 'Kafe', evidence: 'CATALOG_ONLY', caption: 'Draf' });
+
+  const idle = await handleMakeConnection(request({ action: 'complete_content', job_id: '', lease_id: '' }),
+    (args, isContent) => {
+      assert.equal(isContent, true);
+      assert.deepEqual([args.p_action, args.p_job_id, args.p_lease_id], ['complete_content', null, null]);
+      return { status: 'EMPTY' };
+    });
+  assert.deepEqual(await idle.json(), { status: 'EMPTY', mode: 'DRAFT_REVIEW' });
+});
