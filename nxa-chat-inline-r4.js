@@ -390,6 +390,13 @@ window.NXAIntegrationInbox = Object.freeze({
 
 function nxaPublicChatCommand(prompt) {
   const value = String(prompt || "").trim();
+  if (/^(?:cek|status)\s+(?:antrean\s+)?make(?:\s+nxa)?[.!]?$/i.test(value)) {
+    return { action:"make_content_status", args:{} };
+  }
+  const makeContent = value.match(/^(?:siapkan|antrekan)\s+konten(?:\s+make)?\s*:\s*([^|]{2,140})\s*\|\s*(instagram|facebook|tiktok|telegram|linkedin)$/i);
+  if (makeContent) return { action:"make_content_enqueue",
+    args:{product:makeContent[1].trim(),channel:makeContent[2].toLowerCase()} };
+  if (/^(?:siapkan|antrekan)\s+konten\s+make\b/i.test(value)) return { action:"make_content_help" };
   const market = value.match(/^riset pasar nxa\s*:\s*(.+)$/i);
   if (market) {
     const [product, region, ...segments] = market[1].split("|").map(part => part.trim());
@@ -448,6 +455,44 @@ function formatNxaMarketingDraft(result) {
       ].join("\n");
 }
 async function runNxaPublicChatCommand(command, alive) {
+  if (command.action === "make_content_help") return "Siapkan konten Make: Nama produk | Instagram\nUntuk rotasi produk: Siapkan konten Make: bergiliran | Instagram\nCek status: Status Make NXA";
+  if (["make_content_enqueue","make_content_status"].includes(command.action)) {
+    const mode = nxaChatMode();
+    if (!alive() || state.emergencyStopped || state.stopStateUnknown) return "Permintaan ditahan oleh kontrol STOP.";
+    if (mode === "ASK" && command.action === "make_content_enqueue") return "Pilih AUTO atau EXEC untuk mengantrekan draf Make.";
+    try {
+      const { data } = await state.supabase.auth.getSession();
+      const session = data?.session;
+      if (!alive() || !session?.access_token || session.user?.id !== state.user?.id) return "Sesi Owner belum terverifikasi.";
+      const response = await fetch("/api/operations",{
+        method:"POST",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(12000),
+        headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},
+        body:JSON.stringify({action:command.action,args:command.args,chat_mode:mode})
+      });
+      const result = await response.json();
+      if (!alive()) return "Sesi Owner berubah.";
+      const messages = {
+        QUEUED:"Draf konten masuk antrean Make.",
+        ALREADY_QUEUED:"Produk dan kanal ini sudah memiliki draf dalam antrean Make.",
+        CLAIMED:"Make sedang memproses draf.",
+        PREPARED:"Draf selesai diproses Make dan siap ditinjau. Publikasi masih menunggu izin kanal.",
+        CANCELLED:"Tugas Make dibatalkan.",
+        EMPTY:"Belum ada tugas konten di Make.",
+        NEEDS_MAKE_CONNECTION:"Sambungkan dan uji koneksi NXA ↔ Make terlebih dahulu.",
+        NEEDS_MAKE_WORKER:"Koneksi uji tersedia. Jalur konten Make belum diaktifkan.",
+        NEEDS_PRODUCT:"Gunakan satu produk aktif yang punya profil pemasaran, atau pilih bergiliran.",
+        DUPLICATE_CONTENT:"Draf yang sama sudah tercatat. Gunakan sudut konten baru.",
+        LOCKED:"Permintaan ditahan oleh kontrol STOP.",
+        LOCKDOWN:"Permintaan ditahan oleh kontrol STOP.",
+        STOP_STATE_UNKNOWN:"Status STOP belum terverifikasi."
+      };
+      return [messages[result?.status] || "Antrean konten Make belum bisa diverifikasi.",
+        result?.product && result?.channel ? result.product+" · "+result.channel : "",
+        result?.job_id ? "ID tugas "+result.job_id : ""].filter(Boolean).join("\n");
+    } catch {
+      return "Antrean konten Make belum bisa diverifikasi.";
+    }
+  }
   if (command.action === "market_help") return [
     "Riset pasar NXA: Nama produk (untuk profil publik yang sudah disetujui)",
     "Riset pasar NXA: Nama produk | Wilayah | Segmen 1 | Segmen 2 | Segmen 3",
