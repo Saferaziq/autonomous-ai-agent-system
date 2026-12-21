@@ -4,13 +4,15 @@ const STATUS = new Map([
   ['READY', 200],
   ['CLAIMED', 200],
   ['VERIFIED', 200],
+  ['EMPTY', 200],
+  ['PREPARED', 200],
   ['UNAUTHORIZED', 401],
   ['NOT_CLAIMED', 409],
   ['LOCKED', 423]
 ]);
 
-function reply(status, code, extra = {}) {
-  return Response.json({ status, mode: 'TEST_ONLY', ...extra }, {
+function reply(status, code, extra = {}, mode = 'TEST_ONLY') {
+  return Response.json({ status, mode, ...extra }, {
     status: code,
     headers: { 'Cache-Control': 'no-store' }
   });
@@ -53,22 +55,34 @@ export async function handleMakeConnection(request, callDatabase) {
     return reply('INVALID_REQUEST', 400);
   }
   if (!args || typeof args !== 'object' || Array.isArray(args)) return reply('INVALID_REQUEST', 400);
-  const { action, job_id } = args;
-  const expectedFields = action === 'complete' ? 2 : 1;
-  if (!['ping', 'claim', 'complete'].includes(action) ||
+  const { action, job_id, lease_id } = args;
+  const isContent = action === 'claim_content' || action === 'complete_content';
+  const noContent = action === 'complete_content' && job_id === '' && lease_id === '';
+  const expectedFields = action === 'complete_content' ? 3 : action === 'complete' ? 2 : 1;
+  if ((!isContent && !['ping', 'claim', 'complete'].includes(action)) ||
       Object.keys(args).length !== expectedFields ||
-      (action === 'complete' && (typeof job_id !== 'string' || !UUID.test(job_id)))) {
+      (!noContent && expectedFields >= 2 && (typeof job_id !== 'string' || !UUID.test(job_id))) ||
+      (!noContent && expectedFields === 3 && (typeof lease_id !== 'string' || !UUID.test(lease_id)))) {
     return reply('INVALID_REQUEST', 400);
   }
 
   try {
     const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
     const digest = Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
-    const result = await callDatabase({ p_key_hash: digest, p_action: action, p_job_id: job_id ?? null });
+    const result = await callDatabase({
+      p_key_hash: digest, p_action: action, p_job_id: job_id || null,
+      ...(isContent ? { p_lease_id: lease_id || null } : {})
+    }, isContent);
     const code = STATUS.get(result?.status);
     if (!code) return reply('UNAVAILABLE', 503);
     const extra = code === 200 && UUID.test(result.job_id ?? '') ? { job_id: result.job_id } : {};
-    return reply(result.status, code, extra);
+    if (isContent && result.status === 'CLAIMED') {
+      if (!extra.job_id || !UUID.test(result.lease_id ?? '')) return reply('UNAVAILABLE', 503);
+      for (const field of ['lease_id', 'product', 'channel', 'segment', 'evidence', 'caption']) {
+        extra[field] = result[field];
+      }
+    }
+    return reply(result.status, code, extra, isContent ? 'DRAFT_REVIEW' : 'TEST_ONLY');
   } catch {
     return reply('UNAVAILABLE', 503);
   }
