@@ -17,7 +17,7 @@ test('authorized operations, official Analytics, and revision-bound isolated tes
   Object.assign(process.env,{SUPABASE_URL:'https://fixture.invalid',SUPABASE_ANON_KEY:'fixture',UJANG_OWNER_USER_ID:owner,UJANG_OWNER_EMAIL:'owner@example.invalid'});
   for(const key of ['UJANG_GA4_PROPERTY_ID','UJANG_GA4_SERVICE_ACCOUNT_EMAIL','UJANG_GA4_PRIVATE_KEY']) delete process.env[key];
   const calls=[];
-  let stopped=false, app=null, gaError=0, reportRows=1, nonOwner=false, flowMode="present";
+  let stopped=false, app=null, gaError=0, reportRows=1, gaReportOverride, nonOwner=false, flowMode="present";
   const resp=(body,status=200)=>Response.json(body,{status});
   t.mock.method(globalThis,'fetch',async (target,options={})=>{
     const u=new URL(target);
@@ -86,6 +86,7 @@ test('authorized operations, official Analytics, and revision-bound isolated tes
       assert.deepEqual(body.dateRanges,[{startDate:'14daysAgo',endDate:'yesterday'}]);
       assert.equal(body.dimensions,undefined);
       if(gaError)return resp({error:'must-not-be-returned'},gaError);
+      if(gaReportOverride !== undefined)return resp(gaReportOverride);
       return resp({metricHeaders:[{name:'sessions'},{name:'activeUsers'}],rowCount:reportRows,...(reportRows?{rows:[{metricValues:[{value:'15'},{value:'10'}]}]}:{})});
     }
     throw Error('Unexpected fixture route '+u.hostname+u.pathname);
@@ -148,6 +149,15 @@ test('authorized operations, official Analytics, and revision-bound isolated tes
   assert.deepEqual((await ga()).body,{ok:true,status:'VERIFIED',days:14,sessions:15,active_users:10,http_status:200});
   reportRows=0;
   assert.equal((await ga()).body.status,'NO_DATA');
+  gaReportOverride={metadata:{currencyCode:'USD',timeZone:'America/Los_Angeles'},kind:'analyticsData#runReport'};
+  assert.deepEqual((await ga()).body,{ok:true,status:'NO_DATA',days:14});
+  for(const malformed of [{}, {...gaReportOverride,rowCount:1}, {...gaReportOverride,metricHeaders:[{name:'wrong'}]}]){
+    gaReportOverride=malformed;
+    const rejected=await ga();
+    assert.equal(rejected.code,502);
+    assert.equal(rejected.body.status,'GOOGLE_INVALID_REPORT');
+  }
+  gaReportOverride=undefined;
   gaError=403;
   assert.deepEqual((await ga()).body,{ok:false,status:'GOOGLE_REPORT_FAILED',http_status:403});
 
