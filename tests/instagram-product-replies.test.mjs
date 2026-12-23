@@ -55,8 +55,8 @@ function fixture(t){
     for(const [key,value] of saved)if(value===undefined)delete process.env[key];else process.env[key]=value;
   });
   const credential=encryptSecret('fixture-instagram-token');
-  const sent=[],claims=[],models=[],claimed=new Set();
-  let stopped=false,modelIntent='FOLLOW_UP';
+  const sent=[],claims=[],models=[],receipts=[],claimed=new Set();
+  let stopped=false,modelIntent='FOLLOW_UP',graphError=null,claimStatus='';
   t.mock.method(globalThis,'fetch',async(input,opts={})=>{
     const url=new URL(input);
     const body=opts.body?JSON.parse(opts.body):null;
@@ -64,9 +64,14 @@ function fixture(t){
       if(url.pathname.includes('/rpc/')){
         if(body.p_events)return Response.json(stopped?{ok:false,status:'STOPPED'}:
           {ok:true,inserted:body.p_events.length,duplicates:0});
+        if(body.p_status){
+          receipts.push(body);
+          return Response.json({ok:true,status:'REPLY_'+body.p_status});
+        }
         const event=body.p_event;
         assert.ok(url.pathname.endsWith('/nxa_claim_instagram_product_reply'));
         assert.equal(opts.headers.Authorization,'Bearer fixture-anon');
+        if(claimStatus)return Response.json({ok:false,status:claimStatus});
         claims.push(body);
         const id=event.mid||event.payload.comment_id;
         if(claimed.has(id))return Response.json({ok:true,inserted:0,duplicates:1});
@@ -82,6 +87,7 @@ function fixture(t){
     if(url.hostname==='graph.facebook.com'){
       if(opts.method==='GET')return Response.json(url.searchParams.has('fields')&&url.searchParams.get('fields')==='caption'
         ?{caption:'Lihat demo NexaFlow Kasir untuk restoran.'}:{text:'Saya mau demo NexaFlow Kasir'});
+      if(graphError)return Response.json({error:{code:graphError.code,message:'fixture failure'}},{status:graphError.status});
       sent.push({url,body});
       return Response.json({id:'fixture-comment',message_id:'fixture-dm'});
     }
@@ -97,7 +103,9 @@ function fixture(t){
     await handleWebhook(req,res);
     return res;
   }
-  return {webhook,sent,claims,models,claimed,setStopped(value){stopped=value;},setModelIntent(value){modelIntent=value;}};
+  return {webhook,sent,claims,models,receipts,claimed,
+    setStopped(value){stopped=value;},setModelIntent(value){modelIntent=value;},
+    setGraphError(value){graphError=value;},setClaimStatus(value){claimStatus=value;}};
 }
 
 const comment=(id,text,extra={})=>({field:'comments',value:{
@@ -145,3 +153,25 @@ test('a model can interpret a follow-up without a keyword and STOP holds the ext
   await f.webhook({messaging:[dm('stopped','Saya mau demo')]});
   assert.equal(f.sent.length,2);
 });
+
+test('provider failures are persisted and keep the webhook retryable',async t=>{
+  const f=fixture(t);
+  f.setGraphError({status:429,code:4});
+  const response=await f.webhook({changes:[comment('190001','Berapa harga NexaFlow Kasir?')]});
+  assert.equal(response.code,503);
+  assert.equal(response.body.error,'REPLY_RETRY_PENDING');
+  assert.equal(f.receipts.length,1);
+  assert.equal(f.receipts[0].p_status,'FAILED_RETRYABLE');
+  assert.equal(f.receipts[0].p_error_code,'RATE_LIMITED');
+});
+
+test('a pending retry remains retryable without sending a duplicate',async t=>{
+  const f=fixture(t);
+  f.setClaimStatus('RETRY_LATER');
+  const response=await f.webhook({changes:[comment('190002','Mau demo NexaFlow Kasir')]});
+  assert.equal(response.code,503);
+  assert.equal(response.body.error,'REPLY_RETRY_PENDING');
+  assert.equal(f.sent.length,0);
+  assert.equal(f.receipts.length,0);
+});
+
