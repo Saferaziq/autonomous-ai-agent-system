@@ -18,6 +18,8 @@
     button:disabled{opacity:.6;cursor:wait}
     :focus-visible{outline:3px solid #005963;outline-offset:3px}
     a{color:#005963}
+    details{margin:1rem 0}
+    summary{cursor:pointer;color:#005963}
     @media(max-width:44rem){main{margin:1rem}}
   </style>
   <script src="/demo-kasir.js" defer></script>
@@ -28,12 +30,20 @@
     <h1>Lihat cara kerja NexaFlow Kasir</h1>
     <p>Demo untuk pemilik kafe, kedai kopi, dan restoran. Lihat alur menerima pesanan, mencatat pembayaran, dan melihat penjualan.</p>
     <button id="start" type="button">Minta demo</button>
+    <details id="analytics-choice">
+      <summary>Statistik kunjungan (opsional)</summary>
+      <p>Izinkan Google Analytics menghitung kunjungan halaman ini. Mengaktifkannya tidak diperlukan untuk minta demo. Data yang kamu isi di formulir tidak dikirim ke Google Analytics.</p>
+      <button id="analytics-allow" type="button">Izinkan statistik</button>
+      <p id="analytics-status" role="status"></p>
+    </details>
+    <template id="demo-form">
     <form id="demo" hidden>
       <label>Nama usaha<input name="business" id="business" autocomplete="organization" minlength="2" maxlength="100" required></label>
       <label>Email untuk dihubungi<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
       <label><input type="checkbox" name="consent" required> Saya setuju NexaFlow menggunakan data ini untuk menghubungi saya tentang demo.</label>
       <button id="send" type="submit">Kirim permintaan demo</button>
     </form>
+    </template>
     <p id="status" role="status" aria-live="polite"></p>
     <noscript>Aktifkan JavaScript untuk mengirim permintaan demo.</noscript>
   </main>
