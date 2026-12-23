@@ -40,6 +40,22 @@ test('ambiguous catalog matches are clarified and model text cannot replace offi
   assert.doesNotMatch(buildInstagramProductReply({text:'Mau demo NexaFlow Kasir',channel:'dm',context:unsafeLink}),/private/);
 });
 
+test('safe public comments always receive a natural response and a soft sales direction',()=>{
+  const catalog={product:null,names:products.map(product=>product.name)};
+  const cases=[
+    ['Halo min','GREETING',/Senang Anda mampir.+Bisnisnya bergerak di bidang apa/],
+    ['Keren banget','PRAISE',/Terima kasih.+Mau lihat produk atau demo/],
+    ['Semangat terus','GENERAL',/Terima kasih sudah ikut berkomentar.+konsultasi singkat/],
+    ['Makasih kak','CLOSING',/Sama-sama.+siap membantu/],
+    ['Kok mahal?','CRITICISM',/Terima kasih atas masukannya/],
+    ['Saya gagal login','SUPPORT',/kirim detailnya melalui DM tanpa data sensitif/]
+  ];
+  for(const [message,intent,pattern] of cases){
+    assert.equal(inferInstagramIntent(message),intent);
+    assert.match(buildInstagramProductReply({text:message,channel:'comment',context:catalog}),pattern);
+  }
+});
+
 function fixture(t){
   const env={
     SUPABASE_URL:projectUrl,SUPABASE_ANON_KEY:'fixture-anon',
@@ -152,6 +168,18 @@ test('a model can interpret a follow-up without a keyword and STOP holds the ext
   f.setStopped(true);
   await f.webhook({messaging:[dm('stopped','Saya mau demo')]});
   assert.equal(f.sent.length,2);
+});
+
+test('unrelated safe comments are answered while opt-outs and obvious spam stay silent',async t=>{
+  const f=fixture(t);
+  f.setModelIntent('GENERAL');
+  await f.webhook({changes:[comment('180001','Semangat terus min')]});
+  await f.webhook({changes:[comment('180002','Halo min')]});
+  await f.webhook({changes:[comment('180003','Jangan balas saya lagi')]});
+  await f.webhook({changes:[comment('180004','Kunjungi https://spam.example sekarang')]});
+  assert.equal(f.sent.length,2);
+  assert.match(f.sent[0].body.message,/Terima kasih sudah (?:ikut berkomentar|berkomentar).+konsultasi singkat/);
+  assert.match(f.sent[1].body.message,/Senang Anda mampir.+Bisnisnya bergerak di bidang apa/);
 });
 
 test('provider failures are persisted and keep the webhook retryable',async t=>{
