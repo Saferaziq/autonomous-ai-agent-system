@@ -42,7 +42,7 @@ test('rejects news snippets, off-area sites, closed businesses, and unrelated di
     read:async()=>{attempts++;return {ok:true,url:site,title:'Kopi Uji Bogor',text:'Kafe',structuredSignals:extractProspectSignals(html(otherHost))};}
   });
   assert.equal(attempts,2);
-  assert.deepEqual(result,{status:'NO_VERIFIED_CANDIDATES',candidates:[]});
+  assert.deepEqual(result,{status:'NO_VERIFIED_CANDIDATES',directory_status:'SOURCE_UNAVAILABLE',candidates:[]});
 });
 
 test('ranks fit by evidence and keeps demand unknown; duplicates are excluded',async()=>{
@@ -113,7 +113,7 @@ test('distinguishes provider outage from genuine lack of qualifying candidates',
     [async()=>({results:[],diagnostics:[{outcome:'HTTP_OK'}]}),'NO_VERIFIED_CANDIDATES']
   ]) {
     assert.deepEqual(await scanDailyKasirProspects({search,now,read:async()=>assert.fail('should not fetch')}),
-      {status,candidates:[]});
+      {status,directory_status:'SOURCE_UNAVAILABLE',candidates:[]});
   }
 });
 
