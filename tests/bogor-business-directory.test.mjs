@@ -16,3 +16,13 @@ test('wrong redirect and failed reads never produce candidates',async()=>{
  assert.deepEqual(await scanBogorMallDirectory({read:async()=>({ok:true,url:'https://wrong.example/',structuredSignals:extractLippoTenantCards(html)})}),[]);
  assert.deepEqual(await scanBogorMallDirectory({read:async()=>({ok:false})}),[]);
 });
+import {municipalHrdCandidates} from '../lib/ujang/chat-market-intelligence.js';
+import {extractBogorDirectoryCards} from '../lib/ujang/daily-kasir-prospects.js';
+test('municipal HRD fallback is separately scoped, deduplicated and explicitly hypothetical',()=>{
+ const rows=[{name:'Toko Uji',source_url:'https://perkawis.kotabogor.go.id/tempat/toko-uji-1',source_kind:'MUNICIPAL_DIRECTORY',locality:'Kota Bogor',segment:'Retail'},{name:'Kafe Uji',source_url:'https://perkawis.kotabogor.go.id/tempat/kafe-uji-2',source_kind:'MUNICIPAL_DIRECTORY',locality:'Kota Bogor',segment:'Restoran'}];
+ const candidates=municipalHrdCandidates([...rows,...rows],['Usaha retail multi cabang','Jaringan kafe dan restoran'],10);
+ assert.equal(candidates.length,2);assert.ok(candidates.every(c=>c.score===25&&c.segment.includes('hipotesis')&&c.unknowns.includes('Jumlah karyawan')));
+ const listing='<span>Supermarket</span></div><div><h2>Toko Uji</h2><div><a href="https://perkawis.kotabogor.go.id/tempat/toko-uji-1">';
+ assert.deepEqual(extractBogorDirectoryCards(listing),[]);
+ assert.equal(extractBogorDirectoryCards(listing,5,true)[0].segment,'Retail');
+});
