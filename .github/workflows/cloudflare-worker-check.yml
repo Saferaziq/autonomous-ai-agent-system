@@ -80,3 +80,8 @@ jobs:
         run: |
           createdb nxa_demo_pilot_staging
           psql -v ON_ERROR_STOP=1 -d nxa_demo_pilot_staging -f tests/kasir-demo-pilot.sql
+
+      - name: Verify scheduled analytics credential scope and stop gate
+        run: |
+          createdb nxa_daily_analytics_staging
+          psql -v ON_ERROR_STOP=1 -d nxa_daily_analytics_staging -f tests/daily-analytics-isolation.sql

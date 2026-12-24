@@ -132,6 +132,9 @@
     },
     "api/browse.js": {
       "maxDuration": 30
+    },
+    "api/agent-runtime.js": {
+      "maxDuration": 60
     }
   },
   "crons": [

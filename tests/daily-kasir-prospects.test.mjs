@@ -77,16 +77,19 @@ test('scheduled entrypoint appends pilot candidates to the same report/Chat writ
     call:async(_config,action,args)=>{
       calls.push(action);
       if(action==='claim')return claim;
+      if(action==='analytics')return {status:'ANALYTICS_READY'};
       saved=args;
       return {status:'REPORTED',day:claim.day,result:saved.p_report.status};
     },
+    collectAnalytics:async()=>({status:'UNAVAILABLE'}),
     produce:cl=>dailyMarketReport(cl,{now,read:readFixture,search:async q=>{
       searches.push(q);
       return {results:q.includes('situs resmi')?[searchResult(site)]:[],diagnostics:[{outcome:'HTTP_OK'}]};
     }})
   });
   assert.equal(response.code,200);
-  assert.deepEqual(calls,['claim','finish']);
+  assert.deepEqual(calls,['claim','analytics','finish']);
+  assert.equal(saved.p_report.marketing_intelligence.status,'UNAVAILABLE');
   assert.equal(searches.filter(q=>q.includes('situs resmi')).length,1);
   assert.equal(saved.p_report.status,'INSUFFICIENT_EVIDENCE');
   assert.equal(saved.p_report.prospect_reports[0].product_id,'kasir');
