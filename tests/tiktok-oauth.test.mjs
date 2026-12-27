@@ -7,7 +7,7 @@ import handler,{encryptSecret,decryptSecret} from '../api/connectors.js';
 const appId='1234567890123456789', advertiserId='9876543210987654321';
 const secret='FAKE_APP_SECRET_TEST_ONLY', accessToken='FAKE_ACCESS_TOKEN_TEST_ONLY', code='test-only-auth-code';
 const owner='test-owner', callback='https://autonomous-ai-agent-system.vercel.app/api/tiktok/callback';
-Object.assign(process.env,{SUPABASE_URL:'https://database.example',SUPABASE_ANON_KEY:'test-anon',
+Object.assign(process.env,{SUPABASE_URL:'https://lhqinxxgwsrduzdcxpox.supabase.co',SUPABASE_ANON_KEY:'test-anon',
   UJANG_OWNER_USER_ID:owner,UJANG_OWNER_EMAIL:'test@example.com',
   UJANG_VAULT_KEY:'test-only-key-not-real-01234567890123456789'});
 const key='NXA_SOCIAL_TIKTOK_OAUTH', tokenKey='NXA_SOCIAL_TIKTOK';
@@ -18,7 +18,7 @@ async function scenario(fn){
   const orig=globalThis.fetch, opts={stopped:false,master:false,owner:true,deny:false,empty:false,failSave:false,stopAfterExchange:false}, calls={exchange:0,vaultWrites:0,report:0};
   globalThis.fetch=async(url,init)=>{
     const u=new URL(url);
-    if(u.origin==='https://database.example'){
+    if(u.origin==='https://lhqinxxgwsrduzdcxpox.supabase.co'){
       if(u.pathname==='/auth/v1/user')return json({id:opts.owner?owner:'wrong',email:'test@example.com'});
       if(u.pathname.endsWith('/ujang_settings'))return json([{emergency_stopped:opts.stopped}]);
       if(u.pathname.endsWith('/ujang_connector_runtime_controls'))return json([{master_stop:opts.master}]);

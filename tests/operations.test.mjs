@@ -14,7 +14,7 @@ const plan={environment:'development_isolated',suite:'worker_fixture',revision};
 const researchId='0e250c4b-7e5a-4b9a-809d-f6e1c6379029';
 
 test('authorized operations, official Analytics, and revision-bound isolated test approvals', async t => {
-  Object.assign(process.env,{SUPABASE_URL:'https://fixture.invalid',SUPABASE_ANON_KEY:'fixture',UJANG_OWNER_USER_ID:owner,UJANG_OWNER_EMAIL:'owner@example.invalid'});
+  Object.assign(process.env,{SUPABASE_URL:'https://lhqinxxgwsrduzdcxpox.supabase.co',SUPABASE_ANON_KEY:'fixture',UJANG_OWNER_USER_ID:owner,UJANG_OWNER_EMAIL:'owner@example.invalid'});
   for(const key of ['UJANG_GA4_PROPERTY_ID','UJANG_GA4_SERVICE_ACCOUNT_EMAIL','UJANG_GA4_PRIVATE_KEY']) delete process.env[key];
   const calls=[];
   let stopped=false, app=null, gaError=0, reportRows=1, gaReportOverride, nonOwner=false, flowMode="present";

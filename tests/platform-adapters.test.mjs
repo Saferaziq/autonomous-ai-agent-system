@@ -45,7 +45,7 @@ test("Cloudflare adapter lists workers on the current endpoint and reports safe 
   };
 
   Object.assign(process.env, {
-    SUPABASE_URL: "https://fixture.supabase.co",
+    SUPABASE_URL: "https://lhqinxxgwsrduzdcxpox.supabase.co",
     SUPABASE_ANON_KEY: "fixture-anon",
     UJANG_OWNER_USER_ID: ownerId,
     UJANG_OWNER_EMAIL: "dinamis.id.shop@gmail.com",

@@ -90,3 +90,8 @@ jobs:
         run: |
           createdb nxa_crm_prospect_staging
           psql -v ON_ERROR_STOP=1 -d nxa_crm_prospect_staging -f tests/crm-prospect-isolation.sql
+
+      - name: Verify immutable Owner identity and trigger isolation
+        run: |
+          createdb nxa_owner_boundary_staging
+          psql -v ON_ERROR_STOP=1 -d nxa_owner_boundary_staging -f tests/nxa-owner-identity-boundary.sql

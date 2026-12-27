@@ -6,7 +6,7 @@ import { classifyRisk } from '../api/policy-gate.js';
 test('Telegram status is read-only, Owner scoped, and discloses no message bodies', async (t) => {
   const id='fa2c2a90-46b7-4633-bd89-6571aa6f9e37';
   const email='dinamis.id.shop@gmail.com';
-  process.env.SUPABASE_URL='https://fixture.example';
+  process.env.SUPABASE_URL='https://lhqinxxgwsrduzdcxpox.supabase.co';
   process.env.SUPABASE_ANON_KEY='fixture';
   process.env.UJANG_OWNER_USER_ID=id;
   process.env.UJANG_OWNER_EMAIL=email;
