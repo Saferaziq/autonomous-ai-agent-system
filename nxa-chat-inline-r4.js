@@ -448,6 +448,8 @@ window.NXAIntegrationInbox = Object.freeze({
 
 function nxaPublicChatCommand(prompt) {
   const value = String(prompt || "").trim();
+  const monthly = value.match(/^(?:(?:nxa|tolong)[,\s]+)*(?:buat|cek|lihat|tampilkan)\s+laporan keuangan bulanan(?:\s+(\d{4}-\d{2}))?[.!]?$/i);
+  if(monthly)return {action:"monthly_finance_report",args:monthly[1]?{month:monthly[1]}:{}};
   if(/^(?:(?:nxa|tolong)[,\s]+)*(?:jalankan|cek|lakukan|mulai)\s+(?:lead qualification(?: engine)?|kualifikasi prospek crm)(?:\s+(?:NexaFlow )?(Kasir|Karyawan & HRD|semua))?[.!]?$/i.test(value)){
     const product=/\bkasir\b/i.test(value)?"NexaFlow Kasir":/\bhrd\b/i.test(value)?"NexaFlow Karyawan & HRD":"all";
     return {action:"lead_qualification",args:{product}};
@@ -532,11 +534,11 @@ function formatNxaMarketingDraft(result) {
       ].join("\n");
 }
 async function runNxaPublicChatCommand(command, alive) {
-  if(["market_intelligence_scan","tiktok_ads_summary","crm_prospect_evidence","lead_qualification"].includes(command.action)){
+  if(["market_intelligence_scan","tiktok_ads_summary","crm_prospect_evidence","lead_qualification","monthly_finance_report"].includes(command.action)){
     const mode=nxaChatMode(),tool=command.action,execution_id=genExecId();
     if(!alive()||state.emergencyStopped||state.stopStateUnknown)return "Permintaan ditahan oleh kontrol STOP.";
     if(tool==="market_intelligence_scan"&&command.args.save&&mode==="ASK")return "Mode ASK hanya membaca; gunakan AUTO atau EXEC untuk menyimpan prospek yang ditemukan ke CRM.";
-    setThinkingRoad("tool",tool==="lead_qualification"?"Memeriksa ulang sumber asli kandidat CRM.":tool==="tiktok_ads_summary"?"Mengambil laporan iklan TikTok berbayar.":"Membaca katalog publik, memeriksa sumber pasar dan memvalidasi prospek Bogor.");
+    setThinkingRoad("tool",tool==="monthly_finance_report"?"Membaca catatan keuangan per perusahaan.":tool==="lead_qualification"?"Memeriksa ulang sumber asli kandidat CRM.":tool==="tiktok_ads_summary"?"Mengambil laporan iklan TikTok berbayar.":"Membaca katalog publik, memeriksa sumber pasar dan memvalidasi prospek Bogor.");
     let result=null,http=0;
     try{
       const {data}=await state.supabase.auth.getSession();
@@ -553,6 +555,7 @@ async function runNxaPublicChatCommand(command, alive) {
       if(!response.ok||!result?.ok)return prefix+"\nPermintaan belum terverifikasi. Tidak ada klaim sukses.";
       const ga=x=>x?.status==="VERIFIED"?x.sessions+" sesi · "+x.active_users+" pengguna aktif":x?.status||"UNAVAILABLE";
       const ads=x=>x?.status==="VERIFIED"?x.impressions+" impresi · "+x.clicks+" klik · CTR "+(x.ctr_pct??"tidak terukur")+"%":x?.status||"UNAVAILABLE";
+      if(tool==="monthly_finance_report"){const rupiah=n=>"Rp "+Number(n).toLocaleString("id-ID");return [prefix,"Periode "+result.month+" (WIB)",...result.reports.map(x=>[x.name,"Invoice: "+rupiah(x.invoiced_idr)+" ("+x.invoice_count+" catatan)","Penerimaan tercatat dengan bukti: "+rupiah(x.recorded_receipts_idr),"Pengeluaran tercatat: "+rupiah(x.expenses_idr),"Selisih penerimaan dan biaya: "+rupiah(x.recorded_receipts_less_expenses_idr),"Pembayaran belum terverifikasi: "+x.unverified_payment_count+" · catatan tanpa tanggal: "+x.undated_count,"Pajak: perlu profil dan tinjauan. Laba bersih/margin belum dapat dipastikan."].join("\n")),result.notes].join("\n");}
       if(tool==="lead_qualification")return [prefix,"Kandidat diperiksa: "+result.reviewed+" | identitas diperiksa ulang: "+result.identity_rechecked+" | prospek memenuhi kualifikasi: "+result.qualified,
         ...result.candidates.map((x,i)=>(i+1)+". "+x.name+" · "+x.product+" · "+x.priority_score+"/100 prioritas profil · "+x.source_status+"\n"+x.source_url),
         "Kontak, operasi aktual, kebutuhan dan minat beli belum terverifikasi. Tidak ada pesan dikirim atau tahap CRM diubah.",
