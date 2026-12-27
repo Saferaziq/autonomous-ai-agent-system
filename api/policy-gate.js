@@ -49,7 +49,7 @@ const DIVISION_ALLOWED_TOOLS = {
   ]),
   FINANCE: new Set([
     'crm_action', 'drive_search', 'drive_create', 'drive_read',
-    'gmail_list', 'gmail_read', 'supabase_query', 'handoff_task', 'update_task', 'save_memory', 'product_catalog_summary'
+    'gmail_list', 'gmail_read', 'supabase_query', 'handoff_task', 'update_task', 'save_memory', 'product_catalog_summary', 'monthly_finance_report'
   ]),
   SECURITY_QA: new Set([
     'supabase_query', 'create_agent', 'create_skill', 'queue_dev_goal', 'product_catalog_summary',
@@ -78,7 +78,7 @@ export function computePayloadHash(action, args = {}) {
   return crypto.createHash('sha256').update(canonical).digest('hex');
 }
 
-const reads = new Set(['connector_status','telegram_inbox_status','supabase_query','web_search','instagram_market_research','gmail_list','gmail_read','drive_search','drive_read','browse_url','operations_registry','marketing_brief','isp_outreach_draft','lead_pipeline_summary','ujang_task_summary','ujang_flow_status','ga4_traffic_summary', 'tiktok_ads_summary', 'crm_prospect_evidence', 'market_intelligence_scan','lead_qualification','product_catalog_summary']);
+const reads = new Set(['connector_status','telegram_inbox_status','supabase_query','web_search','instagram_market_research','gmail_list','gmail_read','drive_search','drive_read','browse_url','operations_registry','marketing_brief','isp_outreach_draft','lead_pipeline_summary','ujang_task_summary','ujang_flow_status','ga4_traffic_summary', 'tiktok_ads_summary', 'crm_prospect_evidence', 'market_intelligence_scan','lead_qualification','monthly_finance_report','product_catalog_summary']);
 const AUTONOMOUS_NXA_TOOLS = new Set(['create_agent', 'create_skill', 'queue_dev_goal', 'upsert_product', 'sync_products']);
 export function classifyRisk(action, args = {}) {
   const a = String(action || '').trim();
