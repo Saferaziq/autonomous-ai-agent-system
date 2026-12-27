@@ -41,12 +41,12 @@ test('new operational schema is UJANG-only, owner-RLS protected and idempotent',
 test('WhatsApp evidence reads constrain provider and Owner and reject failed or malformed reads',async t=>{
   const {default:inbox}=await import('../api/social-inbox.js');
   const owner='fa2c2a90-46b7-4633-bd89-6571aa6f9e37',email='owner@example.invalid';
-  Object.assign(process.env,{SUPABASE_URL:'https://fixture.invalid',SUPABASE_ANON_KEY:'fixture',
+  Object.assign(process.env,{SUPABASE_URL:'https://lhqinxxgwsrduzdcxpox.supabase.co',SUPABASE_ANON_KEY:'fixture',
     UJANG_OWNER_USER_ID:owner,UJANG_OWNER_EMAIL:email});
   let actor=owner,body=[],reads=0;
   t.mock.method(globalThis,'fetch',async(url,init)=>{
     const u=new URL(url);
-    assert.equal(u.origin,'https://fixture.invalid');
+    assert.equal(u.origin,'https://lhqinxxgwsrduzdcxpox.supabase.co');
     assert.equal(init?.method||'GET','GET');
     if(u.pathname==='/auth/v1/user')return Response.json({id:actor,email});
     assert.equal(u.searchParams.get('owner_id'),'eq.'+owner);
@@ -76,7 +76,7 @@ test('WhatsApp evidence reads constrain provider and Owner and reject failed or 
 test('WhatsApp webhook readiness is owner-only and never reports successful delivery', async t => {
   const {default:inbox}=await import('../api/social-inbox.js');
   const owner='fa2c2a90-46b7-4633-bd89-6571aa6f9e37', email='owner@example.invalid';
-  Object.assign(process.env,{SUPABASE_URL:'https://fixture.invalid',SUPABASE_ANON_KEY:'fixture',
+  Object.assign(process.env,{SUPABASE_URL:'https://lhqinxxgwsrduzdcxpox.supabase.co',SUPABASE_ANON_KEY:'fixture',
     UJANG_OWNER_USER_ID:owner,UJANG_OWNER_EMAIL:email});
   t.after(()=>delete process.env.SUPABASE_SERVICE_ROLE_KEY);
   let calls=0;

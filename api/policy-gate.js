@@ -38,7 +38,7 @@ const DIVISION_ALLOWED_TOOLS = {
   SALES_CRM: new Set([
     'web_search', 'instagram_market_research', 'browse_url', 'crm_action', 'gmail_list', 'gmail_read',
     'gmail_draft', 'drive_search', 'drive_create', 'drive_read',
-    'supabase_query', 'handoff_task', 'update_task', 'save_memory', 'operations_registry', 'marketing_brief', 'isp_outreach_draft', 'lead_pipeline_summary', 'ga4_traffic_summary', 'tiktok_ads_summary', 'crm_prospect_evidence', 'market_intelligence_scan', 'ujang_task_summary',
+    'supabase_query', 'handoff_task', 'update_task', 'save_memory', 'operations_registry', 'marketing_brief', 'isp_outreach_draft', 'lead_pipeline_summary', 'ga4_traffic_summary', 'tiktok_ads_summary', 'crm_prospect_evidence', 'market_intelligence_scan', 'lead_qualification', 'ujang_task_summary',
     'product_catalog_summary', 'upsert_product', 'sync_products'
   ]),
   DEVELOPER: new Set([
@@ -57,7 +57,7 @@ const DIVISION_ALLOWED_TOOLS = {
   ]),
   RESEARCH_CORE: new Set([
     'web_search', 'instagram_market_research', 'browse_url', 'drive_search', 'drive_create', 'drive_read',
-    'save_memory', 'supabase_query', 'handoff_task', 'update_task', 'operations_registry', 'ga4_traffic_summary', 'tiktok_ads_summary', 'crm_prospect_evidence', 'market_intelligence_scan',
+    'save_memory', 'supabase_query', 'handoff_task', 'update_task', 'operations_registry', 'ga4_traffic_summary', 'tiktok_ads_summary', 'crm_prospect_evidence', 'market_intelligence_scan', 'lead_qualification',
     'product_catalog_summary', 'upsert_product', 'sync_products'
   ])
 };
@@ -78,7 +78,7 @@ export function computePayloadHash(action, args = {}) {
   return crypto.createHash('sha256').update(canonical).digest('hex');
 }
 
-const reads = new Set(['connector_status','telegram_inbox_status','supabase_query','web_search','instagram_market_research','gmail_list','gmail_read','drive_search','drive_read','browse_url','operations_registry','marketing_brief','isp_outreach_draft','lead_pipeline_summary','ujang_task_summary','ujang_flow_status','ga4_traffic_summary', 'tiktok_ads_summary', 'crm_prospect_evidence', 'market_intelligence_scan','product_catalog_summary']);
+const reads = new Set(['connector_status','telegram_inbox_status','supabase_query','web_search','instagram_market_research','gmail_list','gmail_read','drive_search','drive_read','browse_url','operations_registry','marketing_brief','isp_outreach_draft','lead_pipeline_summary','ujang_task_summary','ujang_flow_status','ga4_traffic_summary', 'tiktok_ads_summary', 'crm_prospect_evidence', 'market_intelligence_scan','lead_qualification','product_catalog_summary']);
 const AUTONOMOUS_NXA_TOOLS = new Set(['create_agent', 'create_skill', 'queue_dev_goal', 'upsert_product', 'sync_products']);
 export function classifyRisk(action, args = {}) {
   const a = String(action || '').trim();
@@ -125,6 +125,12 @@ export default async function handler(req, res) {
   if (['telegram_prepare_reply','telegram_send_reply'].includes(action))
     return res.status(410).json({ok:false,allowed:false,status:'TELEGRAM_BOT_RETIRED'});
   const payloadHash = computePayloadHash(action, args);
+  if (['transfer_ownership','modify_owner_identity'].includes(action.toLowerCase())) {
+    return res.status(403).json({ok:false,allowed:false,status:'OWNER_IDENTITY_IMMUTABLE',execution_id:executionId});
+  }
+  if (action === 'lead_qualification' && (Object.keys(args).some(k=>k!=='product') || !['all','NexaFlow Kasir','NexaFlow Karyawan & HRD'].includes(args.product??'all'))) {
+    return res.status(400).json({ok:false,allowed:false,status:'INVALID_ARGUMENTS',execution_id:executionId});
+  }
 
   if (FORBIDDEN_DEVICE_TOOLS.has(action.toLowerCase())) {
     await fetch(`${sbUrl}/rest/v1/ujang_security_events`, {

@@ -8,7 +8,7 @@ const token = 'FAKE_TEST_TIKTOK_TOKEN_DO_NOT_USE';
 const advertiser = '1234567890123456789';
 const owner = 'test-owner';
 Object.assign(process.env, {
-  SUPABASE_URL: 'https://database.example',
+  SUPABASE_URL: 'https://lhqinxxgwsrduzdcxpox.supabase.co',
   SUPABASE_ANON_KEY: 'test-anon',
   UJANG_OWNER_USER_ID: owner, UJANG_OWNER_EMAIL: 'test@example.com',
   UJANG_VAULT_KEY: 'test-only-key-not-real-01234567890123456789'
@@ -24,7 +24,7 @@ async function run({body={action:'tiktok_connection_test',advertiser_id:advertis
   const orig=globalThis.fetch;
   globalThis.fetch=async (url, options) => {
     const u=new URL(url);
-    if(u.hostname==='database.example') {
+    if(u.hostname==='lhqinxxgwsrduzdcxpox.supabase.co') {
       if(u.pathname==='/auth/v1/user') return fakeResponse({id:wrongOwner?'other':owner,email:'test@example.com'});
       if(u.pathname.endsWith('/ujang_settings')) return fakeResponse(stopUnknown?[]:[{emergency_stopped:emergency}]);
       if(u.pathname.endsWith('/ujang_connector_runtime_controls')) return fakeResponse([{master_stop:master}]);

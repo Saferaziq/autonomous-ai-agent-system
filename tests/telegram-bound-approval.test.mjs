@@ -4,7 +4,7 @@ import gate from '../api/policy-gate.js';
 
 test('Telegram bot send and draft tools are retired even for Owner', async (t) => {
   const id='fa2c2a90-46b7-4633-bd89-6571aa6f9e37';
-  process.env.SUPABASE_URL='https://fixture.example';
+  process.env.SUPABASE_URL='https://lhqinxxgwsrduzdcxpox.supabase.co';
   process.env.SUPABASE_ANON_KEY='fixture';
   process.env.UJANG_OWNER_USER_ID=id;
   process.env.UJANG_OWNER_EMAIL='owner@example.test';
